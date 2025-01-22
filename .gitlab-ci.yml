@@ -1,0 +1,24 @@
+stages:
+    - compile
+    - test
+    - deploy
+
+cache:
+  key: "$CI_COMMIT_REF_NAME"
+  paths:
+    - ~/.scala-cli
+
+compile-job:
+  stage: compile
+  script:
+    - scala-cli compile .
+  artifacts:
+    paths:
+      - .scala-build
+
+test-job:
+  stage: test
+  script:
+    - scala-cli test .
+  dependencies:
+    - compile-job
