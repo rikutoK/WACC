@@ -18,7 +18,7 @@ case class Read(targ: Expr) extends Stmt
 case class Free(expr: Expr) extends Stmt
 case class Return(expr: Expr) extends Stmt
 case class Exit(code: Expr) extends Stmt
-case class If(cond: Expr, thenB: Stmt, elseB: Option[Stmt]) extends Stmt
+case class If(cond: Expr, thenB: Stmt, elseB: Stmt) extends Stmt
 case class While(cond: Expr, body: Stmt) extends Stmt
 case class Block(statements: List[Statement]) extends Stmt  // [Begin,..,End]
 
@@ -41,5 +41,4 @@ case class IntL(v: Int) extends Liter with Expr
 case class BoolL(v: Boolean) extends Liter with Expr
 case class CharL(v: Char) extends Liter with Expr
 case class StringL(v: String) extends Liter with Expr
-case class ArrayL(v: List[Type]) extends Liter with Expr
 case object PairL extends Liter with Expr  // null
