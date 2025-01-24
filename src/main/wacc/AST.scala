@@ -5,36 +5,40 @@ sealed trait Expr
 sealed trait Type
 sealed trait Liter
 
+// for providing error locations
+case class Position(line: Int, col: Int)
+case class ASTNode[T](node: T, pos: Position)
+
 // Program
-case class Program(fs: List[Function], main: Stmt)extends Program
-case class Fun(retT: Type, name: String, params: List[Parameter], body: Stmt)
-case class Parameter(paramType: Type, name: String)
+case class Program(fs: List[ASTNode[Fun]], main: ASTNode[Stmt]) extends Program
+case class Fun(retT: ASTNode[Type], name: ASTNode[String], params: List[ASTNode[Parameter]], body: Stmt)
+case class Parameter(paramType: ASTNode[Type], name: ASTNode[String])
 
 // Statements
 case object Skip extends Stmt
-case class VarDeclaration(varType: Type, name: String, value: Expr) extends Stmt
-case class Assign(targ: Expr, value: Expr) extends Stmt
-case class Read(targ: Expr) extends Stmt
-case class Free(expr: Expr) extends Stmt
-case class Return(expr: Expr) extends Stmt
-case class Exit(code: Expr) extends Stmt
-case class If(cond: Expr, thenB: Stmt, elseB: Stmt) extends Stmt
-case class While(cond: Expr, body: Stmt) extends Stmt
-case class Block(statements: List[Statement]) extends Stmt  // [Begin,..,End]
+case class VarDeclaration(varType: ASTNode[Type], name: ASTNode[String], value: ASTNode[Expr]) extends Stmt
+case class Assign(targ: ASTNode[Expr], value: ASTNode[Expr]) extends Stmt
+case class Read(targ: ASTNode[Expr]) extends Stmt
+case class Free(expr: ASTNode[Expr]) extends Stmt
+case class Return(expr: ASTNode[Expr]) extends Stmt
+case class Exit(code: ASTNode[Expr]) extends Stmt
+case class If(cond: ASTNode[Expr], thenB: ASTNode[Stmt], elseB: ASTNode[Stmt]) extends Stmt
+case class While(cond: ASTNode[Expr], body: ASTNode[Stmt]) extends Stmt
+case class Block(statements: List[ASTNode[Stmt]]) extends Stmt  // [Begin,..,End]
 
 // Expressions
-case class BinOp(lArg: Expr, op: String, rArg: Expr) extends Expr
-case class UnOp(op: String, Arg: Expr) extends Expr
-case class funCall(fName: String, args: List[Expr]) extends Expr
-case class Id(v: String) extends Expr
+case class BinOp(lArg: ASTNode[Expr], op: ASTNode[String], rArg: ASTNode[Expr]) extends Expr
+case class UnOp(op: ASTNode[String], arg: ASTNode[Expr]) extends Expr
+case class FunCall(fName: ASTNode[String], args: List[ASTNode[Expr]]) extends Expr
+case class Id(v: ASTNode[String]) extends Expr
 
 // Types
 case object IntT extends Type
 case object BoolT extends Type
 case object CharT extends Type
 case object StringT extends Type
-case class ArrayT(elemT: Type) extends Type
-case class Pair(firstT: Type, secondT: Type) extends Type
+case class ArrayT(elemT: ASTNode[Type]) extends Type
+case class Pair(firstT: ASTNode[Type], secondT: ASTNode[Type]) extends Type
 
 // Literals - also used in Expressions
 case class IntL(v: Int) extends Liter with Expr
