@@ -1,0 +1,20 @@
+stages:
+    - compile
+    - test
+    - deploy
+
+compile-job:
+  stage: compile
+  script:
+    - scala-cli compile .
+  artifacts:
+    paths:
+      - .bsp/
+      - .scala-build/
+
+test-job:
+  stage: test
+  script:
+    - scala-cli test .
+  dependencies:
+    - compile-job
