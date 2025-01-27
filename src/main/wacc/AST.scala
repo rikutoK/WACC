@@ -1,5 +1,6 @@
+package wacc
+
 // trait declarations
-sealed trait Program
 sealed trait Stmt
 sealed trait Expr
 sealed trait Type
@@ -10,7 +11,7 @@ case class Position(line: Int, col: Int)
 case class ASTNode[T](node: T, pos: Position)
 
 // Program
-case class Program(fs: List[ASTNode[Fun]], main: ASTNode[Stmt]) extends Program
+case class Program(fs: List[ASTNode[Fun]], main: ASTNode[Stmt])
 case class Fun(retT: ASTNode[Type], name: ASTNode[String], params: List[ASTNode[Parameter]], body: Stmt)
 case class Parameter(paramType: ASTNode[Type], name: ASTNode[String])
 
