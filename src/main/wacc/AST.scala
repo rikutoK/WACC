@@ -45,7 +45,7 @@ case class BoolL(v: Boolean) extends Expr
 case class CharL(v: Char) extends Expr
 case class StringL(v: String) extends Expr
 case class ArrayL(v: List[Expr]) extends Expr
-case class PairL(firstV: ASTNode[Expr], secondV: ASTNode[Expr] extends Expr)
+case class PairL(firstV: ASTNode[Expr], secondV: ASTNode[Expr]) extends Expr
 
 // Null
 case object NullPair extends Expr with Type
