@@ -1,7 +1,15 @@
 stages:
-    - compile
-    - test
-    - deploy
+  - style-check
+  - compile
+  - test
+  - deploy
+
+style-check:
+  stage: style-check
+  script:
+    - scala-cli fmt . --check
+  only:
+    - merge_requests
 
 compile-job:
   stage: compile
@@ -11,6 +19,8 @@ compile-job:
     paths:
       - .bsp/
       - .scala-build/
+  dependencies:
+    - style-check
 
 test-job:
   stage: test

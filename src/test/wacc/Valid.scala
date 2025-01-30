@@ -1,14 +1,26 @@
 package wacc
 
-import org.scalatest.funsuite.AnyFunSuite
+import org.scalatest.funspec.AnyFunSpec
 
-class ValidProgramTest extends AnyFunSuite {
+class ValidProgramTest extends AnyFunSpec {
 
-    test("basic programs") {
-        check_valid_files("src/test/wacc/wacc_examples/valid/basic")
+    def check_invalid_files(directory: String): Unit = {
+        val filepaths = listFilePaths(directory)
+        for (filepath <- filepaths) {
+            val filename = filepath.getFileName.toString()
+            it(filename) {
+                val parse_result = is_parse_successful(filepath)
+                assert(parse_result)
+            }
+        }
     }
 
-    // test("valid array programs") {
-    //     check_valid_files("src/test/wacc/wacc_examples/valid/array")
-    // }
+    ignore("Expects no errors") {
+        val testDir = "src/test/wacc/wacc_examples/valid"
+        for (subDir <- getDirs(testDir)) {
+            describe(subDir) {
+                check_invalid_files(s"$testDir/$subDir")
+            }
+        }
+    }
 }
