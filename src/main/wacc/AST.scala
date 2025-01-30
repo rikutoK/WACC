@@ -9,14 +9,26 @@ sealed trait Type
 case class Position(line: Int, col: Int)
 case class ASTNode[T](node: T, pos: Position)
 
+// typedef the root ASTNode
+type AST = ASTNode[Program]
+
 // Program
 case class Program(fs: List[ASTNode[Fun]], main: ASTNode[Stmt])
-case class Fun(retT: ASTNode[Type], name: ASTNode[String], params: List[ASTNode[Parameter]], body: Stmt)
+case class Fun(
+    retT: ASTNode[Type],
+    name: ASTNode[String],
+    params: List[ASTNode[Parameter]],
+    body: Stmt
+)
 case class Parameter(paramType: ASTNode[Type], name: ASTNode[String])
 
 // Statements
 case object Skip extends Stmt
-case class VarDeclaration(varType: ASTNode[Type], name: ASTNode[String], value: ASTNode[Expr]) extends Stmt
+case class VarDeclaration(
+    varType: ASTNode[Type],
+    name: ASTNode[String],
+    value: ASTNode[Expr]
+) extends Stmt
 case class Assign(targ: ASTNode[Expr], value: ASTNode[Expr]) extends Stmt
 case class Read(targ: ASTNode[Expr]) extends Stmt
 case class Free(expr: ASTNode[Expr]) extends Stmt
@@ -24,7 +36,7 @@ case class Return(expr: ASTNode[Expr]) extends Stmt
 case class Exit(code: ASTNode[Expr]) extends Stmt
 case class If(cond: ASTNode[Expr], thenB: ASTNode[Stmt], elseB: ASTNode[Stmt]) extends Stmt
 case class While(cond: ASTNode[Expr], body: ASTNode[Stmt]) extends Stmt
-case class Block(statements: List[ASTNode[Stmt]]) extends Stmt  // [Begin,..,End]
+case class Block(statements: List[ASTNode[Stmt]]) extends Stmt // [Begin,..,End]
 
 // Types
 case object IntT extends Type

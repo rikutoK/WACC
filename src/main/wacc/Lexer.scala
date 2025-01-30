@@ -6,7 +6,7 @@ import parsley.token.descriptions.*
 
 object lexer {
     private val desc = LexicalDesc.plain.copy(
-        // your configuration goes here
+      // your configuration goes here
     )
     private val lexer = Lexer(desc)
 
