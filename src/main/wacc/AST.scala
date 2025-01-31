@@ -14,7 +14,7 @@ trait ParserSingletonBridgePos[+A] extends generic.ErrorBridge {
 
 trait ParserBridgePos0[+A] extends ParserSingletonBridgePos[A] {
     def apply()(pos: (Int, Int)): A
-    def apply(): Parsley[A] = error(pos.map(con)) 
+    def apply(): Parsley[A] = error(pos.map(con))
 
     override final def con(pos: (Int, Int)): A = this.apply()(pos)
 }
@@ -28,25 +28,27 @@ trait ParserBridgePos1[-A, +B] extends ParserSingletonBridgePos[A => B] {
 
 trait ParserBridgePos2[-A, -B, +C] extends ParserSingletonBridgePos[(A, B) => C] {
     def apply(x: A, y: B)(pos: (Int, Int)): C
-    def apply(x: Parsley[A], y: =>Parsley[B]): Parsley[C] = error(ap2(pos.map(con), x, y))
+    def apply(x: Parsley[A], y: => Parsley[B]): Parsley[C] = error(ap2(pos.map(con), x, y))
 
     override final def con(pos: (Int, Int)): (A, B) => C = this.apply(_, _)(pos)
 }
 
 trait ParserBridgePos3[-A, -B, -C, +D] extends ParserSingletonBridgePos[(A, B, C) => D] {
     def apply(x: A, y: B, z: C)(pos: (Int, Int)): D
-    def apply(x: Parsley[A], y: =>Parsley[B], z: =>Parsley[C]): Parsley[D] = error(ap3(pos.map(con), x, y, z))
+    def apply(x: Parsley[A], y: => Parsley[B], z: => Parsley[C]): Parsley[D] = error(
+      ap3(pos.map(con), x, y, z)
+    )
 
     override final def con(pos: (Int, Int)): (A, B, C) => D = this.apply(_, _, _)(pos)
 }
 
 trait ParserBridgePos4[-A, -B, -C, -D, +E] extends ParserSingletonBridgePos[(A, B, C, D) => E] {
     def apply(x: A, y: B, z: C, a: D)(pos: (Int, Int)): E
-    def apply(x: Parsley[A], y: =>Parsley[B], z: =>Parsley[C], a: =>Parsley[D]): Parsley[E] = error(ap4(pos.map(con), x, y, z, a))
+    def apply(x: Parsley[A], y: => Parsley[B], z: => Parsley[C], a: => Parsley[D]): Parsley[E] =
+        error(ap4(pos.map(con), x, y, z, a))
 
     override final def con(pos: (Int, Int)): (A, B, C, D) => E = this.apply(_, _, _, _)(pos)
 }
-
 
 // trait declarations
 sealed trait Stmt
@@ -69,14 +71,14 @@ enum BinOp {
     case Mod extends BinOp
     case Add extends BinOp
     case Sub extends BinOp
-    case Gt  extends BinOp
+    case Gt extends BinOp
     case Geq extends BinOp
-    case Lt  extends BinOp
+    case Lt extends BinOp
     case Leq extends BinOp
-    case Eq  extends BinOp
+    case Eq extends BinOp
     case Neq extends BinOp
     case And extends BinOp
-    case Or  extends BinOp
+    case Or extends BinOp
 }
 
 enum PairOp {
@@ -107,7 +109,8 @@ case class VarDeclaration(
     varType: Type,
     name: String,
     value: Expr
-)(val pos: (Int, Int)) extends Stmt
+)(val pos: (Int, Int))
+    extends Stmt
 object VarDeclaration extends ParserBridgePos3[Type, String, Expr, VarDeclaration]
 
 case class Assign(targ: Expr, value: Expr)(val pos: (Int, Int)) extends Stmt
