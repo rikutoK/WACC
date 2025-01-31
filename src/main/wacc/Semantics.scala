@@ -1,15 +1,14 @@
 package wacc
 
-sealed trait SemanticError {
-    def message: String
-}
-
 object SemanticsAnalyzer {
-    def rename(ast: AST): Either[List[SemanticError], (AST, Map[String, String])] = ???
+    def rename(ast: Program): Either[List[SemanticError], (Program, Map[String, String])] = ???
 
-    def typeCheck(ast: AST, symTable: Map[String, String]): Either[List[SemanticError], AST] = ???
+    def typeCheck(
+        ast: Program,
+        symTable: Map[String, String]
+    ): Either[List[SemanticError], Program] = ???
 
-    def analyze(ast: AST): Either[List[SemanticError], AST] =
+    def analyze(ast: Program): Either[List[SemanticError], Program] =
         for {
             (flattenedAst, symTable) <- rename(ast)
             typeCheked <- typeCheck(flattenedAst, symTable)
