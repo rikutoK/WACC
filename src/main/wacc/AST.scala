@@ -1,63 +1,187 @@
 package wacc
 
+import parsley.Parsley
+import parsley.ap._
+import parsley.generic
+import parsley.position.pos
+
+// Parser Bridge for position infomation [https://j-mie6.github.io/parsley/5.0/tutorial/parser-bridge-pattern.html]
+trait ParserSingletonBridgePos[+A] extends generic.ErrorBridge {
+    protected def con(pos: (Int, Int)): A
+    def from(op: Parsley[?]): Parsley[A] = error(pos.map(this.con(_)) <* op)
+    final def <#(op: Parsley[?]): Parsley[A] = this.from(op)
+}
+
+trait ParserBridgePos0[+A] extends ParserSingletonBridgePos[A] {
+    def apply()(pos: (Int, Int)): A
+    def apply(): Parsley[A] = error(pos.map(con)) 
+
+    override final def con(pos: (Int, Int)): A = this.apply()(pos)
+}
+
+trait ParserBridgePos1[-A, +B] extends ParserSingletonBridgePos[A => B] {
+    def apply(x: A)(pos: (Int, Int)): B
+    def apply(x: Parsley[A]): Parsley[B] = error(ap1(pos.map(con), x))
+
+    override final def con(pos: (Int, Int)): A => B = this.apply(_)(pos)
+}
+
+trait ParserBridgePos2[-A, -B, +C] extends ParserSingletonBridgePos[(A, B) => C] {
+    def apply(x: A, y: B)(pos: (Int, Int)): C
+    def apply(x: Parsley[A], y: =>Parsley[B]): Parsley[C] = error(ap2(pos.map(con), x, y))
+
+    override final def con(pos: (Int, Int)): (A, B) => C = this.apply(_, _)(pos)
+}
+
+trait ParserBridgePos3[-A, -B, -C, +D] extends ParserSingletonBridgePos[(A, B, C) => D] {
+    def apply(x: A, y: B, z: C)(pos: (Int, Int)): D
+    def apply(x: Parsley[A], y: =>Parsley[B], z: =>Parsley[C]): Parsley[D] = error(ap3(pos.map(con), x, y, z))
+
+    override final def con(pos: (Int, Int)): (A, B, C) => D = this.apply(_, _, _)(pos)
+}
+
+trait ParserBridgePos4[-A, -B, -C, -D, +E] extends ParserSingletonBridgePos[(A, B, C, D) => E] {
+    def apply(x: A, y: B, z: C, a: D)(pos: (Int, Int)): E
+    def apply(x: Parsley[A], y: =>Parsley[B], z: =>Parsley[C], a: =>Parsley[D]): Parsley[E] = error(ap4(pos.map(con), x, y, z, a))
+
+    override final def con(pos: (Int, Int)): (A, B, C, D) => E = this.apply(_, _, _, _)(pos)
+}
+
+
 // trait declarations
 sealed trait Stmt
 sealed trait Expr
-sealed trait Type
 
-// for providing error locations
-case class Position(line: Int, col: Int)
-case class ASTNode[T](node: T, pos: Position)
+private[wacc] trait Type
+sealed trait SynType extends Type
 
-// typedef the root ASTNode
-type AST = ASTNode[Program]
+enum UnOp {
+    case Not extends UnOp
+    case Neg extends UnOp
+    case Len extends UnOp
+    case Ord extends UnOp
+    case Chr extends UnOp
+}
+
+enum BinOp {
+    case Mul extends BinOp
+    case Div extends BinOp
+    case Mod extends BinOp
+    case Add extends BinOp
+    case Sub extends BinOp
+    case Gt  extends BinOp
+    case Geq extends BinOp
+    case Lt  extends BinOp
+    case Leq extends BinOp
+    case Eq  extends BinOp
+    case Neq extends BinOp
+    case And extends BinOp
+    case Or  extends BinOp
+}
+
+enum PairOp {
+    case Fst extends PairOp
+    case Snd extends PairOp
+}
 
 // Program
-case class Program(fs: List[ASTNode[Fun]], main: ASTNode[Stmt])
+case class Program(fs: List[Fun], main: Stmt)(val pos: (Int, Int))
+object Program extends ParserBridgePos2[List[Fun], Stmt, Program]
+
 case class Fun(
-    retT: ASTNode[Type],
-    name: ASTNode[String],
-    params: List[ASTNode[Parameter]],
+    retT: Type,
+    name: String,
+    params: List[Parameter],
     body: Stmt
-)
-case class Parameter(paramType: ASTNode[Type], name: ASTNode[String])
+)(val pos: (Int, Int))
+object Fun extends ParserBridgePos4[Type, String, List[Parameter], Stmt, Fun]
+
+case class Parameter(paramType: Type, name: String)(val pos: (Int, Int))
+object Parameter extends ParserBridgePos2[Type, String, Parameter]
 
 // Statements
-case object Skip extends Stmt
-case class VarDeclaration(
-    varType: ASTNode[Type],
-    name: ASTNode[String],
-    value: ASTNode[Expr]
-) extends Stmt
-case class Assign(targ: ASTNode[Expr], value: ASTNode[Expr]) extends Stmt
-case class Read(targ: ASTNode[Expr]) extends Stmt
-case class Free(expr: ASTNode[Expr]) extends Stmt
-case class Return(expr: ASTNode[Expr]) extends Stmt
-case class Exit(code: ASTNode[Expr]) extends Stmt
-case class If(cond: ASTNode[Expr], thenB: ASTNode[Stmt], elseB: ASTNode[Stmt]) extends Stmt
-case class While(cond: ASTNode[Expr], body: ASTNode[Stmt]) extends Stmt
-case class Block(statements: List[ASTNode[Stmt]]) extends Stmt // [Begin,..,End]
+case class Skip()(val pos: (Int, Int)) extends Stmt
+object Skip extends ParserBridgePos0[Skip]
 
-// Types
-case object IntT extends Type
-case object BoolT extends Type
-case object CharT extends Type
-case object StringT extends Type
-case class ArrayT(elemT: ASTNode[Type]) extends Type
-case class PairT(firstT: ASTNode[Type], secondT: ASTNode[Type]) extends Type
+case class VarDeclaration(
+    varType: Type,
+    name: String,
+    value: Expr
+)(val pos: (Int, Int)) extends Stmt
+object VarDeclaration extends ParserBridgePos3[Type, String, Expr, VarDeclaration]
+
+case class Assign(targ: Expr, value: Expr)(val pos: (Int, Int)) extends Stmt
+object Assign extends ParserBridgePos2[Expr, Expr, Assign]
+
+case class Read(targ: Expr)(val pos: (Int, Int)) extends Stmt
+object Read extends ParserBridgePos1[Expr, Read]
+
+case class Free(expr: Expr)(val pos: (Int, Int)) extends Stmt
+object Free extends ParserBridgePos1[Expr, Free]
+
+case class Return(expr: Expr)(val pos: (Int, Int)) extends Stmt
+object Return extends ParserBridgePos1[Expr, Return]
+
+case class Exit(code: Expr)(val pos: (Int, Int)) extends Stmt
+object Exit extends ParserBridgePos1[Expr, Exit]
+
+case class Print(ln: Boolean, expr: Expr)(val pos: (Int, Int)) extends Stmt
+object Print extends ParserBridgePos2[Boolean, Expr, Print]
+
+case class If(cond: Expr, thenB: Stmt, elseB: Stmt)(val pos: (Int, Int)) extends Stmt
+object If extends ParserBridgePos3[Expr, Stmt, Stmt, If]
+
+case class While(cond: Expr, body: Stmt)(val pos: (Int, Int)) extends Stmt
+object While extends ParserBridgePos2[Expr, Stmt, While]
+
+case class Block(statements: List[Stmt])(val pos: (Int, Int)) extends Stmt // [stmt,..,stmt]
+object Block extends ParserBridgePos1[List[Stmt], Block]
 
 // Expressions (contains literals)
-case class BinOp(lArg: ASTNode[Expr], op: ASTNode[String], rArg: ASTNode[Expr]) extends Expr
-case class UnOp(op: ASTNode[String], arg: ASTNode[Expr]) extends Expr
-case class FunCall(fName: ASTNode[String], args: List[ASTNode[Expr]]) extends Expr
-case class Id(v: ASTNode[String]) extends Expr
+case class UnOpApp(op: UnOp, arg: Expr)(val pos: (Int, Int)) extends Expr
+object UnOpApp extends ParserBridgePos2[UnOp, Expr, UnOpApp]
 
-case class IntL(v: Int) extends Expr
-case class BoolL(v: Boolean) extends Expr
-case class CharL(v: Char) extends Expr
-case class StringL(v: String) extends Expr
-case class ArrayL(v: List[Expr]) extends Expr
-case class PairL(firstV: ASTNode[Expr], secondV: ASTNode[Expr]) extends Expr
+case class BinOpApp(lArg: Expr, op: BinOp, rArg: Expr)(val pos: (Int, Int)) extends Expr
+object BinOpApp extends ParserBridgePos3[Expr, BinOp, Expr, BinOpApp]
 
+case class FunCall(fName: String, args: List[Expr])(val pos: (Int, Int)) extends Expr
+object FunCall extends ParserBridgePos2[String, List[Expr], FunCall]
+
+case class PairElem(name: String, index: PairOp)(val pos: (Int, Int)) extends Expr
+object PairElem extends ParserBridgePos2[String, PairOp, PairElem]
+
+case class ArrayElem(name: String, index: Expr)(val pos: (Int, Int)) extends Expr
+object ArrayElem extends ParserBridgePos2[String, Expr, ArrayElem]
+
+case class Id(v: String)(val pos: (Int, Int)) extends Expr
+object Id extends ParserBridgePos1[String, Id]
+
+case class IntL(v: Int)(val pos: (Int, Int)) extends Expr
+object IntL extends ParserBridgePos1[Int, IntL]
+
+case class BoolL(v: Boolean)(val pos: (Int, Int)) extends Expr
+object BoolL extends ParserBridgePos1[Boolean, BoolL]
+
+case class CharL(v: Char)(val pos: (Int, Int)) extends Expr
+object CharL extends ParserBridgePos1[Char, CharL]
+
+case class StringL(v: String)(val pos: (Int, Int)) extends Expr
+object StringL extends ParserBridgePos1[String, StringL]
+
+case class ArrayL(v: List[Expr])(val pos: (Int, Int)) extends Expr
+object ArrayL extends ParserBridgePos1[List[Expr], ArrayL]
+
+case class PairL(firstV: Expr, secondV: Expr)(val pos: (Int, Int)) extends Expr
+object PairL extends ParserBridgePos2[Expr, Expr, PairL]
+
+// Types
+case object IntT extends SynType
+case object BoolT extends SynType
+case object CharT extends SynType
+case object StringT extends SynType
+case class ArrayT(elemT: Type) extends SynType
+case class PairT(firstT: Type, secondT: Type) extends SynType
+case object ErasedPairT extends SynType
 // Null
-case object NullPair extends Expr with Type
+case class NullPair()(val pos: (Int, Int)) extends Expr
+object NullPair extends ParserBridgePos0[NullPair]
