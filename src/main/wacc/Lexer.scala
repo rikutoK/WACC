@@ -4,12 +4,13 @@ import parsley.Parsley
 import parsley.token.Lexer
 import parsley.token.Basic
 import parsley.token.descriptions.*
+import parsley.token.Unicode
 
 object lexer {
     private val desc = LexicalDesc.plain.copy(
       nameDesc = NameDesc.plain.copy(
-        identifierStart = Basic(_.isLetter),
-        identifierLetter = Basic(_.isLetterOrDigit)
+        identifierStart = Basic(c => c.isLetter || c == '_'),
+        identifierLetter = Basic(c => c.isLetterOrDigit || c == '_')
       ),
       spaceDesc = SpaceDesc.plain.copy(
         lineCommentStart = "#",
@@ -75,24 +76,18 @@ object lexer {
         escapeSequences = EscapeDesc.plain.copy(
           escBegin = '\\',
           literals = Set(
-            // '\u0000',
-            // '\b',
-            // '\t',
-            // '\n',
-            // '\f',
-            // '\r',
-            // '\"',
-            // '\'',
-            // '\\',
             '0', 'b', 't', 'n', 'f', 'r', '"', '\'', '\\'
           )
-        )
+        ),
+        graphicCharacter = Unicode(c => c >= ' '.toInt && !Set('\\', '\'', '"').contains(c))
       )
     )
 
     private val lexer = Lexer(desc)
 
+    val string = lexer.lexeme.string.ascii
     val integer = lexer.lexeme.integer.decimal32
+    val identifier = lexer.lexeme.names.identifier
     val implicits = lexer.lexeme.symbol.implicits
 
     def fully[A](p: Parsley[A]): Parsley[A] = lexer.fully(p)
