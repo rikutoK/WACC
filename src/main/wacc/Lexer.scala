@@ -47,14 +47,14 @@ object lexer {
           "call",
           "fst",
           "snd",
-          "null"
+          "null",
+          "len",
+          "ord",
+          "chr"
         ),
         hardOperators = Set(
           "!",
           "-",
-          "len",
-          "ord",
-          "chr",
           "*",
           "/",
           "%",
@@ -71,11 +71,28 @@ object lexer {
         )
       ),
       numericDesc = NumericDesc.plain,
-      textDesc = TextDesc.plain
+      textDesc = TextDesc.plain.copy(
+        escapeSequences = EscapeDesc.plain.copy(
+          escBegin = '\\',
+          literals = Set(
+            // '\u0000',
+            // '\b',
+            // '\t',
+            // '\n',
+            // '\f',
+            // '\r',
+            // '\"',
+            // '\'',
+            // '\\',
+            '0', 'b', 't', 'n', 'f', 'r', '"', '\'', '\\'
+          )
+        )
+      )
     )
+
     private val lexer = Lexer(desc)
 
-    val integer = lexer.lexeme.integer.decimal
+    val integer = lexer.lexeme.integer.decimal32
     val implicits = lexer.lexeme.symbol.implicits
 
     def fully[A](p: Parsley[A]): Parsley[A] = lexer.fully(p)
