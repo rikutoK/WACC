@@ -12,12 +12,13 @@ import parsley.errors.combinator.ErrorMethods
 import lexer.implicits.implicitSymbol
 import lexer.{string, integer, identifier, fully}
 import parsley.expr.precedence
-import parsley.expr.Prefix
 import parsley.expr.Ops
+import parsley.expr.{InfixL, InfixN, InfixR, Prefix}
+import scala.compiletime.ops.int
 
 object parser {
     def parse(input: String): Result[String, Expr] = parser.parse(input)
-    private val parser = fully(atom)
+    private val parser = fully(int_liter)
 
     val skipWhitespace = many(whitespace.void).void.hide
 
@@ -37,16 +38,45 @@ object parser {
     private lazy val pair_liter = pos.flatMap(p => "null".as(NullPair()(p)))
 
     // val expr: Parsley[Expr] =
-    // precedence(???)(
-    //     Ops(Prefix)("!".as(Not), "-".as(UnOp.Neg), "len".as(UnOp.Len), "ord".as(UnOp.Ord), "chr".as(UnOp.Chr)),
-    //     Ops(InfixL)(???),
-    //     Ops(InfixL)(???),
-    //     Ops(InfixN)(???),
-    //     Ops(InfixN)(???),
-    //     Ops(InfixR)(???),
-    //     Ops(InfixR)(???)
-    // )
-
-    private lazy val atom =
-        int_liter | bool_liter | char_liter | str_liter | pair_liter // | "(" ~> expr <~ ")"
+    // precedence(
+    //     int_liter,
+    //     bool_liter,
+    //     char_liter,
+    //     str_liter,
+    //     pair_liter,
+    //     "(" ~> expr <~ ")"
+    //   )(
+    //     Ops(Prefix)(
+    //       "!".as(Not.apply),
+    //       "-".as(Neg.apply),
+    //       "len".as(Len.apply),
+    //       "ord".as(Ord.apply),
+    //       "chr".as(Chr.apply)
+    //       ),
+    //     Ops(InfixL)(
+    //       "*".as(Mul.apply),
+    //       "%".as(Mod.apply),
+    //       "/".as(Div.apply)
+    //       ),
+    //     Ops(InfixL)(
+    //       "+".as(Add.apply),
+    //       "-".as(Sub.apply)
+    //       ),
+    //     Ops(InfixN)(
+    //       ">".as(Gt.apply),
+    //       ">=".as(Geq.apply),
+    //       "<".as(Lt.apply),
+    //       "<=".as(Leq.apply)
+    //       ),
+    //     Ops(InfixN)(
+    //       "==".as(Eq.apply),
+    //       "!=".as(Neq.apply)
+    //       ),
+    //     Ops(InfixR)(
+    //       "&&".as(And.apply)
+    //       ),
+    //     Ops(InfixR)(
+    //       "||".as(Or.apply)
+    //       )
+    // )   
 }
