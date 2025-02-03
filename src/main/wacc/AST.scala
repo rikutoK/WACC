@@ -57,29 +57,8 @@ sealed trait Expr
 private[wacc] trait Type
 sealed trait SynType extends Type
 
-enum UnOp {
-    case Not extends UnOp
-    case Neg extends UnOp
-    case Len extends UnOp
-    case Ord extends UnOp
-    case Chr extends UnOp
-}
-
-enum BinOp {
-    case Mul extends BinOp
-    case Div extends BinOp
-    case Mod extends BinOp
-    case Add extends BinOp
-    case Sub extends BinOp
-    case Gt extends BinOp
-    case Geq extends BinOp
-    case Lt extends BinOp
-    case Leq extends BinOp
-    case Eq extends BinOp
-    case Neq extends BinOp
-    case And extends BinOp
-    case Or extends BinOp
-}
+sealed trait UnOpApp extends Expr
+sealed trait BinOpApp extends Expr
 
 enum PairOp {
     case Fst extends PairOp
@@ -140,13 +119,63 @@ object While extends ParserBridgePos2[Expr, Stmt, While]
 case class Block(statements: List[Stmt])(val pos: (Int, Int)) extends Stmt // [stmt,..,stmt]
 object Block extends ParserBridgePos1[List[Stmt], Block]
 
+// UnOpApp
+case class Not(arg: Expr)(val pos: (Int, Int)) extends UnOpApp
+object Not extends ParserBridgePos1[Expr, Not]
+
+case class Neg(arg: Expr)(val pos: (Int, Int)) extends UnOpApp
+object Neg extends ParserBridgePos1[Expr, Neg]
+
+case class Len(arg: Expr)(val pos: (Int, Int)) extends UnOpApp
+object Len extends ParserBridgePos1[Expr, Len]
+
+case class Ord(arg: Expr)(val pos: (Int, Int)) extends UnOpApp
+object Ord extends ParserBridgePos1[Expr, Ord]
+
+case class Chr(arg: Expr)(val pos: (Int, Int)) extends UnOpApp
+object Chr extends ParserBridgePos1[Expr, Chr]
+
+// BinOpApp
+case class Mul(arg1: Expr, arg2: Expr)(val pos: (Int, Int)) extends BinOpApp
+object Mul extends ParserBridgePos2[Expr, Expr, Mul]
+
+case class Div(arg1: Expr, arg2: Expr)(val pos: (Int, Int)) extends BinOpApp
+object Div extends ParserBridgePos2[Expr, Expr, Div]
+
+case class Mod(arg1: Expr, arg2: Expr)(val pos: (Int, Int)) extends BinOpApp
+object Mod extends ParserBridgePos2[Expr, Expr, Mod]
+
+case class Add(arg1: Expr, arg2: Expr)(val pos: (Int, Int)) extends BinOpApp
+object Add extends ParserBridgePos2[Expr, Expr, Add]
+
+case class Sub(arg1: Expr, arg2: Expr)(val pos: (Int, Int)) extends BinOpApp
+object Sub extends ParserBridgePos2[Expr, Expr, Sub]
+
+case class Gt(arg1: Expr, arg2: Expr)(val pos: (Int, Int)) extends BinOpApp
+object Gt extends ParserBridgePos2[Expr, Expr, Gt]
+
+case class Geq(arg1: Expr, arg2: Expr)(val pos: (Int, Int)) extends BinOpApp
+object Geq extends ParserBridgePos2[Expr, Expr, Geq]
+
+case class Lt(arg1: Expr, arg2: Expr)(val pos: (Int, Int)) extends BinOpApp
+object Lt extends ParserBridgePos2[Expr, Expr, Lt]
+
+case class Leq(arg1: Expr, arg2: Expr)(val pos: (Int, Int)) extends BinOpApp
+object Leq extends ParserBridgePos2[Expr, Expr, Leq]
+
+case class Eq(arg1: Expr, arg2: Expr)(val pos: (Int, Int)) extends BinOpApp
+object Eq extends ParserBridgePos2[Expr, Expr, Eq]
+
+case class Neq(arg1: Expr, arg2: Expr)(val pos: (Int, Int)) extends BinOpApp
+object Neq extends ParserBridgePos2[Expr, Expr, Neq]
+
+case class And(arg1: Expr, arg2: Expr)(val pos: (Int, Int)) extends BinOpApp
+object And extends ParserBridgePos2[Expr, Expr, And]
+
+case class Or(arg1: Expr, arg2: Expr)(val pos: (Int, Int)) extends BinOpApp
+object Or extends ParserBridgePos2[Expr, Expr, Or]
+
 // Expressions (contains literals)
-case class UnOpApp(op: UnOp, arg: Expr)(val pos: (Int, Int)) extends Expr
-object UnOpApp extends ParserBridgePos2[UnOp, Expr, UnOpApp]
-
-case class BinOpApp(lArg: Expr, op: BinOp, rArg: Expr)(val pos: (Int, Int)) extends Expr
-object BinOpApp extends ParserBridgePos3[Expr, BinOp, Expr, BinOpApp]
-
 case class FunCall(fName: String, args: List[Expr])(val pos: (Int, Int)) extends Expr
 object FunCall extends ParserBridgePos2[String, List[Expr], FunCall]
 
@@ -185,6 +214,7 @@ case object StringT extends SynType
 case class ArrayT(elemT: Type) extends SynType
 case class PairT(firstT: Type, secondT: Type) extends SynType
 case object ErasedPairT extends SynType
+
 // Null
 case class NullPair()(val pos: (Int, Int)) extends Expr
 object NullPair extends ParserBridgePos0[NullPair]
