@@ -4,7 +4,6 @@ import parsley.Parsley
 import parsley.token.Lexer
 import parsley.token.Basic
 import parsley.token.descriptions.*
-import parsley.token.Unicode
 
 object lexer {
     private val desc = LexicalDesc.plain.copy(
@@ -75,16 +74,23 @@ object lexer {
       textDesc = TextDesc.plain.copy(
         escapeSequences = EscapeDesc.plain.copy(
           escBegin = '\\',
-          literals = Set(
-            '0', 'b', 't', 'n', 'f', 'r', '"', '\'', '\\'
+          literals = Set('\'', '\"', '\\'),
+          mapping = Map(
+            "0" -> 0x00,
+            "b" -> 0x08,
+            "t" -> 0x09,
+            "n" -> 0x0a,
+            "f" -> 0x0c,
+            "r" -> 0x0d
           )
         ),
-        graphicCharacter = Unicode(c => c >= ' '.toInt && !Set('\\', '\'', '"').contains(c))
+        graphicCharacter = Basic(!Set('\\', '\'', '"').contains(_))
       )
     )
 
     private val lexer = Lexer(desc)
 
+    val char = lexer.lexeme.character.ascii
     val string = lexer.lexeme.string.ascii
     val integer = lexer.lexeme.integer.decimal32
     val identifier = lexer.lexeme.names.identifier
