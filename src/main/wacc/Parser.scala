@@ -21,28 +21,25 @@ object parser {
 
     val skipWhitespace = many(whitespace.void).void.hide
 
-    private lazy val int_liter: Parsley[Expr] = IntL(integer) // HAPPY
+    private lazy val int_liter: Parsley[Expr] = IntL(integer)
 
-    private lazy val bool_liter: Parsley[Expr] = BoolL("true".as(true) | "false".as(false)) // HAPPY
+    private lazy val bool_liter: Parsley[Expr] = BoolL("true".as(true) | "false".as(false))
 
-    private lazy val char_liter: Parsley[Expr] = CharL(character) // HAPPY
+    private lazy val char_liter: Parsley[Expr] = CharL(character)
 
     private lazy val str_liter: Parsley[Expr] = StringL(
       "\"" ~> manyTill(character, "\"").map(_.mkString)
     )
 
-    pos.flatMap(p =>
-        string("\"") ~> manyTill(character, string("\"")).map(c => StringL(c.mkString)(p))
-    )
+    private lazy val character = noneOf('\\', '\'', '"')
 
-    private lazy val character = noneOf('\\', '\'', '"') // HAPPY
+    private lazy val pair_liter = pos.flatMap(p => string("null").as(NullPair()(p)))
 
-    // private lazy val pair_liter = "null".as(NullPair()) // HAPPY
 
     private lazy val unary_oper =
         "!".as(UnOp.Not) | "-".as(UnOp.Neg) | "len".as(UnOp.Len) | "ord".as(UnOp.Ord) | "chr".as(
           UnOp.Chr
-        ) // HAPPY
+        )
 
     // private lazy val unary_expr: Parsley[Expr] = pos.flatMap(p =>
     //     (unary_oper <~> expr).map { case (op, e) =>
@@ -65,5 +62,5 @@ object parser {
     //   )
 
     private lazy val atom =
-        int_liter | bool_liter | char_liter | str_liter // |  pair_liter | "(" ~> expr <~ ")"
+        int_liter | bool_liter | char_liter | str_liter |  pair_liter //| "(" ~> expr <~ ")"
 }
