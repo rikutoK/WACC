@@ -17,8 +17,8 @@ import parsley.debug._
 implicit val profiler: Profiler = new Profiler
 
 object parser {
-    def parse(input: String): Result[String, Type] = parser.parse(input)
-    private val parser = fully(synType)
+    def parse(input: String): Result[String, Program] = parser.parse(input)
+    private val parser = fully(program)
 
     val skipWhitespace = many(whitespace.void).void.hide
 
@@ -104,7 +104,7 @@ object parser {
           )
         )
 
-    private lazy val program: Parsley[Program] = Program("begin" ~> many(function) <~ "end", stmt)
+    private lazy val program: Parsley[Program] = Program("begin" ~> many(function), stmt <~ "end")
     private lazy val function: Parsley[Fun] = Fun(synType, id, sepBy(parameter, ","), "is" ~> stmt <~ "end")
     private lazy val parameter: Parsley[Parameter] = Parameter(synType, id)
 

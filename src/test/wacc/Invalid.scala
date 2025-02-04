@@ -15,7 +15,7 @@ class InvalidProgramTest extends AnyFunSpec {
         }
     }
 
-    ignore("Expects Syntax Errors") {
+    describe("Expects Syntax Errors") {
         val testDir = "src/test/wacc/wacc_examples/invalid/syntaxErr"
         for (subDir <- getDirs(testDir)) {
             describe(subDir) {
