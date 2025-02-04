@@ -10,6 +10,7 @@ import lexer.implicits.implicitSymbol
 import lexer.{char, string, integer, identifier, fully}
 import parsley.expr.precedence
 import parsley.expr.Ops
+import parsley.expr.chain.{postfix1}
 import parsley.expr.{InfixL, InfixN, InfixR, Prefix}
 
 import parsley.debug._
@@ -39,16 +40,16 @@ object parser {
     private lazy val arrayElem = ArrayElem(id, some("[" ~> expr <~ "]"))
 
     // Types
-    private lazy val synType: Parsley[SynType] = baseType
-    // | pairType
-    // | arrayType
+    private lazy val synType: Parsley[SynType] = atomic(arrayType)
+     | pairType
+     | baseType
 
     private lazy val baseType = IntT.from(implicitSymbol("int"))
       | BoolT.from(implicitSymbol("bool"))
       | CharT.from(implicitSymbol("char"))
       | StringT.from(implicitSymbol("string"))
 
-    private lazy val arrayType = ArrayT(synType <~ "[" <~ "]")
+    private lazy val arrayType : Parsley[SynPairElemType] = postfix1(baseType | pairType)(ArrayT.from("[" <~> "]"))
 
     private lazy val pairType = atomic(PairT("pair" ~> "(" ~> pairElemType, "," ~> pairElemType <~ ")"))
 
