@@ -29,20 +29,27 @@ object parser {
     private lazy val char_liter: Parsley[Expr] = CharL(char)
 
     private lazy val str_liter: Parsley[Expr] = StringL(string)
-
+    
+    private lazy val pair_liter: Parsley[Expr] =
+        NullPair.from(implicitSymbol("null"))
+        
     private lazy val ident: Parsley[Expr] = Id(identifier)
 
-    private lazy val pair_liter =
-        NullPair.from(implicitSymbol("null"))
+    // private lazy val array_elem: Parsley[Expr] =
+    //     ArrayElem.apply(string <~ "[", expr <~ "]")
+
+    private lazy val atom = int_liter 
+                          | bool_liter 
+                          | char_liter 
+                          | str_liter 
+                          | pair_liter 
+                          | ident 
+                          // | array_elem
+                          | "(" ~> expr <~ ")"
 
     private lazy val expr: Parsley[Expr] =
         precedence(
-          int_liter,
-          bool_liter,
-          pair_liter,
-          str_liter,
-          char_liter,
-          "(" ~> expr <~ ")"
+          atom
         )(
           Ops(Prefix)(
             Not.from("!"),
