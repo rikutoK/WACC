@@ -49,9 +49,9 @@ object parser {
       | CharT.from(implicitSymbol("char"))
       | StringT.from(implicitSymbol("string"))
 
-    private lazy val arrayType : Parsley[SynPairElemType] = postfix1(baseType | pairType)(ArrayT.from("[" <~> "]"))
+    private lazy val arrayType: Parsley[SynPairElemType] = postfix1(baseType | pairType)(ArrayT.from("[" <~> "]"))
 
-    private lazy val pairType = atomic(PairT("pair" ~> "(" ~> pairElemType, "," ~> pairElemType <~ ")"))
+    private lazy val pairType: Parsley[SynType]  = atomic(PairT("pair" ~> "(" ~> pairElemType, "," ~> pairElemType <~ ")"))
 
     private lazy val pairElemType = baseType
       | arrayType
