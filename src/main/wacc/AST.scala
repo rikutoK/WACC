@@ -185,8 +185,10 @@ object FunCall extends ParserBridgePos2[String, List[Expr], FunCall]
 case class PairElem(name: String, index: PairOp)(val pos: (Int, Int)) extends LValue
 object PairElem extends ParserBridgePos2[String, PairOp, PairElem]
 
-case class ArrayElem(ref: ArrayElem, index: Expr)(val pos: (Int, Int)) extends LValue
-object ArrayElem extends ParserBridgePos2[ArrayElem, Expr, ArrayElem]
+case class ArrayElem(ref: String, indexies: List[Expr])(val pos: (Int, Int))
+    extends Expr
+    with LValue
+object ArrayElem extends ParserBridgePos2[String, List[Expr], ArrayElem]
 
 case class Id(v: String)(val pos: (Int, Int)) extends Expr with LValue
 object Id extends ParserBridgePos1[String, Id]
