@@ -1,12 +1,9 @@
 package wacc
 
 import parsley.{Parsley, Result}
-import parsley.Parsley.{atomic, many, some}
-import parsley.character._
-import parsley.combinator.{manyTill}
-import parsley.position.pos
+import parsley.Parsley.{atomic, many, some, pure}
+import parsley.combinator.{sepBy1}
 import parsley.character.{whitespace}
-import parsley.expr.chain
 import parsley.errors.combinator.ErrorMethods
 
 import lexer.implicits.implicitSymbol
@@ -14,14 +11,13 @@ import lexer.{char, string, integer, identifier, fully}
 import parsley.expr.precedence
 import parsley.expr.Ops
 import parsley.expr.{InfixL, InfixN, InfixR, Prefix}
-import scala.compiletime.ops.int
 
 import parsley.debug._
 implicit val profiler: Profiler = new Profiler
 
 object parser {
-    def parse(input: String): Result[String, Expr] = parser.parse(input)
-    private val parser = fully(expr)
+    def parse(input: String): Result[String, Stmt] = parser.parse(input)
+    private val parser = fully(stmt)
 
     val skipWhitespace = many(whitespace.void).void.hide
 
@@ -84,4 +80,16 @@ object parser {
             Or.from("||")
           )
         )
+
+    private lazy val stmt: Parsley[Stmt] = Skip.from(implicitSymbol("skip"))
+        | Free("free" ~> expr)
+        | Return("return" ~> expr)
+        | Exit("exit" ~> expr)
+        | Print(pure(true), "println" ~> expr)
+        | Print(pure(false), "print" ~> expr)
+        | If("if" ~> expr, "then" ~> block, "else" ~> block <~ "fi")
+        | While("while" ~> expr, "do" ~> block <~ "done")
+        | "begin" ~> block <~ "end"
+
+    private lazy val block = Block(sepBy1(stmt, ";"))
 }
