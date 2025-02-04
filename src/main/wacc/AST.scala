@@ -213,13 +213,27 @@ case class PairL(firstV: Expr, secondV: Expr)(val pos: (Int, Int)) extends RValu
 object PairL extends ParserBridgePos2[Expr, Expr, PairL]
 
 // Types
-case object IntT extends SynPairElemType
-case object BoolT extends SynPairElemType
-case object CharT extends SynPairElemType
-case object StringT extends SynPairElemType
-case class ArrayT(elemT: SynType) extends SynPairElemType
-case class PairT(firstT: SynPairElemType, secondT: SynPairElemType) extends SynType
-case object ErasedPairT extends SynPairElemType
+case class IntT()(val pos: (Int, Int)) extends SynPairElemType
+object IntT extends ParserBridgePos0[IntT]
+
+case class BoolT()(val pos: (Int, Int)) extends SynPairElemType
+object BoolT extends ParserBridgePos0[BoolT]
+
+case class CharT()(val pos: (Int, Int)) extends SynPairElemType
+object CharT extends ParserBridgePos0[CharT]
+
+case class StringT()(val pos: (Int, Int)) extends SynPairElemType
+object StringT extends ParserBridgePos0[StringT]
+
+case class ArrayT(elemT: SynType)(val pos: (Int, Int)) extends SynPairElemType
+object ArrayT extends ParserBridgePos1[SynType, ArrayT]
+
+case class PairT(firstT: SynPairElemType, secondT: SynPairElemType)(val pos: (Int, Int)) extends SynType
+object PairT extends ParserBridgePos2[SynPairElemType, SynPairElemType, PairT]
+
+case class ErasedPairT()(val pos: (Int, Int)) extends SynPairElemType
+object ErasedPairT extends ParserBridgePos0[ErasedPairT]
+
 
 // Null
 case class NullPair()(val pos: (Int, Int)) extends Expr

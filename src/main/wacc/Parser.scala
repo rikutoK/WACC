@@ -16,11 +16,13 @@ import parsley.debug._
 implicit val profiler: Profiler = new Profiler
 
 object parser {
-    def parse(input: String): Result[String, Stmt] = parser.parse(input)
-    private val parser = fully(stmt)
+    def parse(input: String): Result[String, Type] = parser.parse(input)
+    private val parser = fully(syn_type)
 
     val skipWhitespace = many(whitespace.void).void.hide
 
+
+    // Literals
     private lazy val int_liter: Parsley[Expr] = IntL(integer)
 
     private lazy val bool_liter: Parsley[Expr] = BoolL("true".as(true) | "false".as(false))
@@ -36,6 +38,26 @@ object parser {
 
     private lazy val array_elem = ArrayElem(identifier, some("[" ~> expr <~ "]"))
 
+    // Types
+    private lazy val syn_type: Parsley[SynType] = base_type
+    // | pair_type
+    // | array_type
+
+    private lazy val base_type = IntT.from(implicitSymbol("int"))
+      | BoolT.from(implicitSymbol("bool"))
+      | CharT.from(implicitSymbol("char"))
+      | StringT.from(implicitSymbol("string"))
+
+    private lazy val array_type = ArrayT(syn_type <~ "[" <~ "]")
+
+    private lazy val pair_type = atomic(PairT("pair" ~> "(" ~> pair_elem_type, "," ~> pair_elem_type <~ ")"))
+
+    private lazy val pair_elem_type = base_type
+      | array_type
+      | ErasedPairT.from(implicitSymbol("pair"))
+
+    
+    // Expressions
     private lazy val expr: Parsley[Expr] =
         precedence(
           int_liter,
@@ -81,6 +103,7 @@ object parser {
           )
         )
 
+    // Statements
     private lazy val stmt: Parsley[Stmt] = Skip.from(implicitSymbol("skip"))
         | Free("free" ~> expr)
         | Return("return" ~> expr)
