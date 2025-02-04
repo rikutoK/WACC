@@ -59,6 +59,7 @@ sealed trait Expr extends RValue
 
 private[wacc] trait Type
 sealed trait SynType extends Type
+sealed trait SynPairElemType extends SynType
 
 sealed trait UnOpApp extends Expr
 sealed trait BinOpApp extends Expr
@@ -212,13 +213,13 @@ case class PairL(firstV: Expr, secondV: Expr)(val pos: (Int, Int)) extends RValu
 object PairL extends ParserBridgePos2[Expr, Expr, PairL]
 
 // Types
-case object IntT extends SynType
-case object BoolT extends SynType
-case object CharT extends SynType
-case object StringT extends SynType
-case class ArrayT(elemT: Type) extends SynType
-case class PairT(firstT: Type, secondT: Type) extends SynType
-case object ErasedPairT extends SynType
+case object IntT extends SynPairElemType
+case object BoolT extends SynPairElemType
+case object CharT extends SynPairElemType
+case object StringT extends SynPairElemType
+case class ArrayT(elemT: SynType) extends SynPairElemType
+case class PairT(firstT: SynPairElemType, secondT: SynPairElemType) extends SynType
+case object ErasedPairT extends SynPairElemType
 
 // Null
 case class NullPair()(val pos: (Int, Int)) extends Expr
