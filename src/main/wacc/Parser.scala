@@ -2,7 +2,7 @@ package wacc
 
 import parsley.{Parsley, Result}
 import parsley.Parsley.{atomic, many, some, pure}
-import parsley.combinator.{sepBy1}
+import parsley.combinator.{sepBy, sepBy1}
 import parsley.character.{whitespace}
 import parsley.errors.combinator.ErrorMethods
 
@@ -34,9 +34,9 @@ object parser {
     private lazy val pair_liter: Parsley[Expr] =
         NullPair.from(implicitSymbol("null"))
 
-    private lazy val ident: Parsley[Expr] = Id(identifier)
+    private lazy val ident: Parsley[Id] = Id(identifier)
 
-    private lazy val array_elem = ArrayElem(identifier, some("[" ~> expr <~ "]"))
+    private lazy val array_elem = ArrayElem(ident, some("[" ~> expr <~ "]"))
 
     // Types
     private lazy val syn_type: Parsley[SynType] = base_type
@@ -103,8 +103,24 @@ object parser {
           )
         )
 
-    // Statements
+    private lazy val program: Parsley[Program] = Program("begin" ~> many(function) <~ "end", stmt)
+    private lazy val function: Parsley[Fun] = Fun(synType, ident, sepBy(parameter, ","), "is" ~> stmt <~ "end")
+    private lazy val parameter: Parsley[Parameter] = Parameter(synType, ident)
+
+    private lazy val synType: Parsley[SynType] = ???
+    private lazy val lvalue: Parsley[LValue] = atomic(array_elem) 
+        | ident
+        | FstPairElem("fst" ~> ident)
+        | SndPairElem("snd" ~> ident)
+    private lazy val rvalue: Parsley[RValue] = expr
+        | ArrayL("[" ~> sepBy1(expr, ",") <~ "]")
+        | PairL("newpair" ~> "(" ~> expr, "," ~> expr <~ ")")
+        | FunCall("call" ~> ident, "(" ~> sepBy(expr, ",") <~ ")")
+
     private lazy val stmt: Parsley[Stmt] = Skip.from(implicitSymbol("skip"))
+        | VarDeclaration(synType, ident, "=" ~> rvalue)
+        | Assign(lvalue, "=" ~> rvalue)
+        | Read("read" ~> lvalue)
         | Free("free" ~> expr)
         | Return("return" ~> expr)
         | Exit("exit" ~> expr)

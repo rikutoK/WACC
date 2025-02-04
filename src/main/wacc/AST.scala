@@ -64,25 +64,20 @@ sealed trait SynPairElemType extends SynType
 sealed trait UnOpApp extends Expr
 sealed trait BinOpApp extends Expr
 
-enum PairOp {
-    case Fst extends PairOp
-    case Snd extends PairOp
-}
-
 // Program
 case class Program(fs: List[Fun], main: Stmt)(val pos: (Int, Int))
 object Program extends ParserBridgePos2[List[Fun], Stmt, Program]
 
 case class Fun(
     retT: Type,
-    name: String,
+    name: Id,
     params: List[Parameter],
     body: Stmt
 )(val pos: (Int, Int))
-object Fun extends ParserBridgePos4[Type, String, List[Parameter], Stmt, Fun]
+object Fun extends ParserBridgePos4[Type, Id, List[Parameter], Stmt, Fun]
 
-case class Parameter(paramType: Type, name: String)(val pos: (Int, Int))
-object Parameter extends ParserBridgePos2[Type, String, Parameter]
+case class Parameter(paramType: Type, name: Id)(val pos: (Int, Int))
+object Parameter extends ParserBridgePos2[Type, Id, Parameter]
 
 // Statements
 case class Skip()(val pos: (Int, Int)) extends Stmt
@@ -90,11 +85,11 @@ object Skip extends ParserBridgePos0[Skip]
 
 case class VarDeclaration(
     varType: Type,
-    name: String,
+    name: Id,
     value: RValue
 )(val pos: (Int, Int))
     extends Stmt
-object VarDeclaration extends ParserBridgePos3[Type, String, RValue, VarDeclaration]
+object VarDeclaration extends ParserBridgePos3[Type, Id, RValue, VarDeclaration]
 
 case class Assign(targ: LValue, value: RValue)(val pos: (Int, Int)) extends Stmt
 object Assign extends ParserBridgePos2[LValue, RValue, Assign]
@@ -180,16 +175,19 @@ case class Or(arg1: Expr, arg2: Expr)(val pos: (Int, Int)) extends BinOpApp
 object Or extends ParserBridgePos2[Expr, Expr, Or]
 
 // Expressions (contains literals)
-case class FunCall(fName: String, args: List[Expr])(val pos: (Int, Int)) extends RValue
-object FunCall extends ParserBridgePos2[String, List[Expr], FunCall]
+case class FunCall(fName: Id, args: List[Expr])(val pos: (Int, Int)) extends RValue
+object FunCall extends ParserBridgePos2[Id, List[Expr], FunCall]
 
-case class PairElem(name: String, index: PairOp)(val pos: (Int, Int)) extends LValue
-object PairElem extends ParserBridgePos2[String, PairOp, PairElem]
+case class FstPairElem(name: Id)(val pos: (Int, Int)) extends LValue
+object FstPairElem extends ParserBridgePos1[Id, FstPairElem]
 
-case class ArrayElem(ref: String, indexies: List[Expr])(val pos: (Int, Int))
+case class SndPairElem(name: Id)(val pos: (Int, Int)) extends LValue
+object SndPairElem extends ParserBridgePos1[Id, SndPairElem]
+
+case class ArrayElem(ref: Id, indexies: List[Expr])(val pos: (Int, Int))
     extends Expr
     with LValue
-object ArrayElem extends ParserBridgePos2[String, List[Expr], ArrayElem]
+object ArrayElem extends ParserBridgePos2[Id, List[Expr], ArrayElem]
 
 case class Id(v: String)(val pos: (Int, Int)) extends Expr with LValue
 object Id extends ParserBridgePos1[String, Id]
