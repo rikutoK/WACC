@@ -24,7 +24,7 @@ case class ErrorRaw(item: String) extends ErrorItem
 case class ErrorNamed(item: String) extends ErrorItem
 case object ErrorEndOfInput extends ErrorItem
 
-class WaccErrorBuilder extends ErrorBuilder[Error] {
+class WaccErrorBuilder extends parsley.errors.ErrorBuilder[wacc.Error] {
 
     type Position = (Int, Int)
     type Source = Unit
