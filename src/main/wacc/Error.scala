@@ -15,7 +15,8 @@ sealed trait ErrorLines
 case class VanillaError(
     unexpected: Option[ErrorItem],
     expecteds: Set[ErrorItem],
-    reasons: Set[String]) extends ErrorLines
+    reasons: Set[String]
+) extends ErrorLines
 case class SpecializedError(msgs: Set[String]) extends ErrorLines
 
 sealed trait ErrorItem
@@ -39,26 +40,26 @@ class WaccErrorBuilder extends ErrorBuilder[Error] {
     type UnexpectedLine = Option[ErrorItem]
     type LineInfo = Unit
 
-    override def build(pos: Position,
-        source: Source,
-        lines: ErrorInfoLines): Error = SyntaxError(pos, lines)
+    override def build(pos: Position, source: Source, lines: ErrorInfoLines): Error =
+        SyntaxError(pos, lines)
 
-    override def pos(line: Int,
-        col: Int): Position = (line, col)
+    override def pos(line: Int, col: Int): Position = (line, col)
 
     override def source(sourceName: Option[String]): Source = ()
 
-    override def vanillaError(unexpected: UnexpectedLine,
+    override def vanillaError(
+        unexpected: UnexpectedLine,
         expected: ExpectedLine,
         reasons: Messages,
-        line: LineInfo): ErrorInfoLines = VanillaError(
-            unexpected,
-            expected,
-            reasons
-        )
+        line: LineInfo
+    ): ErrorInfoLines = VanillaError(
+      unexpected,
+      expected,
+      reasons
+    )
 
-    override def specializedError(msgs: Messages,
-        line: LineInfo): ErrorInfoLines = SpecializedError(msgs)
+    override def specializedError(msgs: Messages, line: LineInfo): ErrorInfoLines =
+        SpecializedError(msgs)
 
     override def combineExpectedItems(alts: Set[Item]): ExpectedItems = alts
 
@@ -72,12 +73,14 @@ class WaccErrorBuilder extends ErrorBuilder[Error] {
 
     override def message(msg: String): Message = msg
 
-    override def lineInfo(line: String,
+    override def lineInfo(
+        line: String,
         linesBefore: Seq[String],
         linesAfter: Seq[String],
         lineNum: Int,
         errorPointsAt: Int,
-        errorWidth: Int): LineInfo = ()
+        errorWidth: Int
+    ): LineInfo = ()
 
     override val numLinesBefore: Int = 0
 
@@ -89,16 +92,17 @@ class WaccErrorBuilder extends ErrorBuilder[Error] {
 
     override val endOfInput: EndOfInput = ErrorEndOfInput
 
-    override def unexpectedToken(cs: Iterable[Char],
-        amountOfInputParserWanted: Int, 
-        lexicalError: Boolean): Token = TillNextWhitespace.unexpectedToken(cs, amountOfInputParserWanted)
+    override def unexpectedToken(
+        cs: Iterable[Char],
+        amountOfInputParserWanted: Int,
+        lexicalError: Boolean
+    ): Token = TillNextWhitespace.unexpectedToken(cs, amountOfInputParserWanted)
 }
 
 object ErrorCode {
     val SyntaxError: Int = 100
     val SemanticError: Int = 200
 }
-
 
 // adjust format function to produce a proper error output
 

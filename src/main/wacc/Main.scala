@@ -1,7 +1,7 @@
 package wacc
 
-import parsley.{Success, Failure}
-
+import scala.util.{Success, Failure}
+import parsley.{Result, Success => ParsleySuccess, Failure => ParsleyFailure}
 
 def main(args: Array[String]): Unit = {
     println("hello WACC!")
@@ -17,11 +17,14 @@ def main(args: Array[String]): Unit = {
     }
 
     args.headOption match {
-
-        case Some(program) =>
-            parser.parse(program) match {
-                case Success(x)   => success("Success")
-                case Failure(err) => throwError(err)
+        case Some(filename) =>
+            parser.parseFileFromFilename(filename) match {
+                case Success(result) =>
+                    result match {
+                        case ParsleySuccess(value) => success("Success")
+                        case ParsleyFailure(error) => throwError(error)
+                    }
+                case Failure(exception) => println(exception)
             }
         case None => println("please enter an expression")
     }
