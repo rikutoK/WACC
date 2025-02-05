@@ -121,25 +121,27 @@ object parser {
         case stmts if returningStmt.isDefinedAt(stmts.last) => returningStmt(stmts.last)
     }
 
-    def msg(input:String): Seq[String] = Seq(s"Expected a return statement, found $input")
+    def msg(input: String): Seq[String] = Seq(s"Expected a return statement, found $input")
 
     val returningStmt: PartialFunction[Stmt, Seq[String]] = {
-        case If(cond, stmt1, stmt2) if returningBlock.isDefinedAt(stmt1) || returningBlock.isDefinedAt(stmt2) 
-          => returningBlock.applyOrElse(stmt1, (_) => Seq.empty) ++ returningBlock.applyOrElse(stmt2, (_) => Seq.empty)
-        case Block(stmts) if returningBlock.isDefinedAt(stmts)
-          => returningBlock(stmts)
-        case Skip() => msg("skip")
-        case VarDeclaration(_, _, _) => msg("variable declaration")
-        case Assign(_, _) => msg("assignment")
-        case Read(_) => msg("read")
-        case Free(_) => msg("free")
-        case Print(_, _) => msg("print")
-        case While(_, _) => msg("while")
+        case If(cond, stmt1, stmt2)
+            if returningBlock.isDefinedAt(stmt1) || returningBlock.isDefinedAt(stmt2) =>
+            returningBlock.applyOrElse(stmt1, (_) => Seq.empty) ++ returningBlock.applyOrElse(
+              stmt2,
+              (_) => Seq.empty
+            )
+        case Block(stmts) if returningBlock.isDefinedAt(stmts) => returningBlock(stmts)
+        case Skip()                                            => msg("skip")
+        case VarDeclaration(_, _, _)                           => msg("variable declaration")
+        case Assign(_, _)                                      => msg("assignment")
+        case Read(_)                                           => msg("read")
+        case Free(_)                                           => msg("free")
+        case Print(_, _)                                       => msg("print")
+        case While(_, _)                                       => msg("while")
     }
 
-
-    private lazy val pairElem: Parsley[LValue & RValue] = 
-      prefix1(lvalue)(FstPairElem.from("fst") | SndPairElem.from("snd"))      
+    private lazy val pairElem: Parsley[LValue & RValue] =
+        prefix1(lvalue)(FstPairElem.from("fst") | SndPairElem.from("snd"))
 
     private lazy val lvalue: Parsley[LValue] = arrayElem
         | id
@@ -151,8 +153,14 @@ object parser {
         | pairElem
 
     // program entry
-    private lazy val program: Parsley[Program] = Program("begin" ~> many(atomic(function)), stmts <~ "end")
-    private lazy val function: Parsley[Fun] = Fun(synType, id, "(" ~> sepBy(parameter, ",") <~ ")", "is" ~> stmts.guardAgainst(returningBlock) <~ "end")
+    private lazy val program: Parsley[Program] =
+        Program("begin" ~> many(atomic(function)), stmts <~ "end")
+    private lazy val function: Parsley[Fun] = Fun(
+      synType,
+      id,
+      "(" ~> sepBy(parameter, ",") <~ ")",
+      "is" ~> stmts.guardAgainst(returningBlock) <~ "end"
+    )
 
     private lazy val parameter: Parsley[Parameter] = Parameter(synType, id)
 
