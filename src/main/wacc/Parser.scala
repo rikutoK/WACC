@@ -2,7 +2,7 @@ package wacc
 
 import parsley.{Parsley, Result}
 import parsley.Parsley.{atomic, many, some, pure}
-import parsley.combinator.{sepBy, sepBy1}
+import parsley.combinator.{sepBy, sepBy1, optionalAs}
 import parsley.character.{whitespace}
 import parsley.errors.combinator.ErrorMethods
 
@@ -140,15 +140,17 @@ object parser {
 
     private lazy val parameter: Parsley[Parameter] = Parameter(synType, id)
 
+    private lazy val pairElem: Parsley[LValue & RValue] = FstPairElem("fst" ~> id)
+        | SndPairElem("snd" ~> id)
+
     private lazy val lvalue: Parsley[LValue] = atomic(arrayElem) 
         | id
-        | FstPairElem("fst" ~> id)
-        | SndPairElem("snd" ~> id)
+        | pairElem
     private lazy val rvalue: Parsley[RValue] = expr
-        | ArrayL("[" ~> sepBy1(expr, ",") <~ "]")
+        | ArrayL("[" ~> optionalAs(sepBy1(expr, ","), Nil) <~ "]")
         | PairL("newpair" ~> "(" ~> expr, "," ~> expr <~ ")")
         | FunCall("call" ~> id, "(" ~> sepBy(expr, ",") <~ ")")
-
+        | pairElem
 
     private lazy val stmts: Parsley[Stmts] = sepBy1(stmt, ";").map(NonEmptyList.fromListUnsafe(_))
     private lazy val stmt: Parsley[Stmt] = Skip.from(implicitSymbol("skip"))
