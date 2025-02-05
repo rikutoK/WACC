@@ -2,6 +2,7 @@ package wacc
 
 import java.nio.file.{Files, Path, Paths}
 import scala.jdk.CollectionConverters._
+import wacc.syntax.parser
 
 import parsley.{Success, Failure}
 
