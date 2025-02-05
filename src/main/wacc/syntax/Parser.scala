@@ -1,4 +1,4 @@
-package wacc
+package wacc.syntax
 
 import java.io.File
 import scala.util.Try
@@ -18,6 +18,8 @@ import parsley.expr.{InfixL, InfixN, InfixR, Prefix}
 
 import parsley.debug._
 import cats.data.NonEmptyList
+import wacc.{WaccErrorBuilder, Error}
+
 implicit val profiler: Profiler = new Profiler
 
 object parser {

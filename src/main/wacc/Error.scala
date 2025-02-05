@@ -74,7 +74,7 @@ case object ErrorEndOfInput extends ErrorItem {
     override def format(): String = "end of input"
 }
 
-class WaccErrorBuilder extends ErrorBuilder[Error] {
+class WaccErrorBuilder extends parsley.errors.ErrorBuilder[wacc.Error] {
 
     type Position = (Int, Int)
     type Source = Option[String]

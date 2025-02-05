@@ -3,6 +3,8 @@ package wacc
 import scala.util.{Success, Failure}
 import parsley.{Result, Success => ParsleySuccess, Failure => ParsleyFailure}
 
+import wacc.syntax.parser
+
 def main(args: Array[String]): Unit = {
     println("hello WACC!")
 

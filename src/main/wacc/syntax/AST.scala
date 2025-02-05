@@ -1,4 +1,4 @@
-package wacc
+package wacc.syntax
 
 import cats.data.NonEmptyList
 
@@ -61,40 +61,41 @@ sealed trait Expr extends RValue
 
 type Stmts = NonEmptyList[Stmt]
 
-private[wacc] trait Type
-sealed trait SynType extends Type
-sealed trait PairElemType extends Type
+sealed trait SynType
+sealed trait PairElemType
 sealed trait SynPairElemType extends PairElemType with SynType
 
 sealed trait UnOpApp extends Expr
 sealed trait BinOpApp extends Expr
+
+case class QualifiedName(name: String)
 
 // Program
 case class Program(fs: List[Fun], main: Stmts)(val pos: (Int, Int))
 object Program extends ParserBridgePos2[List[Fun], Stmts, Program]
 
 case class Fun(
-    retT: Type,
+    retT: SynType,
     name: Id,
     params: List[Parameter],
     body: Stmts
 )(val pos: (Int, Int))
-object Fun extends ParserBridgePos4[Type, Id, List[Parameter], Stmts, Fun]
+object Fun extends ParserBridgePos4[SynType, Id, List[Parameter], Stmts, Fun]
 
-case class Parameter(paramType: Type, name: Id)(val pos: (Int, Int))
-object Parameter extends ParserBridgePos2[Type, Id, Parameter]
+case class Parameter(paramType: SynType, name: Id)(val pos: (Int, Int))
+object Parameter extends ParserBridgePos2[SynType, Id, Parameter]
 
 // Statements
 case class Skip()(val pos: (Int, Int)) extends Stmt
 object Skip extends ParserBridgePos0[Skip]
 
 case class VarDeclaration(
-    varType: Type,
+    varType: SynType,
     name: Id,
     value: RValue
 )(val pos: (Int, Int))
     extends Stmt
-object VarDeclaration extends ParserBridgePos3[Type, Id, RValue, VarDeclaration]
+object VarDeclaration extends ParserBridgePos3[SynType, Id, RValue, VarDeclaration]
 
 case class Assign(targ: LValue, value: RValue)(val pos: (Int, Int)) extends Stmt
 object Assign extends ParserBridgePos2[LValue, RValue, Assign]
@@ -192,8 +193,8 @@ object SndPairElem extends ParserBridgePos1[LValue, SndPairElem]
 case class ArrayElem(ref: Id, indexies: List[Expr])(val pos: (Int, Int)) extends Expr with LValue
 object ArrayElem extends ParserBridgePos2[Id, List[Expr], ArrayElem]
 
-case class Id(v: String)(val pos: (Int, Int)) extends Expr with LValue
-object Id extends ParserBridgePos1[String, Id]
+case class Id(v: String | QualifiedName)(val pos: (Int, Int)) extends Expr with LValue
+object Id extends ParserBridgePos1[String | QualifiedName, Id]
 
 case class IntL(v: Int)(val pos: (Int, Int)) extends Expr
 object IntL extends ParserBridgePos1[Int, IntL]
