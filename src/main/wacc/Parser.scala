@@ -10,7 +10,7 @@ import lexer.implicits.implicitSymbol
 import lexer.{char, string, integer, identifier, fully}
 import parsley.expr.precedence
 import parsley.expr.Ops
-import parsley.expr.chain.{postfix1}
+import parsley.expr.chain.{postfix1, prefix1}
 import parsley.expr.{InfixL, InfixN, InfixR, Prefix}
 
 import parsley.debug._
@@ -41,10 +41,10 @@ object parser {
 
     private lazy val id: Parsley[Id] = Id(identifier)
 
-    private lazy val arrayElem = ArrayElem(id, some("[" ~> expr <~ "]"))
+    private lazy val arrayElem = atomic(ArrayElem(id, some("[" ~> expr <~ "]")))
 
     // Types
-    private lazy val synType: Parsley[SynType] = atomic(arrayType)
+    private lazy val synType: Parsley[SynType] = arrayType
      | pairType
      | baseType
 
@@ -53,12 +53,12 @@ object parser {
       | CharT.from(implicitSymbol("char"))
       | StringT.from(implicitSymbol("string"))
 
-    private lazy val arrayType: Parsley[SynPairElemType] = postfix1(baseType | pairType)(ArrayT.from("[" <~> "]"))
+    private lazy val arrayType: Parsley[SynPairElemType] = atomic(postfix1(baseType | pairType)(ArrayT.from("[" <~> "]")))
 
     private lazy val pairType: Parsley[SynType]  = atomic(PairT("pair" ~> "(" ~> pairElemType, "," ~> pairElemType <~ ")"))
 
-    private lazy val pairElemType = baseType
-      | arrayType
+    private lazy val pairElemType = arrayType
+      | baseType
       | ErasedPairT.from(implicitSymbol("pair"))
 
     
@@ -70,7 +70,7 @@ object parser {
           pairLiter,
           strLiter,
           charLiter,
-          atomic(arrayElem),
+          arrayElem,
           id,
           "(" ~> expr <~ ")"
         )(
@@ -107,43 +107,11 @@ object parser {
             Or.from("||")
           )
         )
-    
-    // extension (fun: Fun) {
-    //     def msg(input:String): String = s"Expected a return statement, found $input"
 
-    //     def returningBlock: Seq[String] = {
-    //       val builder = Seq.newBuilder[String]
-          
-    //       def returninBlock(stmts: Stmts): PartialFunction[Stmts, Unit] = stmts.last match {
-    //         case If(cond, stmt1, stmt2) => 
-    //           returninBlock(stmt1)
-    //           returninBlock(stmt2)
-    //         case Block(stmts) => returninBlock(stmts)
-    //         case Skip() => builder += msg("skip")
-    //         case VarDeclaration(_, _, _) => builder += msg("variable declaration")
-    //         case Assign(_, _) => builder += msg("assignment")
-    //         case Read(_) => builder += msg("read")
-    //         case Free(_) => builder += msg("free")
-    //         case Exit(_) => builder += msg("exit")
-    //         case Print(_, _) => builder += msg("print")
-    //         case While(_, _) => builder += msg("while")
-    //       }
+    private lazy val pairElem: Parsley[LValue & RValue] = 
+      prefix1(lvalue)(FstPairElem.from("fst") | SndPairElem.from("snd"))      
 
-    //       val Fun(_, _, _, stmts) = fun
-    //       returninBlock(stmts)
-    //       builder.result()
-    //     }
-    // }
-
-    private lazy val program: Parsley[Program] = Program("begin" ~> many(atomic(function)), stmts <~ "end")
-    private lazy val function: Parsley[Fun] = Fun(synType, id, "(" ~> sepBy(parameter, ",") <~ ")", "is" ~> stmts <~ "end")//.guardAgainst(_.returningBlock)
-
-    private lazy val parameter: Parsley[Parameter] = Parameter(synType, id)
-
-    private lazy val pairElem: Parsley[LValue & RValue] = FstPairElem("fst" ~> id)
-        | SndPairElem("snd" ~> id)
-
-    private lazy val lvalue: Parsley[LValue] = atomic(arrayElem) 
+    private lazy val lvalue: Parsley[LValue] = arrayElem 
         | id
         | pairElem
     private lazy val rvalue: Parsley[RValue] = expr
@@ -151,7 +119,14 @@ object parser {
         | PairL("newpair" ~> "(" ~> expr, "," ~> expr <~ ")")
         | FunCall("call" ~> id, "(" ~> sepBy(expr, ",") <~ ")")
         | pairElem
+    
+    // program entry
+    private lazy val program: Parsley[Program] = Program("begin" ~> many(atomic(function)), stmts <~ "end")
+    private lazy val function: Parsley[Fun] = Fun(synType, id, "(" ~> sepBy(parameter, ",") <~ ")", "is" ~> stmts <~ "end")//.guardAgainst(_.returningBlock)
 
+    private lazy val parameter: Parsley[Parameter] = Parameter(synType, id)
+
+    // statements
     private lazy val stmts: Parsley[Stmts] = sepBy1(stmt, ";").map(NonEmptyList.fromListUnsafe(_))
     private lazy val stmt: Parsley[Stmt] = Skip.from(implicitSymbol("skip"))
         | (VarDeclaration(synType, id, "=" ~> rvalue)) //.debug("vardec")
