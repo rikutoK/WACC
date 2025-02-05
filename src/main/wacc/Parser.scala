@@ -4,13 +4,13 @@ import java.io.File
 import scala.util.Try
 
 import parsley.{Parsley, Result}
-import parsley.Parsley.{atomic, many, some, pure}
+import parsley.Parsley.{atomic, many, some, pure, notFollowedBy}
 import parsley.combinator.{sepBy, sepBy1, optionalAs}
 import parsley.character.{whitespace}
 import parsley.errors.combinator.ErrorMethods
 
 import lexer.implicits.implicitSymbol
-import lexer.{char, string, integer, identifier, fully}
+import lexer.{char, string, integer, identifier, fully, digit}
 import parsley.expr.precedence
 import parsley.expr.Ops
 import parsley.expr.chain.{postfix1, prefix1}
@@ -85,7 +85,7 @@ object parser {
         )(
           Ops(Prefix)(
             Not.from("!"),
-            Neg.from("-"),
+            Neg.from(notFollowedBy("-" ~> digit) ~> "-"),
             Len.from("len"),
             Ord.from("ord"),
             Chr.from("chr")
@@ -117,6 +117,29 @@ object parser {
           )
         )
 
+    val returningBlock: PartialFunction[Stmts, Seq[String]] = {
+        case stmts if returningStmt.isDefinedAt(stmts.last) => returningStmt(stmts.last)
+    }
+
+    def msg(input: String): Seq[String] = Seq(s"Expected a return statement, found $input")
+
+    val returningStmt: PartialFunction[Stmt, Seq[String]] = {
+        case If(cond, stmt1, stmt2)
+            if returningBlock.isDefinedAt(stmt1) || returningBlock.isDefinedAt(stmt2) =>
+            returningBlock.applyOrElse(stmt1, (_) => Seq.empty) ++ returningBlock.applyOrElse(
+              stmt2,
+              (_) => Seq.empty
+            )
+        case Block(stmts) if returningBlock.isDefinedAt(stmts) => returningBlock(stmts)
+        case Skip()                                            => msg("skip")
+        case VarDeclaration(_, _, _)                           => msg("variable declaration")
+        case Assign(_, _)                                      => msg("assignment")
+        case Read(_)                                           => msg("read")
+        case Free(_)                                           => msg("free")
+        case Print(_, _)                                       => msg("print")
+        case While(_, _)                                       => msg("while")
+    }
+
     private lazy val pairElem: Parsley[LValue & RValue] =
         prefix1(lvalue)(FstPairElem.from("fst") | SndPairElem.from("snd"))
 
@@ -136,23 +159,23 @@ object parser {
       synType,
       id,
       "(" ~> sepBy(parameter, ",") <~ ")",
-      "is" ~> stmts <~ "end"
-    ) // .guardAgainst(_.returningBlock)
+      "is" ~> stmts.guardAgainst(returningBlock) <~ "end"
+    )
 
     private lazy val parameter: Parsley[Parameter] = Parameter(synType, id)
 
     // statements
     private lazy val stmts: Parsley[Stmts] = sepBy1(stmt, ";").map(NonEmptyList.fromListUnsafe(_))
     private lazy val stmt: Parsley[Stmt] = Skip.from(implicitSymbol("skip"))
-        | (VarDeclaration(synType, id, "=" ~> rvalue)) // .debug("vardec")
-        | (Assign(lvalue, "=" ~> rvalue)) // .debug("assign")
-        | (Read("read" ~> lvalue)) // .debug("read")
-        | (Free("free" ~> expr)) // .debug("free")
-        | (Return("return" ~> expr)) // .debug("return")
-        | (Exit("exit" ~> expr)) // .debug("exit")
-        | (Print(pure(true), "println" ~> expr)) // .debug("print")
-        | (Print(pure(false), "print" ~> expr)) // .debug("println")
-        | (If("if" ~> expr, "then" ~> stmts, "else" ~> stmts <~ "fi")) // .debug("if")
-        | (While("while" ~> expr, "do" ~> stmts <~ "done")) // .debug("while")
-        | ("begin" ~> Block(stmts) <~ "end") // .debug("block")
+        | (VarDeclaration(synType, id, "=" ~> rvalue))
+        | (Assign(lvalue, "=" ~> rvalue))
+        | (Read("read" ~> lvalue))
+        | (Free("free" ~> expr))
+        | (Return("return" ~> expr))
+        | (Exit("exit" ~> expr))
+        | (Print(pure(true), "println" ~> expr))
+        | (Print(pure(false), "print" ~> expr))
+        | (If("if" ~> expr, "then" ~> stmts, "else" ~> stmts <~ "fi"))
+        | (While("while" ~> expr, "do" ~> stmts <~ "done"))
+        | ("begin" ~> Block(stmts) <~ "end")
 }
