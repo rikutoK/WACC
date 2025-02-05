@@ -12,7 +12,9 @@ sealed trait Error {
     def format: String
 }
 
-sealed trait ErrorInfo
+sealed trait ErrorInfo {
+    def format(): String
+}
 case class LineErrorInfo(
     line: String,
     linesBefore: Seq[String],
@@ -21,7 +23,7 @@ case class LineErrorInfo(
     errorPointsAt: Int,
     errorWidth: Int
 ) extends ErrorInfo {
-    override def toString: String = {
+    override def format(): String = {
         val before = linesBefore.mkString("\n")
         val after = linesAfter.mkString("\n")
         val pointer = " " * errorPointsAt + "^" * math.max(1, errorWidth)
@@ -36,34 +38,40 @@ case class LineErrorInfo(
     }
 }
 
-sealed trait ErrorLines
+sealed trait ErrorLines {
+    def format(): String
+}
 case class VanillaError(
     unexpected: Option[ErrorItem],
     expecteds: Set[ErrorItem],
     reasons: Set[String],
     lineInfo: ErrorInfo
 ) extends ErrorLines {
-    override def toString(): String = {
-        val unexpectedStr = unexpected.map(_.toString()).getOrElse("")
+    override def format(): String = {
+        val unexpectedStr = unexpected.map(_.format()).getOrElse("")
         val expectedStr =
-            if (expecteds.nonEmpty) (expecteds.map(_.toString()).mkString(", ")) else ""
+            if (expecteds.nonEmpty) (expecteds.map(_.format()).mkString(", ")) else ""
         val reasonStr = if (reasons.nonEmpty) (reasons.mkString("; ") + "\n") else ""
-        val lineInfoString = lineInfo.toString()
+        val lineInfoString = lineInfo.format()
 
         s"$lineInfoString\nunexpected '$unexpectedStr'\nexpected '$expectedStr'$reasonStr"
     }
 }
-case class SpecializedError(msgs: Set[String]) extends ErrorLines
+case class SpecializedError(msgs: Set[String]) extends ErrorLines {
+    override def format(): String = if (msgs.nonEmpty) (msgs.mkString(", ")) else ""
+ }
 
-sealed trait ErrorItem
+sealed trait ErrorItem {
+    def format(): String
+}
 case class ErrorRaw(item: String) extends ErrorItem {
-    override def toString(): String = item
+    override def format(): String = item
 }
 case class ErrorNamed(item: String) extends ErrorItem {
-    override def toString(): String = item
+    override def format(): String = item
 }
 case object ErrorEndOfInput extends ErrorItem {
-    override def toString(): String = "end of input"
+    override def format(): String = "end of input"
 }
 
 class WaccErrorBuilder extends ErrorBuilder[Error] {
@@ -157,7 +165,7 @@ case class SyntaxError(pos: (Int, Int), source: Option[String], errorLines: Erro
         return s"Syntax Error${source match {
                 case Some(s) => s"\nIn $s"
                 case None    => ""
-            }}\n${errorLines.toString}"
+            }}\n${errorLines.format()}"
     }
 }
 
@@ -171,6 +179,6 @@ case class SemanticError(pos: (Int, Int), source: Option[String], errorLines: Er
         return s"Semantic Error${source match {
                 case Some(s) => s"\nIn $s"
                 case None    => ""
-            }}\n${errorLines.toString}"
+            }}\n${errorLines.format()}"
     }
 }
