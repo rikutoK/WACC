@@ -133,7 +133,6 @@ object parser {
         case Assign(_, _) => msg("assignment")
         case Read(_) => msg("read")
         case Free(_) => msg("free")
-        case Exit(_) => msg("exit")
         case Print(_, _) => msg("print")
         case While(_, _) => msg("while")
     }
