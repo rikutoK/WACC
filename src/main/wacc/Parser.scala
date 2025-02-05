@@ -18,7 +18,10 @@ import cats.data.NonEmptyList
 implicit val profiler: Profiler = new Profiler
 
 object parser {
-    def parse(input: String): Result[String, Program] = parser.parse(input)
+
+    private val errorBuilder: WaccErrorBuilder = WaccErrorBuilder()
+
+    def parse(input: String): Result[Error, Program] = parser.parse(input)(using errorBuilder)
     private val parser = fully(program)
 
     val skipWhitespace = many(whitespace.void).void.hide
