@@ -59,7 +59,7 @@ case class VanillaError(
 }
 case class SpecializedError(msgs: Set[String]) extends ErrorLines {
     override def format(): String = if (msgs.nonEmpty) (msgs.mkString(", ")) else ""
- }
+}
 
 sealed trait ErrorItem {
     def format(): String
