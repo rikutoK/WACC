@@ -1,5 +1,7 @@
 package wacc
 
+import cats.data.NonEmptyList
+
 import parsley.Parsley
 import parsley.ap._
 import parsley.generic
@@ -57,6 +59,8 @@ sealed trait RValue
 sealed trait Stmt
 sealed trait Expr extends RValue
 
+type Stmts = NonEmptyList[Stmt]
+
 private[wacc] trait Type
 sealed trait SynType extends Type
 sealed trait PairElemType extends Type
@@ -66,16 +70,16 @@ sealed trait UnOpApp extends Expr
 sealed trait BinOpApp extends Expr
 
 // Program
-case class Program(fs: List[Fun], main: Stmt)(val pos: (Int, Int))
-object Program extends ParserBridgePos2[List[Fun], Stmt, Program]
+case class Program(fs: List[Fun], main: Stmts)(val pos: (Int, Int))
+object Program extends ParserBridgePos2[List[Fun], Stmts, Program]
 
 case class Fun(
     retT: Type,
     name: Id,
     params: List[Parameter],
-    body: Stmt
+    body: Stmts
 )(val pos: (Int, Int))
-object Fun extends ParserBridgePos4[Type, Id, List[Parameter], Stmt, Fun]
+object Fun extends ParserBridgePos4[Type, Id, List[Parameter], Stmts, Fun]
 
 case class Parameter(paramType: Type, name: Id)(val pos: (Int, Int))
 object Parameter extends ParserBridgePos2[Type, Id, Parameter]
@@ -110,14 +114,14 @@ object Exit extends ParserBridgePos1[Expr, Exit]
 case class Print(ln: Boolean, expr: Expr)(val pos: (Int, Int)) extends Stmt
 object Print extends ParserBridgePos2[Boolean, Expr, Print]
 
-case class If(cond: Expr, thenB: Stmt, elseB: Stmt)(val pos: (Int, Int)) extends Stmt
-object If extends ParserBridgePos3[Expr, Stmt, Stmt, If]
+case class If(cond: Expr, thenB: Stmts, elseB: Stmts)(val pos: (Int, Int)) extends Stmt
+object If extends ParserBridgePos3[Expr, Stmts, Stmts, If]
 
-case class While(cond: Expr, body: Stmt)(val pos: (Int, Int)) extends Stmt
-object While extends ParserBridgePos2[Expr, Stmt, While]
+case class While(cond: Expr, body: Stmts)(val pos: (Int, Int)) extends Stmt
+object While extends ParserBridgePos2[Expr, Stmts, While]
 
-case class Block(statements: List[Stmt])(val pos: (Int, Int)) extends Stmt // [stmt,..,stmt]
-object Block extends ParserBridgePos1[List[Stmt], Block]
+case class Block(statements: Stmts)(val pos: (Int, Int)) extends Stmt // [stmt,..,stmt]
+object Block extends ParserBridgePos1[Stmts, Block]
 
 // UnOpApp
 case class Not(arg: Expr)(val pos: (Int, Int)) extends UnOpApp

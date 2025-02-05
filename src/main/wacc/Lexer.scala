@@ -84,7 +84,7 @@ object lexer {
             "r" -> 0x0d
           )
         ),
-        graphicCharacter = Basic(!Set('\\', '\'', '"').contains(_))
+        graphicCharacter = Basic(c => c >= ' ' && !Set('\\', '\'', '"').contains(c))
       )
     )
 

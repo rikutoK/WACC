@@ -14,6 +14,7 @@ import parsley.expr.chain.{postfix1}
 import parsley.expr.{InfixL, InfixN, InfixR, Prefix}
 
 import parsley.debug._
+import cats.data.NonEmptyList
 implicit val profiler: Profiler = new Profiler
 
 object parser {
@@ -103,9 +104,37 @@ object parser {
             Or.from("||")
           )
         )
+    
+    // extension (fun: Fun) {
+    //     def msg(input:String): String = s"Expected a return statement, found $input"
 
-    private lazy val program: Parsley[Program] = Program("begin" ~> many(function), stmt <~ "end")
-    private lazy val function: Parsley[Fun] = Fun(synType, id, sepBy(parameter, ","), "is" ~> stmt <~ "end")
+    //     def returningBlock: Seq[String] = {
+    //       val builder = Seq.newBuilder[String]
+          
+    //       def returninBlock(stmts: Stmts): PartialFunction[Stmts, Unit] = stmts.last match {
+    //         case If(cond, stmt1, stmt2) => 
+    //           returninBlock(stmt1)
+    //           returninBlock(stmt2)
+    //         case Block(stmts) => returninBlock(stmts)
+    //         case Skip() => builder += msg("skip")
+    //         case VarDeclaration(_, _, _) => builder += msg("variable declaration")
+    //         case Assign(_, _) => builder += msg("assignment")
+    //         case Read(_) => builder += msg("read")
+    //         case Free(_) => builder += msg("free")
+    //         case Exit(_) => builder += msg("exit")
+    //         case Print(_, _) => builder += msg("print")
+    //         case While(_, _) => builder += msg("while")
+    //       }
+
+    //       val Fun(_, _, _, stmts) = fun
+    //       returninBlock(stmts)
+    //       builder.result()
+    //     }
+    // }
+
+    private lazy val program: Parsley[Program] = Program("begin" ~> many(atomic(function)), stmts <~ "end")
+    private lazy val function: Parsley[Fun] = Fun(synType, id, "(" ~> sepBy(parameter, ",") <~ ")", "is" ~> stmts <~ "end")//.guardAgainst(_.returningBlock)
+
     private lazy val parameter: Parsley[Parameter] = Parameter(synType, id)
 
     private lazy val lvalue: Parsley[LValue] = atomic(arrayElem) 
@@ -117,18 +146,18 @@ object parser {
         | PairL("newpair" ~> "(" ~> expr, "," ~> expr <~ ")")
         | FunCall("call" ~> id, "(" ~> sepBy(expr, ",") <~ ")")
 
-    private lazy val stmt: Parsley[Stmt] = Skip.from(implicitSymbol("skip"))
-        | VarDeclaration(synType, id, "=" ~> rvalue)
-        | Assign(lvalue, "=" ~> rvalue)
-        | Read("read" ~> lvalue)
-        | Free("free" ~> expr)
-        | Return("return" ~> expr)
-        | Exit("exit" ~> expr)
-        | Print(pure(true), "println" ~> expr)
-        | Print(pure(false), "print" ~> expr)
-        | If("if" ~> expr, "then" ~> block, "else" ~> block <~ "fi")
-        | While("while" ~> expr, "do" ~> block <~ "done")
-        | "begin" ~> block <~ "end"
 
-    private lazy val block = Block(sepBy1(stmt, ";"))
+    private lazy val stmts: Parsley[Stmts] = sepBy1(stmt, ";").map(NonEmptyList.fromListUnsafe(_))
+    private lazy val stmt: Parsley[Stmt] = Skip.from(implicitSymbol("skip"))
+        | (VarDeclaration(synType, id, "=" ~> rvalue)) //.debug("vardec")
+        | (Assign(lvalue, "=" ~> rvalue)) //.debug("assign")
+        | (Read("read" ~> lvalue)) //.debug("read")
+        | (Free("free" ~> expr)) //.debug("free")
+        | (Return("return" ~> expr)) //.debug("return")
+        | (Exit("exit" ~> expr)) //.debug("exit")
+        | (Print(pure(true), "println" ~> expr)) //.debug("print")
+        | (Print(pure(false), "print" ~> expr)) //.debug("println")
+        | (If("if" ~> expr, "then" ~> stmts, "else" ~> stmts <~ "fi")) //.debug("if")
+        | (While("while" ~> expr, "do" ~> stmts <~ "done")) //.debug("while")
+        | ("begin" ~> Block(stmts) <~ "end") //.debug("block")
 }
