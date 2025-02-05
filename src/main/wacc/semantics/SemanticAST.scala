@@ -106,13 +106,20 @@ case class And(arg1: Expr, arg2: Expr, val semType: SemType)(val pos: (Int, Int)
 case class Or(arg1: Expr, arg2: Expr, val semType: SemType)(val pos: (Int, Int)) extends BinOpApp
 
 // Expressions (contains literals)
-case class FunCall(fName: Id, args: List[Expr], val semType: SemType)(val pos: (Int, Int)) extends RValue
+case class FunCall(fName: Id, args: List[Expr], val semType: SemType)(val pos: (Int, Int))
+    extends RValue
 
-case class FstPairElem(arg: LValue, val semType: SemType)(val pos: (Int, Int)) extends LValue with RValue
+case class FstPairElem(arg: LValue, val semType: SemType)(val pos: (Int, Int))
+    extends LValue
+    with RValue
 
-case class SndPairElem(arg: LValue, val semType: SemType)(val pos: (Int, Int)) extends LValue with RValue
+case class SndPairElem(arg: LValue, val semType: SemType)(val pos: (Int, Int))
+    extends LValue
+    with RValue
 
-case class ArrayElem(ref: Id, indexies: List[Expr], val semType: SemType)(val pos: (Int, Int)) extends Expr with LValue
+case class ArrayElem(ref: Id, indexies: List[Expr], val semType: SemType)(val pos: (Int, Int))
+    extends Expr
+    with LValue
 
 case class Id(v: String, val semType: SemType)(val pos: (Int, Int)) extends Expr with LValue
 
@@ -126,7 +133,8 @@ case class StringL(v: String, val semType: SemType)(val pos: (Int, Int)) extends
 
 case class ArrayL(v: List[Expr], val semType: SemType)(val pos: (Int, Int)) extends RValue
 
-case class PairL(firstV: Expr, secondV: Expr, val semType: SemType)(val pos: (Int, Int)) extends RValue
+case class PairL(firstV: Expr, secondV: Expr, val semType: SemType)(val pos: (Int, Int))
+    extends RValue
 
 // Null
 case class NullPair(val semType: SemType)(val pos: (Int, Int)) extends Expr

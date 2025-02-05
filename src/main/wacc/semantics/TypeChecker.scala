@@ -1,7 +1,5 @@
 package wacc.semantics
 
-
-
 // def check(e: Expr, c: Constraint)(using TypeCheckerCtx[?]): (Option[SemType], TypedExpr) = e match {
 //     case Expr.Str(s) => ???
 // }
@@ -9,7 +7,6 @@ package wacc.semantics
 // // def check(ref: Expr.Ref, c: Constraint)(using ctx: TypeCheckerCtx[?]): (Option[SemType], TypedExpr) = e match {
 // //     case Expr.Str(s) => ???
 // // }
-
 
 // def mostSpecific(t1: Option[Type], t2: Option[Type]): Type = (t1, t2) match {
 //     case (Some(?), Some(t)) => t
@@ -21,7 +18,7 @@ package wacc.semantics
 //     def errors: C = errs.result()
 
 //     def typeOf(v: String): KnownType = typeInfo.varTypes(v)
-    
+
 //     def error(err: Error) = {
 //         errs += err
 //         None
