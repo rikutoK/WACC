@@ -93,6 +93,7 @@ object lexer {
     val char = lexer.lexeme.character.ascii
     val string = lexer.lexeme.string.ascii
     val integer = lexer.lexeme.integer.decimal32
+    val digit = parsley.character.digit
     val identifier = lexer.lexeme.names.identifier
     val implicits = lexer.lexeme.symbol.implicits
 

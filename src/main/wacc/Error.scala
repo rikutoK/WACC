@@ -154,8 +154,8 @@ case class SyntaxError(pos: (Int, Int), source: Option[String], errorLines: Erro
     override val info: ErrorLines = errorLines
 
     override def format: String = {
-        return s"Syntax Error:${source match {
-                case Some(s) => s"\n$s"
+        return s"Syntax Error${source match {
+                case Some(s) => s"\nIn $s"
                 case None    => ""
             }}\n${errorLines.toString}"
     }
@@ -168,8 +168,8 @@ case class SemanticError(pos: (Int, Int), source: Option[String], errorLines: Er
     override val info: ErrorLines = errorLines
 
     override def format: String = {
-        return s"Semantic Error:${source match {
-                case Some(s) => s"\n$s"
+        return s"Semantic Error${source match {
+                case Some(s) => s"\nIn $s"
                 case None    => ""
             }}\n${errorLines.toString}"
     }

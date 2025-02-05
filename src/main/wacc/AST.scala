@@ -183,15 +183,13 @@ object Or extends ParserBridgePos2[Expr, Expr, Or]
 case class FunCall(fName: Id, args: List[Expr])(val pos: (Int, Int)) extends RValue
 object FunCall extends ParserBridgePos2[Id, List[Expr], FunCall]
 
-case class FstPairElem(name: Id)(val pos: (Int, Int)) extends LValue with RValue
-object FstPairElem extends ParserBridgePos1[Id, FstPairElem]
+case class FstPairElem(arg: LValue)(val pos: (Int, Int)) extends LValue with RValue
+object FstPairElem extends ParserBridgePos1[LValue, FstPairElem]
 
-case class SndPairElem(name: Id)(val pos: (Int, Int)) extends LValue with RValue
-object SndPairElem extends ParserBridgePos1[Id, SndPairElem]
+case class SndPairElem(arg: LValue)(val pos: (Int, Int)) extends LValue with RValue
+object SndPairElem extends ParserBridgePos1[LValue, SndPairElem]
 
-case class ArrayElem(ref: Id, indexies: List[Expr])(val pos: (Int, Int))
-    extends Expr
-    with LValue
+case class ArrayElem(ref: Id, indexies: List[Expr])(val pos: (Int, Int)) extends Expr with LValue
 object ArrayElem extends ParserBridgePos2[Id, List[Expr], ArrayElem]
 
 case class Id(v: String)(val pos: (Int, Int)) extends Expr with LValue
@@ -236,7 +234,6 @@ object PairT extends ParserBridgePos2[PairElemType, PairElemType, PairT]
 
 case class ErasedPairT()(val pos: (Int, Int)) extends PairElemType
 object ErasedPairT extends ParserBridgePos0[ErasedPairT]
-
 
 // Null
 case class NullPair()(val pos: (Int, Int)) extends Expr

@@ -21,11 +21,11 @@ class ValidProgramTest extends AnyFunSpec {
         val testDir = "src/test/wacc/wacc_examples/valid"
         for (subDir <- getDirs(testDir)) {
             // if (testSets.contains(subDir)) {
-                describe(subDir) {
-                    check_invalid_files(s"$testDir/$subDir")
-                }
+            describe(subDir) {
+                check_invalid_files(s"$testDir/$subDir")
+            }
             // }
-            
+
         }
     }
 }
