@@ -50,11 +50,11 @@ case class VanillaError(
     override def format(): String = {
         val unexpectedStr = unexpected.map(_.format()).getOrElse("")
         val expectedStr =
-            if (expecteds.nonEmpty) (expecteds.map(_.format()).mkString(", ")) else ""
+            if (expecteds.nonEmpty) (expecteds.map(_.format()).mkString(" or ")) else ""
         val reasonStr = if (reasons.nonEmpty) (reasons.mkString("; ")) else ""
         val lineInfoString = lineInfo.format()
 
-        s"$lineInfoString\nunexpected '$unexpectedStr'\nexpected '$expectedStr'\n$reasonStr"
+        s"$lineInfoString\nunexpected $unexpectedStr\nexpected $expectedStr\n$reasonStr"
     }
 }
 case class SpecializedError(msgs: Set[String]) extends ErrorLines {

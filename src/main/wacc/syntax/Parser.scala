@@ -22,6 +22,9 @@ import wacc.{WaccErrorBuilder, Error}
 
 implicit val profiler: Profiler = new Profiler
 
+enum Labels(val str: String):
+  case Assignment extends Labels("assignment")
+
 object parser {
 
     private val errorBuilder: WaccErrorBuilder = WaccErrorBuilder()
@@ -119,7 +122,7 @@ object parser {
           Ops(InfixR)(
             Or.from("||")
           )
-        ).label("unary or binary operator")
+        ).label("operator")
 
     val returningBlock: PartialFunction[Stmts, Seq[String]] = {
         case stmts if returningStmt.isDefinedAt(stmts.last) => returningStmt(stmts.last)
@@ -151,19 +154,19 @@ object parser {
         | id
         | pairElem
     private lazy val rvalue: Parsley[RValue] = expr
-        | ArrayL("[" ~> optionalAs(sepBy1(expr, ","), Nil) <~ "]").label("array")
-        | PairL("newpair" ~> "(" ~> expr, "," ~> expr <~ ")").label("new pair")
-        | FunCall("call" ~> id, "(" ~> sepBy(expr, ",") <~ ")").label("function call")
-        | pairElem
+        | ArrayL("[" ~> optionalAs(sepBy1(expr, ","), Nil) <~ "]").label(Labels.Assignment.toString())
+        | PairL("newpair" ~> "(" ~> expr, "," ~> expr <~ ")").label(Labels.Assignment.toString())
+        | FunCall("call" ~> id, "(" ~> sepBy(expr, ",") <~ ")").label("Function call")
+        | pairElem.label(Labels.Assignment.toString())
 
     // program entry
     private lazy val program: Parsley[Program] =
         Program("begin" ~> many(atomic(function)), stmts <~ "end").label("program")
     private lazy val function: Parsley[Fun] = Fun(
-      synType,
-      id,
-      "(" ~> sepBy(parameter, ",") <~ ")",
-      "is" ~> stmts.guardAgainst(returningBlock) <~ "end"
+      synType.label("return type"),
+      id.label("function identifier"),
+      ("(" ~> sepBy(parameter, ",") <~ ")").label("parameter list"),
+      ("is" ~> stmts.guardAgainst(returningBlock) <~ "end").label("function body")
     ).label("function")
 
     private lazy val parameter: Parsley[Parameter] = Parameter(synType, id).label("parameter")
