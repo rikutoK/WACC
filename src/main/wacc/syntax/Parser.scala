@@ -18,7 +18,6 @@ import parsley.expr.{InfixL, InfixN, InfixR, Prefix}
 
 import parsley.debug._
 import cats.data.NonEmptyList
-import wacc.{WaccErrorBuilder, Error}
 
 implicit val profiler: Profiler = new Profiler
 
@@ -31,9 +30,9 @@ object parser {
 
     private val errorBuilder: WaccErrorBuilder = WaccErrorBuilder()
 
-    def parse(input: String): Result[Error, Program] = parser.parse(input)(using errorBuilder)
+    def parse(input: String): Result[SyntaxError, Program] = parser.parse(input)(using errorBuilder)
 
-    def parseFileFromFilename(filename: String): Try[Result[Error, Program]] =
+    def parseFileFromFilename(filename: String): Try[Result[SyntaxError, Program]] =
         parser.parseFile(new File(filename))(using errorBuilder)
 
     private val parser = fully(program)
