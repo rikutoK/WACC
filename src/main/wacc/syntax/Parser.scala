@@ -4,7 +4,7 @@ import java.io.File
 import scala.util.Try
 
 import parsley.{Parsley, Result}
-import parsley.Parsley.{atomic, many, some, pure, notFollowedBy}
+import parsley.Parsley.{atomic, many, some, pure, notFollowedBy, lookAhead}
 import parsley.combinator.{sepBy, sepBy1, optionalAs}
 import parsley.character.{whitespace}
 import parsley.errors.combinator.ErrorMethods
@@ -44,7 +44,7 @@ object parser {
     private lazy val strLiter: Parsley[Expr] = StringL(string)
 
     private lazy val pairLiter: Parsley[Expr] =
-        NullPair.from(implicitSymbol("null"))
+        NullPair.from("null")
 
     private lazy val id: Parsley[Id] = Id(identifier)
 
@@ -55,22 +55,21 @@ object parser {
         | pairType
         | baseType
 
-    private lazy val baseType = IntT.from(implicitSymbol("int"))
-        | BoolT.from(implicitSymbol("bool"))
-        | CharT.from(implicitSymbol("char"))
-        | StringT.from(implicitSymbol("string"))
+    private lazy val baseType = IntT.from("int")
+        | BoolT.from("bool")
+        | CharT.from("char")
+        | StringT.from("string")
 
     private lazy val arrayType: Parsley[SynPairElemType] = atomic(
       postfix1(baseType | pairType)(ArrayT.from("[" <~> "]"))
     )
 
-    private lazy val pairType: Parsley[SynType] = atomic(
+    private lazy val pairType: Parsley[SynType] =
       PairT("pair" ~> "(" ~> pairElemType, "," ~> pairElemType <~ ")")
-    )
 
     private lazy val pairElemType = arrayType
         | baseType
-        | ErasedPairT.from(implicitSymbol("pair"))
+        | ErasedPairT.from("pair")
 
     // Expressions
     private lazy val expr: Parsley[Expr] =
@@ -155,8 +154,8 @@ object parser {
 
     // program entry
     private lazy val program: Parsley[Program] =
-        Program("begin" ~> many(atomic(function)), stmts <~ "end")
-    private lazy val function: Parsley[Fun] = Fun(
+        Program("begin" ~> many(function), stmts <~ "end")
+    private lazy val function: Parsley[Fun] = atomic(lookAhead(synType ~> id ~> "(")) ~> Fun(
       synType,
       id,
       "(" ~> sepBy(parameter, ",") <~ ")",
@@ -167,7 +166,7 @@ object parser {
 
     // statements
     private lazy val stmts: Parsley[Stmts] = sepBy1(stmt, ";").map(NonEmptyList.fromListUnsafe(_))
-    private lazy val stmt: Parsley[Stmt] = Skip.from(implicitSymbol("skip"))
+    private lazy val stmt: Parsley[Stmt] = Skip.from("skip")
         | (VarDeclaration(synType, id, "=" ~> rvalue))
         | (Assign(lvalue, "=" ~> rvalue))
         | (Read("read" ~> lvalue))

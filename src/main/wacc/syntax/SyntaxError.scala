@@ -1,6 +1,7 @@
 package wacc.syntax
 
 import wacc.{
+    Error,
     ErrorLines,
     ErrorCode,
     ErrorItem,
