@@ -1,7 +1,6 @@
 package wacc.semantics
 
 import scala.collection.mutable
-import wacc.{Error, SemanticError}
 
 type SymbolTable = Map[String, (SemType, String)]
 type MutableSymbolTable = mutable.Map[String, (SemType, String)]

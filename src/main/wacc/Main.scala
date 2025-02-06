@@ -23,8 +23,8 @@ def main(args: Array[String]): Unit = {
             parser.parseFileFromFilename(filename) match {
                 case Success(result) =>
                     result match {
-                        case ParsleySuccess(value) => success("Success")
-                        case ParsleyFailure(error) => throwError(error)
+                        case ParsleySuccess(value)        => success("Success")
+                        case ParsleyFailure(error: Error) => throwError(error)
                     }
                 case Failure(exception) => println(exception)
             }
