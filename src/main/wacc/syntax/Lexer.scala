@@ -5,7 +5,7 @@ import parsley.token.Lexer
 import parsley.token.Basic
 import parsley.token.descriptions.*
 import parsley.token.errors.ErrorConfig
-import parsley.token.errors.Reason
+import parsley.token.errors.{Reason, LabelAndReason}
 
 val errConfig = new ErrorConfig {
   override def labelSymbol = Map(
@@ -14,7 +14,7 @@ val errConfig = new ErrorConfig {
     "fi" -> Reason("'fi' signifies the end of an if body"),
     ";" -> Reason("';' chains two statements together"),
     ")" -> Reason("brackets should be closed"),
-    "=" -> Reason("invalid assignment or variable declaration"),
+    "=" -> LabelAndReason("invalid assignment or variable declaration", "assignment"),
     "end" -> Reason("'end' signifies the end of a block or function")
   )
 }
@@ -102,7 +102,7 @@ object lexer {
       )
     )
 
-    private val lexer = Lexer(desc)
+    private val lexer = Lexer(desc, errConfig)
 
     val char = lexer.lexeme.character.ascii
     val string = lexer.lexeme.string.ascii
