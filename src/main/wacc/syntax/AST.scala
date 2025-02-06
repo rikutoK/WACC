@@ -80,10 +80,14 @@ case class Fun(
     params: List[Parameter],
     body: Stmts
 )(val pos: (Int, Int))
-object Fun extends ParserBridgePos4[SynType, Id, List[Parameter], Stmts, Fun]
+object Fun extends ParserBridgePos4[SynType, Id, List[Parameter], Stmts, Fun] {
+    override def labels: List[String] = List("function")
+}
 
 case class Parameter(paramType: SynType, name: Id)(val pos: (Int, Int))
-object Parameter extends ParserBridgePos2[SynType, Id, Parameter]
+object Parameter extends ParserBridgePos2[SynType, Id, Parameter]  {
+    override def labels: List[String] = List("parameter")
+}
 
 // Statements
 case class Skip()(val pos: (Int, Int)) extends Stmt
@@ -95,10 +99,15 @@ case class VarDeclaration(
     value: RValue
 )(val pos: (Int, Int))
     extends Stmt
-object VarDeclaration extends ParserBridgePos3[SynType, Id, RValue, VarDeclaration]
+object VarDeclaration extends ParserBridgePos3[SynType, Id, RValue, VarDeclaration]  {
+    override def labels: List[String] = List("declaration")
+}
 
 case class Assign(targ: LValue, value: RValue)(val pos: (Int, Int)) extends Stmt
-object Assign extends ParserBridgePos2[LValue, RValue, Assign]
+object Assign extends ParserBridgePos2[LValue, RValue, Assign]  {
+    override def labels: List[String] = List("assignment")
+    override def reason: Option[String] = Option("invalid assignment statement or variable instantiation (check type or identifier?)")
+}
 
 case class Read(targ: LValue)(val pos: (Int, Int)) extends Stmt
 object Read extends ParserBridgePos1[LValue, Read]
@@ -116,73 +125,117 @@ case class Print(ln: Boolean, expr: Expr)(val pos: (Int, Int)) extends Stmt
 object Print extends ParserBridgePos2[Boolean, Expr, Print]
 
 case class If(cond: Expr, thenB: Stmts, elseB: Stmts)(val pos: (Int, Int)) extends Stmt
-object If extends ParserBridgePos3[Expr, Stmts, Stmts, If]
+object If extends ParserBridgePos3[Expr, Stmts, Stmts, If]  {
+    override def labels: List[String] = List("if statement")
+}
 
 case class While(cond: Expr, body: Stmts)(val pos: (Int, Int)) extends Stmt
-object While extends ParserBridgePos2[Expr, Stmts, While]
+object While extends ParserBridgePos2[Expr, Stmts, While]  {
+    override def labels: List[String] = List("while loop")
+}
 
 case class Block(statements: Stmts)(val pos: (Int, Int)) extends Stmt // [stmt,..,stmt]
-object Block extends ParserBridgePos1[Stmts, Block]
+object Block extends ParserBridgePos1[Stmts, Block]  {
+    override def labels: List[String] = List("block")
+}
 
 // UnOpApp
 case class Not(arg: Expr)(val pos: (Int, Int)) extends UnOpApp
-object Not extends ParserBridgePos1[Expr, Not]
+object Not extends ParserBridgePos1[Expr, Not] {
+    override def labels: List[String] = List(Labels.UnOp.str)
+}
 
 case class Neg(arg: Expr)(val pos: (Int, Int)) extends UnOpApp
-object Neg extends ParserBridgePos1[Expr, Neg]
+object Neg extends ParserBridgePos1[Expr, Neg] {
+    override def labels: List[String] = List(Labels.UnOp.str)
+}
 
 case class Len(arg: Expr)(val pos: (Int, Int)) extends UnOpApp
-object Len extends ParserBridgePos1[Expr, Len]
+object Len extends ParserBridgePos1[Expr, Len] {
+    override def labels: List[String] = List(Labels.UnOp.str)
+}
 
 case class Ord(arg: Expr)(val pos: (Int, Int)) extends UnOpApp
-object Ord extends ParserBridgePos1[Expr, Ord]
+object Ord extends ParserBridgePos1[Expr, Ord] {
+    override def labels: List[String] = List(Labels.UnOp.str)
+}
 
 case class Chr(arg: Expr)(val pos: (Int, Int)) extends UnOpApp
-object Chr extends ParserBridgePos1[Expr, Chr]
+object Chr extends ParserBridgePos1[Expr, Chr] {
+    override def labels: List[String] = List(Labels.UnOp.str)
+}
 
 // BinOpApp
 case class Mul(arg1: Expr, arg2: Expr)(val pos: (Int, Int)) extends BinOpApp
-object Mul extends ParserBridgePos2[Expr, Expr, Mul]
+object Mul extends ParserBridgePos2[Expr, Expr, Mul] {
+    override def labels: List[String] = List(Labels.BinOp.str)
+}
 
 case class Div(arg1: Expr, arg2: Expr)(val pos: (Int, Int)) extends BinOpApp
-object Div extends ParserBridgePos2[Expr, Expr, Div]
+object Div extends ParserBridgePos2[Expr, Expr, Div] {
+    override def labels: List[String] = List(Labels.BinOp.str)
+}
 
 case class Mod(arg1: Expr, arg2: Expr)(val pos: (Int, Int)) extends BinOpApp
-object Mod extends ParserBridgePos2[Expr, Expr, Mod]
+object Mod extends ParserBridgePos2[Expr, Expr, Mod] {
+    override def labels: List[String] = List(Labels.BinOp.str)
+}
 
 case class Add(arg1: Expr, arg2: Expr)(val pos: (Int, Int)) extends BinOpApp
-object Add extends ParserBridgePos2[Expr, Expr, Add]
+object Add extends ParserBridgePos2[Expr, Expr, Add] {
+    override def labels: List[String] = List(Labels.BinOp.str)
+}
 
 case class Sub(arg1: Expr, arg2: Expr)(val pos: (Int, Int)) extends BinOpApp
-object Sub extends ParserBridgePos2[Expr, Expr, Sub]
+object Sub extends ParserBridgePos2[Expr, Expr, Sub] {
+    override def labels: List[String] = List(Labels.BinOp.str)
+}
 
 case class Gt(arg1: Expr, arg2: Expr)(val pos: (Int, Int)) extends BinOpApp
-object Gt extends ParserBridgePos2[Expr, Expr, Gt]
+object Gt extends ParserBridgePos2[Expr, Expr, Gt] {
+    override def labels: List[String] = List(Labels.BinOp.str)
+}
 
 case class Geq(arg1: Expr, arg2: Expr)(val pos: (Int, Int)) extends BinOpApp
-object Geq extends ParserBridgePos2[Expr, Expr, Geq]
+object Geq extends ParserBridgePos2[Expr, Expr, Geq] {
+    override def labels: List[String] = List(Labels.BinOp.str)
+}
 
 case class Lt(arg1: Expr, arg2: Expr)(val pos: (Int, Int)) extends BinOpApp
-object Lt extends ParserBridgePos2[Expr, Expr, Lt]
+object Lt extends ParserBridgePos2[Expr, Expr, Lt] {
+    override def labels: List[String] = List(Labels.BinOp.str)
+}
 
 case class Leq(arg1: Expr, arg2: Expr)(val pos: (Int, Int)) extends BinOpApp
-object Leq extends ParserBridgePos2[Expr, Expr, Leq]
+object Leq extends ParserBridgePos2[Expr, Expr, Leq] {
+    override def labels: List[String] = List(Labels.BinOp.str)
+}
 
 case class Eq(arg1: Expr, arg2: Expr)(val pos: (Int, Int)) extends BinOpApp
-object Eq extends ParserBridgePos2[Expr, Expr, Eq]
+object Eq extends ParserBridgePos2[Expr, Expr, Eq] {
+    override def labels: List[String] = List(Labels.BinOp.str)
+}
 
 case class Neq(arg1: Expr, arg2: Expr)(val pos: (Int, Int)) extends BinOpApp
-object Neq extends ParserBridgePos2[Expr, Expr, Neq]
+object Neq extends ParserBridgePos2[Expr, Expr, Neq] {
+    override def labels: List[String] = List(Labels.BinOp.str)
+}
 
 case class And(arg1: Expr, arg2: Expr)(val pos: (Int, Int)) extends BinOpApp
-object And extends ParserBridgePos2[Expr, Expr, And]
+object And extends ParserBridgePos2[Expr, Expr, And] {
+    override def labels: List[String] = List(Labels.BinOp.str)
+}
 
 case class Or(arg1: Expr, arg2: Expr)(val pos: (Int, Int)) extends BinOpApp
-object Or extends ParserBridgePos2[Expr, Expr, Or]
+object Or extends ParserBridgePos2[Expr, Expr, Or] {
+    override def labels: List[String] = List(Labels.BinOp.str)
+}
 
 // Expressions (contains literals)
 case class FunCall(fName: Id, args: List[Expr])(val pos: (Int, Int)) extends RValue
-object FunCall extends ParserBridgePos2[Id, List[Expr], FunCall]
+object FunCall extends ParserBridgePos2[Id, List[Expr], FunCall]   {
+    override def labels: List[String] = List("function call")
+}
 
 case class FstPairElem(arg: LValue)(val pos: (Int, Int)) extends LValue with RValue
 object FstPairElem extends ParserBridgePos1[LValue, FstPairElem]
@@ -194,25 +247,39 @@ case class ArrayElem(ref: Id, indexies: List[Expr])(val pos: (Int, Int)) extends
 object ArrayElem extends ParserBridgePos2[Id, List[Expr], ArrayElem]
 
 case class Id(v: String | QualifiedName)(val pos: (Int, Int)) extends Expr with LValue
-object Id extends ParserBridgePos1[String | QualifiedName, Id]
+object Id extends ParserBridgePos1[String | QualifiedName, Id]  {
+    override def labels: List[String] = List("identifier")
+}
 
 case class IntL(v: Int)(val pos: (Int, Int)) extends Expr
-object IntL extends ParserBridgePos1[Int, IntL]
+object IntL extends ParserBridgePos1[Int, IntL]  {
+    override def labels: List[String] = List("integer")
+}
 
 case class BoolL(v: Boolean)(val pos: (Int, Int)) extends Expr
-object BoolL extends ParserBridgePos1[Boolean, BoolL]
+object BoolL extends ParserBridgePos1[Boolean, BoolL]  {
+    override def labels: List[String] = List("boolean")
+}
 
 case class CharL(v: Char)(val pos: (Int, Int)) extends Expr
-object CharL extends ParserBridgePos1[Char, CharL]
+object CharL extends ParserBridgePos1[Char, CharL] {
+    override def labels: List[String] = List("char")
+}
 
 case class StringL(v: String)(val pos: (Int, Int)) extends Expr
-object StringL extends ParserBridgePos1[String, StringL]
+object StringL extends ParserBridgePos1[String, StringL] {
+    override def labels: List[String] = List("string")
+}
 
 case class ArrayL(v: List[Expr])(val pos: (Int, Int)) extends RValue
-object ArrayL extends ParserBridgePos1[List[Expr], ArrayL]
+object ArrayL extends ParserBridgePos1[List[Expr], ArrayL] {
+    override def labels: List[String] = List(Labels.Assignment.str)
+}
 
 case class PairL(firstV: Expr, secondV: Expr)(val pos: (Int, Int)) extends RValue
-object PairL extends ParserBridgePos2[Expr, Expr, PairL]
+object PairL extends ParserBridgePos2[Expr, Expr, PairL] {
+    override def labels: List[String] = List(Labels.Assignment.str)
+}
 
 // Types
 case class IntT()(val pos: (Int, Int)) extends SynPairElemType
@@ -228,13 +295,19 @@ case class StringT()(val pos: (Int, Int)) extends SynPairElemType
 object StringT extends ParserBridgePos0[StringT]
 
 case class ArrayT(elemT: SynType)(val pos: (Int, Int)) extends SynPairElemType
-object ArrayT extends ParserBridgePos1[SynType, ArrayT]
+object ArrayT extends ParserBridgePos1[SynType, ArrayT] {
+    override def labels: List[String] = List("array")
+}
 
 case class PairT(firstT: PairElemType, secondT: PairElemType)(val pos: (Int, Int)) extends SynType
-object PairT extends ParserBridgePos2[PairElemType, PairElemType, PairT]
+object PairT extends ParserBridgePos2[PairElemType, PairElemType, PairT] {
+    override def labels: List[String] = List("pair")
+}
 
 case class ErasedPairT()(val pos: (Int, Int)) extends PairElemType
-object ErasedPairT extends ParserBridgePos0[ErasedPairT]
+object ErasedPairT extends ParserBridgePos0[ErasedPairT] {
+    override def labels: List[String] = List("erased pair")
+}
 
 // Null
 case class NullPair()(val pos: (Int, Int)) extends Expr

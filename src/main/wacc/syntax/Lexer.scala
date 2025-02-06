@@ -4,6 +4,20 @@ import parsley.Parsley
 import parsley.token.Lexer
 import parsley.token.Basic
 import parsley.token.descriptions.*
+import parsley.token.errors.ErrorConfig
+import parsley.token.errors.Reason
+
+val errConfig = new ErrorConfig {
+  override def labelSymbol = Map(
+    "done" -> Reason("'done' signifies the end of a while body"),
+    "else" -> Reason("every if statement requires an 'else"),
+    "fi" -> Reason("'fi' signifies the end of an if body"),
+    ";" -> Reason("';' chains two statements together"),
+    ")" -> Reason("brackets should be closed"),
+    "=" -> Reason("invalid assignment or variable declaration"),
+    "end" -> Reason("'end' signifies the end of a block or function")
+  )
+}
 
 object lexer {
     private val desc = LexicalDesc.plain.copy(

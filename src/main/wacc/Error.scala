@@ -50,8 +50,8 @@ case class VanillaError(
     override def format(): String = {
         val unexpectedStr = unexpected.map(_.format()).getOrElse("")
         val expectedStr =
-            if (expecteds.nonEmpty) (expecteds.map(_.format()).mkString(" or ")) else ""
-        val reasonStr = if (reasons.nonEmpty) (reasons.mkString("; ")) else ""
+            if (expecteds.nonEmpty) (expecteds.map(_.format()).mkString(", ")) else ""
+        val reasonStr = if (reasons.nonEmpty) (reasons.mkString(";\n")) else ""
         val lineInfoString = lineInfo.format()
 
         s"$lineInfoString\nunexpected $unexpectedStr\nexpected $expectedStr\n$reasonStr"
@@ -133,9 +133,9 @@ class WaccErrorBuilder extends parsley.errors.ErrorBuilder[wacc.Error] {
         errorWidth: Int
     ): LineInfo = LineErrorInfo(line, linesBefore, linesAfter, lineNum, errorPointsAt, errorWidth)
 
-    override val numLinesBefore: Int = 0
+    override val numLinesBefore: Int = 1
 
-    override val numLinesAfter: Int = 0
+    override val numLinesAfter: Int = 1
 
     override def raw(item: String): Raw = ErrorRaw(item)
 
