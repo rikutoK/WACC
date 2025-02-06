@@ -5,17 +5,23 @@ import parsley.token.Lexer
 import parsley.token.Basic
 import parsley.token.descriptions.*
 import parsley.token.errors.ErrorConfig
-import parsley.token.errors.{Reason, LabelAndReason}
+import parsley.token.errors.{LabelAndReason}
 
 val errConfig = new ErrorConfig {
   override def labelSymbol = Map(
-    "done" -> Reason("'done' signifies the end of a while body"),
-    "else" -> Reason("every if statement requires an 'else"),
-    "fi" -> Reason("'fi' signifies the end of an if body"),
-    ";" -> Reason("';' chains two statements together"),
-    ")" -> Reason("brackets should be closed"),
-    "=" -> LabelAndReason("invalid assignment or variable declaration", "assignment"),
-    "end" -> Reason("'end' signifies the end of a block or function")
+    "done" -> LabelAndReason("'done' signifies the end of a while body", "'done'"),
+    "else" -> LabelAndReason("every if statement requires an 'else", "'else'"),
+    "fi" -> LabelAndReason("'fi' signifies the end of a conditional", "'fi'"),
+    ";" -> LabelAndReason("';' chains two statements together", "';'"),
+    "[" -> LabelAndReason("arrays begin with '['", "'['"),
+    "(" -> LabelAndReason("function calls start with '('", "'('"),
+    ")" -> LabelAndReason("brackets should be closed", "')'"),
+    "]" -> LabelAndReason("arrays are closed with ']'", "']'"),
+    "=" -> LabelAndReason("invalid assignment or variable declaration", "'='"),
+    "end" -> LabelAndReason("'end' signifies the end of a block or function", "'end'"),
+    "is" -> LabelAndReason("'is' signifies the start of a function", "'is'"),
+    "then" -> LabelAndReason("conditionals follow 'if' e 'then' s1 'else' s2 'fi'", "'then'"),
+    "do" -> LabelAndReason("while loops follow 'while' e 'do' s 'done'", "'do'")
   )
 }
 

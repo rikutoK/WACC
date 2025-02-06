@@ -174,19 +174,17 @@ object parser {
 
     // statements
     private lazy val stmts: Parsley[Stmts] = sepBy1(stmt, ";").map(NonEmptyList.fromListUnsafe(_))
-    private lazy val stmt: Parsley[Stmt] = (
-      Skip.from(implicitSymbol("skip"))
+    private lazy val stmt: Parsley[Stmt] = Skip.from(implicitSymbol("skip")).hide
           | (VarDeclaration(synType, id, "=" ~> rvalue))
           | (Assign(lvalue, "=" ~> rvalue))
-          | (Read("read" ~> lvalue))
+          | ((Read("read" ~> lvalue))
           | (Free("free" ~> expr))
           | (Return("return" ~> expr))
           | (Exit("exit" ~> expr))
           | (Print(pure(true), "println" ~> expr))
-          | (Print(pure(false), "print" ~> expr))
+          | (Print(pure(false), "print" ~> expr)))
+            .label("built-in function")
           | (If("if" ~> expr, "then" ~> stmts, "else" ~> stmts <~ ("fi")))
           | (While("while" ~> expr, "do" ~> stmts <~ "done"))
-          | ("begin" ~> Block(stmts) <~ "end")
-    ).label("statement")
-      .explain("expected a statement, such as a declaration, assignment, control flow, or function call")
+          | (Block("begin" ~> stmts <~ "end"))
 }

@@ -106,7 +106,6 @@ object VarDeclaration extends ParserBridgePos3[SynType, Id, RValue, VarDeclarati
 case class Assign(targ: LValue, value: RValue)(val pos: (Int, Int)) extends Stmt
 object Assign extends ParserBridgePos2[LValue, RValue, Assign]  {
     override def labels: List[String] = List("assignment")
-    override def reason: Option[String] = Option("invalid assignment statement or variable instantiation (check type or identifier?)")
 }
 
 case class Read(targ: LValue)(val pos: (Int, Int)) extends Stmt
@@ -126,7 +125,7 @@ object Print extends ParserBridgePos2[Boolean, Expr, Print]
 
 case class If(cond: Expr, thenB: Stmts, elseB: Stmts)(val pos: (Int, Int)) extends Stmt
 object If extends ParserBridgePos3[Expr, Stmts, Stmts, If]  {
-    override def labels: List[String] = List("if statement")
+    override def labels: List[String] = List("conditional")
 }
 
 case class While(cond: Expr, body: Stmts)(val pos: (Int, Int)) extends Stmt

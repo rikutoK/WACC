@@ -46,7 +46,13 @@ case class VanillaError(
     override def format(): String = {
         val unexpectedStr = unexpected.map(_.format()).getOrElse("")
         val expectedStr =
-            if (expecteds.nonEmpty) (expecteds.map(_.format()).mkString(", ")) else ""
+            if (expecteds.nonEmpty) {
+                expecteds.toList match {
+                    case Nil        => ""
+                    case head :: Nil => head.format()
+                    case multiple   => multiple.init.map(_.format()).mkString(", ") + " or " + multiple.last.format()
+                }
+            } else ""
         val reasonStr = if (reasons.nonEmpty) (reasons.mkString(";\n")) else ""
         val lineInfoString = lineInfo.format()
 
