@@ -164,14 +164,14 @@ object TypeChecker {
         case expr @ syntax.Div(arg1, arg2) => checkBinOp(arg1, arg2, c, Div(_, _, _)(expr.pos))
         case expr @ syntax.Mod(arg1, arg2) => checkBinOp(arg1, arg2, c, Mod(_, _, _)(expr.pos))
         case expr @ syntax.Sub(arg1, arg2) => checkBinOp(arg1, arg2, c, Sub(_, _, _)(expr.pos))
-        case expr @ syntax.Gt(_, _) => ???
-        case expr @ syntax.Geq(_, _) => ???
-        case expr @ syntax.Lt(_, _) => ???
-        case expr @ syntax.Leq(_, _) => ???
-        case expr @ syntax.Eq(_, _) => ???
-        case expr @ syntax.Neq(_, _) => ???
-        case expr @ syntax.And(_, _) => ???
-        case expr @ syntax.Or(_, _) => ???
+        case expr @ syntax.Gt(_, _)        => ???
+        case expr @ syntax.Geq(_, _)       => ???
+        case expr @ syntax.Lt(_, _)        => ???
+        case expr @ syntax.Leq(_, _)       => ???
+        case expr @ syntax.Eq(_, _)        => ???
+        case expr @ syntax.Neq(_, _)       => ???
+        case expr @ syntax.And(_, _)       => ???
+        case expr @ syntax.Or(_, _)        => ???
     }
 
     def checkBinOp(

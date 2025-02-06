@@ -25,12 +25,12 @@ class TypeCheckTest extends AnyFunSpec {
 
         val result = TypeChecker.typeCheck(renamedAST, symbolTable)
         result match {
-            case Left(errors)  =>
-              println(errors.toString())
-              fail("Expected no Errors.")
-            case Right(program) => 
-              println(program)
-              assert(true)
+            case Left(errors) =>
+                println(errors.toString())
+                fail("Expected no Errors.")
+            case Right(program) =>
+                println(program)
+                assert(true)
         }
     }
 
@@ -51,12 +51,12 @@ class TypeCheckTest extends AnyFunSpec {
 
         val result = TypeChecker.typeCheck(renamedAST, symbolTable)
         result match {
-            case Left(errors)  =>
-              println(errors.toString())
-              assert(errors.length == 1)
+            case Left(errors) =>
+                println(errors.toString())
+                assert(errors.length == 1)
             case Right(program) =>
-              println(program)
-              fail("Expected failure.")
+                println(program)
+                fail("Expected failure.")
         }
     }
 }
