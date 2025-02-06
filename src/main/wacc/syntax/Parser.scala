@@ -162,7 +162,7 @@ object parser {
 
     // program entry
     private lazy val program: Parsley[Program] =
-        Program("begin" ~> many(function), stmts <~ "end")
+        Program("begin" ~> many(atomic(function)), stmts <~ "end")
     private lazy val function: Parsley[Fun] = Fun(
       synType,
       id,
