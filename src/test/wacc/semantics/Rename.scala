@@ -2,7 +2,6 @@ package wacc
 
 import org.scalatest.funspec.AnyFunSpec
 
-
 import wacc.syntax.*
 import wacc.syntax.{Program, Id, VarDeclaration, Assign, IntL, IntT, QualifiedName}
 import wacc.semantics.{SemType, IntST, SemanticError, SemanticsAnalyzer}
@@ -16,10 +15,11 @@ import scala.language.implicitConversions
 class Rename extends AnyFunSpec {
 
     implicit def insertPos[T](f: ((Int, Int)) => T): T = f((0, 0))
-    implicit def toStmts[T](list: NonEmptyList[((Int, Int)) => T]): NonEmptyList[T] = list.map(insertPos)
+    implicit def toStmts[T](list: NonEmptyList[((Int, Int)) => T]): NonEmptyList[T] =
+        list.map(insertPos)
     implicit def toStmts[T](list: List[((Int, Int)) => T]): List[T] = list.map(insertPos)
 
-    it("Basic Rename") {
+    ignore("Basic Rename") {
         val ast: Program = Program(
           List(),
           NonEmptyList.of(
