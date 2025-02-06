@@ -307,7 +307,7 @@ object SemanticsAnalyzer {
         counter: mutable.Map[String, Int]
     ): syntax.Expr = {
         expr match {
-            case e: Id    => renameExpr(e, cs, ps)
+            case e: Id    => renameId(e, cs, ps)
             case Not(e)      => Not(renameExpr(e, cs, ps))(expr.pos)
             case Neg(e)      => Neg(renameExpr(e, cs, ps))(expr.pos)
             case Len(e)      => Len(renameExpr(e, cs, ps))(expr.pos)
