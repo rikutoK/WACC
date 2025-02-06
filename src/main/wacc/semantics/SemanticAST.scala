@@ -16,16 +16,21 @@ case class PairST(firstT: SemType, secondT: SemType) extends KnownType
 sealed trait LValue extends TypeInfo
 sealed trait RValue extends TypeInfo
 
+sealed trait Position {
+    val pos: (Int, Int)
+}
+
 sealed trait TypeInfo {
     val semType: SemType
 }
 
-sealed trait Stmt
-sealed trait Expr extends RValue
+sealed trait Stmt extends Position
+sealed trait Expr extends RValue, TypeInfo, Position
 
 type Stmts = NonEmptyList[Stmt]
 
 sealed trait UnOpApp extends Expr
+
 sealed trait BinOpApp extends Expr
 
 // Program
@@ -44,7 +49,7 @@ case class Parameter(paramType: SemType, name: Id)(val pos: (Int, Int))
 case class Skip()(val pos: (Int, Int)) extends Stmt
 
 case class VarDeclaration(
-    varType: KnownType,
+    varType: SemType,
     name: Id,
     value: RValue
 )(val pos: (Int, Int))
@@ -67,6 +72,7 @@ case class If(cond: Expr, thenB: Stmts, elseB: Stmts)(val pos: (Int, Int)) exten
 case class While(cond: Expr, body: Stmts)(val pos: (Int, Int)) extends Stmt
 
 case class Block(statements: Stmts)(val pos: (Int, Int)) extends Stmt
+
 // UnOpApp
 case class Not(arg: Expr, val semType: SemType)(val pos: (Int, Int)) extends UnOpApp
 
@@ -123,13 +129,21 @@ case class ArrayElem(ref: Id, indexies: List[Expr], val semType: SemType)(val po
 
 case class Id(v: String, val semType: SemType)(val pos: (Int, Int)) extends Expr with LValue
 
-case class IntL(v: Int, val semType: SemType)(val pos: (Int, Int)) extends Expr
+case class IntL(v: Int)(val pos: (Int, Int)) extends Expr {
+    val semType = IntST
+}
 
-case class BoolL(v: Boolean, val semType: SemType)(val pos: (Int, Int)) extends Expr
+case class BoolL(v: Boolean)(val pos: (Int, Int)) extends Expr {
+    val semType = BoolST
+}
 
-case class CharL(v: Char, val semType: SemType)(val pos: (Int, Int)) extends Expr
+case class CharL(v: Char)(val pos: (Int, Int)) extends Expr {
+    val semType = CharST
+}
 
-case class StringL(v: String, val semType: SemType)(val pos: (Int, Int)) extends Expr
+case class StringL(v: String)(val pos: (Int, Int)) extends Expr {
+    val semType = StringST
+}
 
 case class ArrayL(v: List[Expr], val semType: SemType)(val pos: (Int, Int)) extends RValue
 
