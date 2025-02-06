@@ -56,6 +56,8 @@ import wacc.syntax.{
     Or
 }
 import wacc.syntax.QualifiedName
+import wacc.VanillaError
+import wacc.LineErrorInfo
 
 type SymbolTable = Map[String, (SemType, String)]
 type MutableSymbolTable = mutable.Map[String, (SemType, String)]
@@ -63,6 +65,18 @@ type FunctionTable = Map[String, (SemType, List[SemType])]
 type MutableFunctionTable = mutable.Map[String, (SemType, List[SemType])]
 
 object SemanticsAnalyzer {
+    // TODO temporal semantic error
+    val dummyError = SemanticError(
+      (8, 8),
+      None,
+      VanillaError(
+        None,
+        Set(),
+        Set(),
+        LineErrorInfo("Dummy Error", Seq("Line 1", "Line 2"), Seq("Line 4", "Line 5"), 0, 1, 20)
+      )
+    )
+
     extension (synType: SynType) {
         private def toSemType(pairElemType: PairElemType): SemType =
             pairElemType match {
@@ -121,7 +135,7 @@ object SemanticsAnalyzer {
         val Fun(retT, id @ Id(name: String), params, body) = fun
 
         if (functionTable.contains(name)) {
-            // errors += SemanticError("Redeclaration of the function") // TODO
+            errors += dummyError // TODO
         } else {
             functionTable(name) = (retT.toSemType(), params.map(_.paramType.toSemType()))
         }
@@ -158,7 +172,7 @@ object SemanticsAnalyzer {
             val n = counter.getAndInc(name)
             val newName = uniqueName(name, n)
             symbolTable(newName) = (?, name)
-            // errors += SemanticError("Undefined variable") // TODO
+            errors += dummyError // TODO
             Id(QualifiedName(newName))(id.pos)
         }
     }
@@ -179,7 +193,7 @@ object SemanticsAnalyzer {
                 symbolTable(newName) = (varType.toSemType(), name)
 
                 if (currentScope.contains(name)) {
-                    // errors += SemanticError("Redecelartion of the same variable") // TODO
+                    errors += dummyError // TODO
                 } else {
                     currentScope(name) = newName
                 }
@@ -293,6 +307,7 @@ object SemanticsAnalyzer {
         counter: mutable.Map[String, Int]
     ): syntax.Expr = {
         expr match {
+            case e: Id    => renameExpr(e, cs, ps)
             case Not(e)      => Not(renameExpr(e, cs, ps))(expr.pos)
             case Neg(e)      => Neg(renameExpr(e, cs, ps))(expr.pos)
             case Len(e)      => Len(renameExpr(e, cs, ps))(expr.pos)
