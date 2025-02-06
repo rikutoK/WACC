@@ -1,9 +1,5 @@
 package wacc
 
-import parsley.errors.{ErrorBuilder}
-import parsley.errors.Token
-import parsley.errors.tokenextractors.TillNextWhitespace
-
 private[wacc] trait Error {
     val errorCode: Int
     val pos: (Int, Int)

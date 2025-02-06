@@ -15,7 +15,7 @@ import wacc.{
 import parsley.errors.Token
 import parsley.errors.tokenextractors.TillNextWhitespace
 
-class WaccErrorBuilder extends parsley.errors.ErrorBuilder[wacc.Error] {
+class WaccErrorBuilder extends parsley.errors.ErrorBuilder[SyntaxError] {
 
     type Position = (Int, Int)
     type Source = Option[String]
@@ -31,7 +31,7 @@ class WaccErrorBuilder extends parsley.errors.ErrorBuilder[wacc.Error] {
     type UnexpectedLine = Option[ErrorItem]
     type LineInfo = ErrorInfo
 
-    override def build(pos: Position, source: Source, lines: ErrorInfoLines): Error =
+    override def build(pos: Position, source: Source, lines: ErrorInfoLines): SyntaxError =
         SyntaxError(pos, source, lines)
 
     override def pos(line: Int, col: Int): Position = (line, col)
@@ -93,11 +93,11 @@ class WaccErrorBuilder extends parsley.errors.ErrorBuilder[wacc.Error] {
 
 case class SyntaxError(pos: (Int, Int), source: Option[String], errorLines: ErrorLines)
     extends Error {
-    override val errorCode: Int = ErrorCode.SyntaxError
+    val errorCode: Int = ErrorCode.SyntaxError
 
-    override val info: ErrorLines = errorLines
+    val info: ErrorLines = errorLines
 
-    override def format: String = {
+    def format: String = {
         return s"Syntax Error${source match {
                 case Some(s) => s"\nIn $s"
                 case None    => ""
