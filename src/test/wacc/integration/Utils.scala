@@ -38,7 +38,7 @@ def get_compilation_result(filename: String): Int = {
             SemanticsAnalyzer.analyze(program) match
                 case Right(_) => SuccessCode
                 case Left(errors) =>
-                    println(s"Semantic Errors: {errors.length}")
+                    println(s"Semantic Errors: ${errors.length}")
                     ErrorCode.SemanticError
         case Success(ParsleyFailure(error)) =>
             println("Syntax Errors")

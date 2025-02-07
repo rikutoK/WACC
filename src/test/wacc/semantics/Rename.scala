@@ -339,4 +339,56 @@ class Rename extends AnyFunSpec {
         assert(!errors.isEmpty, "Function redeclaration error expected but not thrown")
         assert(functionTable.size == 1, "Should only have 1 function entry in case of duplication")
     }
+
+    it("Char Array in String Array") {
+        val ast = Program(
+          List(),
+          NonEmptyList.of(
+            VarDeclaration(IntT(), Id("number"), IntL(42)),
+            Print(true, Id("NUMBER"))
+          )
+        )
+
+        implicit val symbolTable: MutableSymbolTable = mutable.Map()
+        implicit val functionTable: MutableFunctionTable = mutable.Map()
+        implicit val errors: ListBuffer[SemanticError] = ListBuffer()
+
+        val result = Renamer.rename(ast)
+        print(result)
+
+        assert(symbolTable.size == 2, "Should only have 1 function entry in case of duplication")
+    }
+    it("Identifier Case Sensitivity") {
+        val ast = Program(
+          List(),
+          NonEmptyList.of(
+            VarDeclaration(
+              ArrayT(CharT()),
+              Id("testArr"),
+              ArrayL(List(CharL('a'), CharL('b'), CharL('c')))
+            ),
+            VarDeclaration(
+              ArrayT(StringT()),
+              Id("arr"),
+              ArrayL(List(Id("testArr"), StringL("box"), StringL("foo"), StringL("bar")))
+            )
+          )
+        )
+
+        implicit val symbolTable: MutableSymbolTable = mutable.Map()
+        implicit val functionTable: MutableFunctionTable = mutable.Map()
+        implicit val errors: ListBuffer[SemanticError] = ListBuffer()
+
+        val result = Renamer.rename(ast)
+        print(result)
+
+        assert(symbolTable.size == 2, "Should only have 1 function entry in case of duplication")
+    }
 }
+
+// val ast: Program = Program(
+//           List(),
+//           NonEmptyList(
+//             VarDeclaration(ArrayT(CharT), Id("testArr"), ArrayL(List(CharL(a), CharL(b), CharL(c)))),
+//             VarDeclaration(ArrayT(StringT), Id("arr"), ArrayL(List(Id("testArr"), StringL("box"), StringL("foo"), StringL("bar")))))
+//           )
