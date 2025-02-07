@@ -117,6 +117,16 @@ object Renamer {
 
         val syntax.Program(fs, main) = ast
 
+        fs.map(fun => 
+            val Fun(retT, id @ Id(name: String), params, _) = fun: @unchecked
+            if (functionTable.contains(name)) {
+                errors += dummyError // TODO
+                println("Same function name!!")
+            } else {
+                functionTable(name) = (retT.toSemType(), params.map(_.paramType.toSemType()))
+            }
+        )
+
         val currentScope: mutable.Map[String, String] = mutable.Map()
         val parentScope: Map[String, String] = Map()
 
@@ -131,17 +141,10 @@ object Renamer {
         errors: ListBuffer[SemanticError],
         counter: mutable.Map[String, Int]
     ): syntax.Fun = {
-        val Fun(retT, id @ Id(name: String), params, body) = fun: @unchecked
-
-        if (functionTable.contains(name)) {
-            errors += dummyError // TODO
-            println("Same function name!!")
-        } else {
-            functionTable(name) = (retT.toSemType(), params.map(_.paramType.toSemType()))
-        }
-
         val currentScope = mutable.Map[String, String]()
         val parentScope = Map[String, String]()
+
+        val Fun(retT, id @ Id(name: String), params, body) = fun: @unchecked
 
         Fun(
           retT,
