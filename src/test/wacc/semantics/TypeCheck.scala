@@ -22,7 +22,7 @@ import wacc.syntax.{
     ArrayElem,
     Ord
 }
-import wacc.semantics.{SemType, IntST, SemanticError, TypeChecker, BoolST, CharST}
+import wacc.semantics.{SemType, IntST, SemanticError, TypeChecker, BoolST, CharST, ?}
 import cats.data.NonEmptyList
 import scala.language.implicitConversions
 import wacc.syntax.PairT
@@ -39,6 +39,7 @@ import wacc.syntax.SndPairElem
 import wacc.syntax.Read
 import wacc.syntax.StringT
 import wacc.semantics.StringST
+import wacc.syntax.ErasedPairT
 
 class TypeCheckTest extends AnyFunSpec {
 
@@ -395,6 +396,34 @@ class TypeCheckTest extends AnyFunSpec {
             case Right(program) =>
                 println(program)
                 assert(true)
+        }
+    }
+
+    it("Pair Exchange") {
+        val renamedAST: Program = Program(
+          List(),
+          NonEmptyList.of(
+            VarDeclaration(PairT(IntT(), IntT()), Id(QualifiedName("x-0")), PairL(IntL(0), IntL(0))),
+            VarDeclaration(PairT(ErasedPairT(), IntT()), Id(QualifiedName("y-0")), PairL(Id(QualifiedName("y-0")), IntL(0))),
+            Assign(FstPairElem(FstPairElem(Id(QualifiedName("y-0")))), SndPairElem(FstPairElem(Id(QualifiedName("y-0")))))
+          )
+        )
+
+        val functionTable: Map[String, (SemType, List[SemType])] = Map()
+
+        val symbolTable = Map[String, (SemType, String)](
+          "x-0" -> (PairST(IntST, IntST), "x"),
+          "y-0" -> (PairST(?, IntST), "y"),
+        )
+
+        val result = TypeChecker.typeCheck(renamedAST, functionTable, symbolTable)
+        result match {
+            case Left(errors) =>
+                println(errors.toString())
+                assert(errors.length == 1)
+            case Right(program) =>
+                println(program)
+                fail("Expected failure.")
         }
     }
 }
