@@ -64,15 +64,6 @@ type FunctionTable = Map[String, (SemType, List[SemType])]
 type MutableFunctionTable = mutable.Map[String, (SemType, List[SemType])]
 
 object Renamer {
-    val dummyError = SemanticError(
-      (0, 0),
-      Some(ErrorRaw("_")),
-      Set(
-        ErrorRaw("_")
-      ),
-      Set("dummy error")
-    )
-
     extension (synType: SynType) {
         private def toSemType(pairElemType: PairElemType): SemType =
             pairElemType match {
@@ -132,13 +123,13 @@ object Renamer {
 
         if (functionTable.contains(name)) {
             errors += SemanticError(
-                        (0, 0),
-                        Some(ErrorRaw("_")),
-                        Set(
-                            ErrorRaw("_")
-                        ),
-                        Set("dummy error")
-                    )
+              fun.pos,
+              Some(ErrorRaw("function name")),
+              Set(
+                ErrorRaw("unique function name")
+              ),
+              Set("function name already declared")
+            )
         } else {
             functionTable(name) = (retT.toSemType(), params.map(_.paramType.toSemType()))
         }
@@ -175,7 +166,14 @@ object Renamer {
             val n = counter.getAndInc(name)
             val newName = uniqueName(name, n)
             symbolTable(newName) = (?, name)
-            errors += dummyError // TODO
+            errors += SemanticError(
+              id.pos,
+              Some(ErrorRaw("_")),
+              Set(
+                ErrorRaw("_")
+              ),
+              Set(s"variable $name is undeclared")
+            )
             Id(QualifiedName(newName))(id.pos)
         }
     }
@@ -196,7 +194,14 @@ object Renamer {
                 symbolTable(newName) = (varType.toSemType(), name)
 
                 if (currentScope.contains(name)) {
-                    errors += dummyError // TODO
+                    errors += SemanticError(
+                      (0, 0),
+                      Some(ErrorRaw("_")),
+                      Set(
+                        ErrorRaw("_")
+                      ),
+                      Set(s"variable $name redeclared")
+                    )
                 } else {
                     currentScope(name) = newName
                 }

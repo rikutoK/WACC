@@ -31,13 +31,15 @@ object TypeChecker {
         def typeOf(v: String): SemType = symbolTable.get(v).map(_._1).getOrElse(?)
 
         def typeSigOf(
-            f: String
+            f: String,
+            pos: (Int, Int)
         ): (SemType, List[SemType]) = // functionTable.getOrElse(v, (?, List()))
             functionTable.get(f) match {
                 case Some(v) => v
                 case None =>
-                    error(SemanticError(
-                        expr.pos,
+                    error(
+                      SemanticError(
+                        pos,
                         Some(ErrorRaw("function invocation with given identifier")),
                         Set(ErrorRaw("statement")),
                         Set("functions must be declared before invocation")
@@ -74,7 +76,7 @@ object TypeChecker {
 
     def check(fun: syntax.Fun)(using ctx: TypeCheckerCtx[?]): Fun =
         val syntax.Fun(_, id @ syntax.Id(QualifiedName(name)), params, body) = fun: @unchecked
-        val (retT, _) = ctx.typeSigOf(name)
+        val (retT, _) = ctx.typeSigOf(name, fun.pos)
         ctx.setCurrentFun(Some(name))
         val funBody = body.map(check(_))
         ctx.setCurrentFun(None)
@@ -106,11 +108,12 @@ object TypeChecker {
         case syntax.Return(expr) =>
             ctx.getCurrentFun() match {
                 case Some(fName) =>
-                    val (retT, _) = ctx.typeSigOf(fName)
+                    val (retT, _) = ctx.typeSigOf(fName, stmt.pos)
                     val (_, exprC) = check(expr, Is(retT))
                     Return(exprC)(stmt.pos)
                 case None =>
-                    ctx.error(SemanticError(
+                    ctx.error(
+                      SemanticError(
                         expr.pos,
                         Some(ErrorRaw("return")),
                         Set(
@@ -161,16 +164,18 @@ object TypeChecker {
             val (exprT, exprC) = check(expr, Is(IntST))
             val elemT = arrayT match {
                 case Some(ArrayST(elemT)) => Some(elemT)
-                case Some(_)              => ctx.error(SemanticError(
-                                                        expr.pos,
-                                                        Some(ErrorRaw(s"$exprT element")),
-                                                        Set(
-                                                            ErrorRaw(s"$arrayT element")
-                                                        ),
-                                                        Set(s"arrays can only store one type")
-                                                    )
-                                                )
-                case None                 => None
+                case Some(_) =>
+                    ctx.error(
+                      SemanticError(
+                        expr.pos,
+                        Some(ErrorRaw(s"$exprT element")),
+                        Set(
+                          ErrorRaw(s"$arrayT element")
+                        ),
+                        Set(s"arrays can only store one type")
+                      )
+                    )
+                case None => None
             }
             list += exprC
             (elemT, list)
@@ -243,7 +248,7 @@ object TypeChecker {
         case pairElem: syntax.FstPairElem => check(pairElem, c)
         case pairElem: syntax.SndPairElem => check(pairElem, c)
         case syntax.FunCall(id @ syntax.Id(QualifiedName(name)), args) =>
-            val (retT, paramsT) = ctx.typeSigOf(name)
+            val (retT, paramsT) = ctx.typeSigOf(name, id.pos)
             if args.length == paramsT.length then
                 val argParamT = args.zip(paramsT)
                 val ty = retT.conforms(c, id.pos)
