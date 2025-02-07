@@ -48,9 +48,11 @@ case class VanillaError(
         val expectedStr =
             if (expecteds.nonEmpty) {
                 expecteds.toList match {
-                    case Nil        => ""
+                    case Nil         => ""
                     case head :: Nil => head.format()
-                    case multiple   => multiple.init.map(_.format()).mkString(", ") + " or " + multiple.last.format()
+                    case multiple =>
+                        multiple.init.map(_.format()).mkString(", ") + " or " + multiple.last
+                            .format()
                 }
             } else ""
         val reasonStr = if (reasons.nonEmpty) (reasons.mkString(";\n")) else ""

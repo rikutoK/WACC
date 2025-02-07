@@ -13,7 +13,7 @@ import lexer.implicits.implicitSymbol
 import lexer.{char, string, integer, identifier, fully, digit}
 import parsley.expr.precedence
 import parsley.expr.Ops
-import parsley.expr.chain.{postfix1, prefix1}
+import parsley.expr.chain.{postfix, postfix1, prefix1}
 import parsley.expr.{InfixL, InfixN, InfixR, Prefix}
 
 import parsley.debug._
@@ -22,9 +22,9 @@ import cats.data.NonEmptyList
 implicit val profiler: Profiler = new Profiler
 
 enum Labels(val str: String):
-  case Assignment extends Labels("assignment")
-  case UnOp extends Labels("unary operator")
-  case BinOp extends Labels("binary operator")
+    case Assignment extends Labels("assignment")
+    case UnOp extends Labels("unary operator")
+    case BinOp extends Labels("binary operator")
 
 object parser {
 
@@ -58,25 +58,20 @@ object parser {
         atomic(ArrayElem(id, some("[" ~> expr <~ "]"))).hide
 
     // Types
-    private lazy val synType: Parsley[SynType] = arrayType
-        | pairType
-        | baseType
+    private lazy val synType: Parsley[SynType] =
+        postfix(baseType | pairType)(ArrayT.from("[" <~> "]"))
 
     private lazy val baseType = IntT.from("int")
         | BoolT.from("bool")
         | CharT.from("char")
         | StringT.from("string")
 
-    private lazy val arrayType: Parsley[SynPairElemType] = atomic(
-      postfix1(baseType | pairType)(ArrayT.from("[" <~> "]"))
-    )
-
     private lazy val pairType: Parsley[SynType] =
-      PairT("pair" ~> "(" ~> pairElemType, "," ~> pairElemType <~ ")")
+        PairT("pair" ~> "(" ~> pairElemType, "," ~> pairElemType <~ ")")
 
-    private lazy val pairElemType = arrayType
-        | baseType
-        | ErasedPairT.from("pair")
+    private lazy val pairElemType = notFollowedBy("pair" ~> "(") ~> ErasedPairT.from("pair")
+        | postfix(baseType)(ArrayT.from("[" <~> "]"))
+        | postfix1(pairType)(ArrayT.from("[" <~> "]"))
 
     // Expressions
     private lazy val expr: Parsley[Expr] =
@@ -125,25 +120,25 @@ object parser {
         )
 
     val returningBlock: PartialFunction[Stmts, String] = {
-      case stmts if returningStmt.isDefinedAt(stmts.last) => returningStmt(stmts.last)
+        case stmts if returningStmt.isDefinedAt(stmts.last) => returningStmt(stmts.last)
     }
-    
+
     def msg(input: String): String = s"$input, function bodies require returning blocks\n"
-    
+
     val returningStmt: PartialFunction[Stmt, String] = {
-      case If(cond, stmt1, stmt2)
-          if returningBlock.isDefinedAt(stmt1) || returningBlock.isDefinedAt(stmt2) =>
-        returningBlock.applyOrElse(stmt1, (_: Stmts) => "") + 
-        returningBlock.applyOrElse(stmt2, (_: Stmts) => "")
-    
-      case Block(stmts) if returningBlock.isDefinedAt(stmts) => returningBlock(stmts)
-      case Skip()    => msg("skip")
-      case VarDeclaration(_, _, _) => msg("variable declaration")
-      case Assign(_, _) => msg("assignment")
-      case Read(_)  => msg("read")
-      case Free(_)  => msg("free")
-      case Print(_, _) => msg("print")
-      case While(_, _) => msg("while")
+        case If(cond, stmt1, stmt2)
+            if returningBlock.isDefinedAt(stmt1) || returningBlock.isDefinedAt(stmt2) =>
+            returningBlock.applyOrElse(stmt1, (_: Stmts) => "") +
+                returningBlock.applyOrElse(stmt2, (_: Stmts) => "")
+
+        case Block(stmts) if returningBlock.isDefinedAt(stmts) => returningBlock(stmts)
+        case Skip()                                            => msg("skip")
+        case VarDeclaration(_, _, _)                           => msg("variable declaration")
+        case Assign(_, _)                                      => msg("assignment")
+        case Read(_)                                           => msg("read")
+        case Free(_)                                           => msg("free")
+        case Print(_, _)                                       => msg("print")
+        case While(_, _)                                       => msg("while")
     }
 
     private lazy val pairElem: Parsley[LValue & RValue] =
@@ -173,16 +168,16 @@ object parser {
     // statements
     private lazy val stmts: Parsley[Stmts] = sepBy1(stmt, ";").map(NonEmptyList.fromListUnsafe(_))
     private lazy val stmt: Parsley[Stmt] = Skip.from("skip").hide
-          | (VarDeclaration(synType, id, "=" ~> rvalue))
-          | (Assign(lvalue, "=" ~> rvalue))
-          | ((Read("read" ~> lvalue))
-          | (Free("free" ~> expr))
-          | (Return("return" ~> expr))
-          | (Exit("exit" ~> expr))
-          | (Print(pure(true), "println" ~> expr))
-          | (Print(pure(false), "print" ~> expr)))
+        | (VarDeclaration(synType, id, "=" ~> rvalue))
+        | (Assign(lvalue, "=" ~> rvalue))
+        | ((Read("read" ~> lvalue))
+            | (Free("free" ~> expr))
+            | (Return("return" ~> expr))
+            | (Exit("exit" ~> expr))
+            | (Print(pure(true), "println" ~> expr))
+            | (Print(pure(false), "print" ~> expr)))
             .label("built-in function")
-          | (If("if" ~> expr, "then" ~> stmts, "else" ~> stmts <~ ("fi")))
-          | (While("while" ~> expr, "do" ~> stmts <~ "done"))
-          | (Block("begin" ~> stmts <~ "end"))
+        | (If("if" ~> expr, "then" ~> stmts, "else" ~> stmts <~ ("fi")))
+        | (While("while" ~> expr, "do" ~> stmts <~ "done"))
+        | (Block("begin" ~> stmts <~ "end"))
 }

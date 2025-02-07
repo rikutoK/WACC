@@ -85,7 +85,7 @@ object Fun extends ParserBridgePos4[SynType, Id, List[Parameter], Stmts, Fun] {
 }
 
 case class Parameter(paramType: SynType, name: Id)(val pos: (Int, Int))
-object Parameter extends ParserBridgePos2[SynType, Id, Parameter]  {
+object Parameter extends ParserBridgePos2[SynType, Id, Parameter] {
     override def labels: List[String] = List("parameter")
 }
 
@@ -99,12 +99,12 @@ case class VarDeclaration(
     value: RValue
 )(val pos: (Int, Int))
     extends Stmt
-object VarDeclaration extends ParserBridgePos3[SynType, Id, RValue, VarDeclaration]  {
+object VarDeclaration extends ParserBridgePos3[SynType, Id, RValue, VarDeclaration] {
     override def labels: List[String] = List("declaration")
 }
 
 case class Assign(targ: LValue, value: RValue)(val pos: (Int, Int)) extends Stmt
-object Assign extends ParserBridgePos2[LValue, RValue, Assign]  {
+object Assign extends ParserBridgePos2[LValue, RValue, Assign] {
     override def labels: List[String] = List("assignment")
 }
 
@@ -124,17 +124,17 @@ case class Print(ln: Boolean, expr: Expr)(val pos: (Int, Int)) extends Stmt
 object Print extends ParserBridgePos2[Boolean, Expr, Print]
 
 case class If(cond: Expr, thenB: Stmts, elseB: Stmts)(val pos: (Int, Int)) extends Stmt
-object If extends ParserBridgePos3[Expr, Stmts, Stmts, If]  {
+object If extends ParserBridgePos3[Expr, Stmts, Stmts, If] {
     override def labels: List[String] = List("conditional")
 }
 
 case class While(cond: Expr, body: Stmts)(val pos: (Int, Int)) extends Stmt
-object While extends ParserBridgePos2[Expr, Stmts, While]  {
+object While extends ParserBridgePos2[Expr, Stmts, While] {
     override def labels: List[String] = List("while loop")
 }
 
 case class Block(statements: Stmts)(val pos: (Int, Int)) extends Stmt // [stmt,..,stmt]
-object Block extends ParserBridgePos1[Stmts, Block]  {
+object Block extends ParserBridgePos1[Stmts, Block] {
     override def labels: List[String] = List("block")
 }
 
@@ -232,7 +232,7 @@ object Or extends ParserBridgePos2[Expr, Expr, Or] {
 
 // Expressions (contains literals)
 case class FunCall(fName: Id, args: List[Expr])(val pos: (Int, Int)) extends RValue
-object FunCall extends ParserBridgePos2[Id, List[Expr], FunCall]   {
+object FunCall extends ParserBridgePos2[Id, List[Expr], FunCall] {
     override def labels: List[String] = List("function call")
 }
 
@@ -246,17 +246,17 @@ case class ArrayElem(ref: Id, indexies: List[Expr])(val pos: (Int, Int)) extends
 object ArrayElem extends ParserBridgePos2[Id, List[Expr], ArrayElem]
 
 case class Id(v: String | QualifiedName)(val pos: (Int, Int)) extends Expr with LValue
-object Id extends ParserBridgePos1[String | QualifiedName, Id]  {
+object Id extends ParserBridgePos1[String | QualifiedName, Id] {
     override def labels: List[String] = List("identifier")
 }
 
 case class IntL(v: Int)(val pos: (Int, Int)) extends Expr
-object IntL extends ParserBridgePos1[Int, IntL]  {
+object IntL extends ParserBridgePos1[Int, IntL] {
     override def labels: List[String] = List("integer")
 }
 
 case class BoolL(v: Boolean)(val pos: (Int, Int)) extends Expr
-object BoolL extends ParserBridgePos1[Boolean, BoolL]  {
+object BoolL extends ParserBridgePos1[Boolean, BoolL] {
     override def labels: List[String] = List("boolean")
 }
 
