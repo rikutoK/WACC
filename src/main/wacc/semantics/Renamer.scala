@@ -146,10 +146,7 @@ object Renamer {
 
         val Fun(retT, id @ Id(name: String), params, body) = fun: @unchecked
 
-        Fun(
-          retT,
-          Id(QualifiedName(name))(id.pos),
-          params.map(param =>
+        val newParams = params.map(param =>
               val syntax.Parameter(paramType, id @ Id(name: String)) = param: @unchecked
               val n = counter.getAndInc(name)
               val newName = uniqueName(name, n)
@@ -162,8 +159,16 @@ object Renamer {
                   currentScope(name) = newName
               }
               syntax.Parameter(paramType, Id(QualifiedName(newName))(id.pos))(param.pos)
-          ),
-          body.map(renameStmt(_, currentScope, parentScope))
+          )
+
+        val newCurrentScope: mutable.Map[String, String] = mutable.Map()
+        val newParentScope: Map[String, String] = parentScope ++ currentScope
+
+        Fun(
+          retT,
+          Id(QualifiedName(name))(id.pos),
+          newParams,
+          body.map(renameStmt(_, newCurrentScope, newParentScope))
         )(fun.pos)
     }
 
