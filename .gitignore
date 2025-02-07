@@ -3,3 +3,4 @@
 .scala-build/
 .vscode/
 wacc-compiler
+src/test/wacc/wacc_examples/invalid/syntaxErr/tempTest/test.wacc
