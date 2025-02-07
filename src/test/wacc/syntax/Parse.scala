@@ -24,16 +24,16 @@ class Parse extends AnyFunSpec {
                                     """)
 
         val expected: Success[Program] = Success(
-            Program(
-                List(),
-                NonEmptyList.of(
-                    VarDeclaration(
-                        IntT(),
-                        Id("x"),
-                        IntL(5)
-                    )
-                )
+          Program(
+            List(),
+            NonEmptyList.of(
+              VarDeclaration(
+                IntT(),
+                Id("x"),
+                IntL(5)
+              )
             )
+          )
         )
 
         assertResult(expected)(_parser)
@@ -47,16 +47,16 @@ class Parse extends AnyFunSpec {
                                     """)
 
         val expected: Success[Program] = Success(
-            Program(
-                List(),
-                NonEmptyList.of(
-                    VarDeclaration(
-                        IntT(),
-                        Id("x"),
-                        IntL(-5)
-                    )
-                )
+          Program(
+            List(),
+            NonEmptyList.of(
+              VarDeclaration(
+                IntT(),
+                Id("x"),
+                IntL(-5)
+              )
             )
+          )
         )
 
         assertResult(expected)(_parser)
@@ -70,16 +70,16 @@ class Parse extends AnyFunSpec {
                                     """)
 
         val expected: Success[Program] = Success(
-            Program(
-                List(),
-                NonEmptyList.of(
-                    VarDeclaration(
-                        StringT(),
-                        Id("x"),
-                        StringL("test")
-                    )
-                )
+          Program(
+            List(),
+            NonEmptyList.of(
+              VarDeclaration(
+                StringT(),
+                Id("x"),
+                StringL("test")
+              )
             )
+          )
         )
 
         assertResult(expected)(_parser)
@@ -93,16 +93,16 @@ class Parse extends AnyFunSpec {
                                     """)
 
         val expected: Success[Program] = Success(
-            Program(
-                List(),
-                NonEmptyList.of(
-                    VarDeclaration(
-                        BoolT(),
-                        Id("x"),
-                        BoolL(true)
-                    )
-                )
+          Program(
+            List(),
+            NonEmptyList.of(
+              VarDeclaration(
+                BoolT(),
+                Id("x"),
+                BoolL(true)
+              )
             )
+          )
         )
 
         assertResult(expected)(_parser)
@@ -116,16 +116,16 @@ class Parse extends AnyFunSpec {
                                     """)
 
         val expected: Success[Program] = Success(
-            Program(
-                List(),
-                NonEmptyList.of(
-                    VarDeclaration(
-                        CharT(),
-                        Id("x"),
-                        CharL('A')
-                    )
-                )
+          Program(
+            List(),
+            NonEmptyList.of(
+              VarDeclaration(
+                CharT(),
+                Id("x"),
+                CharL('A')
+              )
             )
+          )
         )
 
         assertResult(expected)(_parser)
@@ -139,16 +139,16 @@ class Parse extends AnyFunSpec {
                                     """)
 
         val expected: Success[Program] = Success(
-            Program(
-                List(),
-                NonEmptyList.of(
-                    VarDeclaration(
-                        CharT(),
-                        Id("x"),
-                        CharL('\b')
-                    )
-                )
+          Program(
+            List(),
+            NonEmptyList.of(
+              VarDeclaration(
+                CharT(),
+                Id("x"),
+                CharL('\b')
+              )
             )
+          )
         )
 
         assertResult(expected)(_parser)
@@ -163,7 +163,7 @@ class Parse extends AnyFunSpec {
 
         assert(_parser match {
             case Failure(_: SyntaxError) => true
-            case _ => false
+            case _                       => false
         })
     }
 
@@ -175,26 +175,26 @@ class Parse extends AnyFunSpec {
                                     """)
 
         val expected: Success[Program] = Success(
-            Program(
-                List(),
-                NonEmptyList.of(
-                    VarDeclaration(
-                        ArrayT(
-                            IntT()
-                        ),
-                        Id("x"),
-                        ArrayL(
-                            List(
-                                IntL(1),
-                                IntL(2),
-                                IntL(3),
-                                IntL(4),
-                                IntL(5)
-                            )
-                        )
-                    )
+          Program(
+            List(),
+            NonEmptyList.of(
+              VarDeclaration(
+                ArrayT(
+                  IntT()
+                ),
+                Id("x"),
+                ArrayL(
+                  List(
+                    IntL(1),
+                    IntL(2),
+                    IntL(3),
+                    IntL(4),
+                    IntL(5)
+                  )
                 )
+              )
             )
+          )
         )
 
         assertResult(expected)(_parser)
@@ -208,16 +208,16 @@ class Parse extends AnyFunSpec {
                                     """)
 
         val expected: Success[Program] = Success(
-            Program(
-                List(),
-                NonEmptyList.of(
-                    VarDeclaration(
-                        PairT(IntT(), IntT()),
-                        Id("x"),
-                        NullPair()
-                    )
-                )
+          Program(
+            List(),
+            NonEmptyList.of(
+              VarDeclaration(
+                PairT(IntT(), IntT()),
+                Id("x"),
+                NullPair()
+              )
             )
+          )
         )
 
         assertResult(expected)(_parser)
@@ -231,16 +231,16 @@ class Parse extends AnyFunSpec {
                                     """)
 
         val expected: Success[Program] = Success(
-            Program(
-                List(),
-                NonEmptyList.of(
-                    VarDeclaration(
-                        PairT(IntT(), IntT()),
-                        Id("x"),
-                        PairL(IntL(5), IntL(5))
-                    )
-                )
+          Program(
+            List(),
+            NonEmptyList.of(
+              VarDeclaration(
+                PairT(IntT(), IntT()),
+                Id("x"),
+                PairL(IntL(5), IntL(5))
+              )
             )
+          )
         )
 
         assertResult(expected)(_parser)
@@ -255,21 +255,21 @@ class Parse extends AnyFunSpec {
                                     """)
 
         val expected: Success[Program] = Success(
-            Program(
-                List(),
-                NonEmptyList.of(
-                    VarDeclaration(
-                        PairT(IntT(), IntT()),
-                        Id("x"),
-                        PairL(IntL(5), IntL(5))
-                    ),
-                    VarDeclaration(
-                        PairT(IntT(), ErasedPairT()),
-                        Id("y"),
-                        PairL(IntL(5), Id("x"))
-                    )
-                )
+          Program(
+            List(),
+            NonEmptyList.of(
+              VarDeclaration(
+                PairT(IntT(), IntT()),
+                Id("x"),
+                PairL(IntL(5), IntL(5))
+              ),
+              VarDeclaration(
+                PairT(IntT(), ErasedPairT()),
+                Id("y"),
+                PairL(IntL(5), Id("x"))
+              )
             )
+          )
         )
 
         assertResult(expected)(_parser)
@@ -286,36 +286,36 @@ class Parse extends AnyFunSpec {
                                     """)
 
         val expected: Success[Program] = Success(
-            Program(
-                List(),
-                NonEmptyList.of(
-                    VarDeclaration(
-                        PairT(IntT(), IntT()),
-                        Id("x"),
-                        PairL(IntL(1), IntL(1))
-                    ),
-                    VarDeclaration(
-                        PairT(IntT(), IntT()),
-                        Id("y"),
-                        PairL(IntL(2), IntL(2))
-                    ),
-                    VarDeclaration(
-                        ArrayT(PairT(IntT(), IntT())),
-                        Id("z"),
-                        ArrayL(
-                            List(
-                                Id("x"),
-                                Id("y")
-                            )
-                        )
-                    ),
-                    VarDeclaration(
-                        PairT(IntT(), ArrayT(PairT(IntT(), IntT()))),
-                        Id("a"),
-                        PairL(IntL(5), Id("z"))
-                    )
+          Program(
+            List(),
+            NonEmptyList.of(
+              VarDeclaration(
+                PairT(IntT(), IntT()),
+                Id("x"),
+                PairL(IntL(1), IntL(1))
+              ),
+              VarDeclaration(
+                PairT(IntT(), IntT()),
+                Id("y"),
+                PairL(IntL(2), IntL(2))
+              ),
+              VarDeclaration(
+                ArrayT(PairT(IntT(), IntT())),
+                Id("z"),
+                ArrayL(
+                  List(
+                    Id("x"),
+                    Id("y")
+                  )
                 )
+              ),
+              VarDeclaration(
+                PairT(IntT(), ArrayT(PairT(IntT(), IntT()))),
+                Id("a"),
+                PairL(IntL(5), Id("z"))
+              )
             )
+          )
         )
 
         assertResult(expected)(_parser)
@@ -334,7 +334,7 @@ class Parse extends AnyFunSpec {
 
         assert(_parser match {
             case Failure(_: SyntaxError) => true
-            case _ => false
+            case _                       => false
         })
     }
 
@@ -347,22 +347,21 @@ class Parse extends AnyFunSpec {
                                     """)
 
         val expected: Success[Program] = Success(
-            Program(
-                List(),
-                NonEmptyList.of(
-                    VarDeclaration(
-                        IntT(),
-                        Id("x"),
-                        Add(Mul(IntL(5), IntL(5)), IntL(3))
-                    ),
-                    VarDeclaration(
-                        IntT(),
-                        Id("y"),
-                        Mul(IntL(5), Add(IntL(5), IntL(3)))
-                    )
-                )
+          Program(
+            List(),
+            NonEmptyList.of(
+              VarDeclaration(
+                IntT(),
+                Id("x"),
+                Add(Mul(IntL(5), IntL(5)), IntL(3))
+              ),
+              VarDeclaration(
+                IntT(),
+                Id("y"),
+                Mul(IntL(5), Add(IntL(5), IntL(3)))
+              )
             )
+          )
         )
     }
 }
-
