@@ -6,6 +6,7 @@ import wacc.syntax.parser
 import wacc.syntax._
 
 import parsley.Success
+import parsley.Failure
 
 import cats.data.NonEmptyList
 
@@ -15,7 +16,7 @@ class Parse extends AnyFunSpec {
         list.map(insertPos)
     implicit def toStmts[T](list: List[((Int, Int)) => T]): List[T] = list.map(insertPos)
 
-    it("int type") {
+    it("positive int type") {
         val _parser = parser.parse("""
                                     begin
                                         int x = +5
@@ -130,6 +131,42 @@ class Parse extends AnyFunSpec {
         assertResult(expected)(_parser)
     }
 
+    it("escape characters are valid") {
+        val _parser = parser.parse("""
+                                    begin
+                                        char x = '\b'
+                                    end
+                                    """)
+
+        val expected: Success[Program] = Success(
+            Program(
+                List(),
+                NonEmptyList.of(
+                    VarDeclaration(
+                        CharT(),
+                        Id("x"),
+                        CharL('\b')
+                    )
+                )
+            )
+        )
+
+        assertResult(expected)(_parser)
+    }
+
+    it("fails on invalid chars") {
+        val _parser = parser.parse("""
+                                    begin
+                                        char x = '\'
+                                    end
+                                    """)
+
+        assert(_parser match {
+            case Failure(_: SyntaxError) => true
+            case _ => false
+        })
+    }
+
     it("array type") {
         val _parser = parser.parse("""
                                     begin
@@ -155,6 +192,29 @@ class Parse extends AnyFunSpec {
                                 IntL(5)
                             )
                         )
+                    )
+                )
+            )
+        )
+
+        assertResult(expected)(_parser)
+    }
+
+    it("pair literal") {
+        val _parser = parser.parse("""
+                                    begin
+                                        pair(int, int) x = null
+                                    end
+                                    """)
+
+        val expected: Success[Program] = Success(
+            Program(
+                List(),
+                NonEmptyList.of(
+                    VarDeclaration(
+                        PairT(IntT(), IntT()),
+                        Id("x"),
+                        NullPair()
                     )
                 )
             )
@@ -259,6 +319,50 @@ class Parse extends AnyFunSpec {
         )
 
         assertResult(expected)(_parser)
+    }
+
+    it("function fails without returning block") {
+        val _parser = parser.parse("""
+                                    begin
+                                        int x() is
+                                            print 5
+                                        end
+
+                                        int y = call x()
+                                    end
+                                    """)
+
+        assert(_parser match {
+            case Failure(_: SyntaxError) => true
+            case _ => false
+        })
+    }
+
+    it("brackets change order of operations") {
+        val _parser = parser.parse("""
+                                    begin
+                                        int x = 5 * 5 + 3
+                                        int y = 5 * (5 + 3)
+                                    end
+                                    """)
+
+        val expected: Success[Program] = Success(
+            Program(
+                List(),
+                NonEmptyList.of(
+                    VarDeclaration(
+                        IntT(),
+                        Id("x"),
+                        Add(Mul(IntL(5), IntL(5)), IntL(3))
+                    ),
+                    VarDeclaration(
+                        IntT(),
+                        Id("y"),
+                        Mul(IntL(5), Add(IntL(5), IntL(3)))
+                    )
+                )
+            )
+        )
     }
 }
 
