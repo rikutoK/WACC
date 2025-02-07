@@ -7,7 +7,7 @@ import parsley.{Parsley, Result}
 import parsley.Parsley.{atomic, many, some, pure, notFollowedBy, lookAhead}
 import parsley.combinator.{sepBy, sepBy1, optionalAs}
 import parsley.character.{whitespace}
-import parsley.errors.combinator.{ErrorMethods, amend, entrench}
+import parsley.errors.combinator.{ErrorMethods}
 
 import lexer.implicits.implicitSymbol
 import lexer.{char, string, integer, identifier, fully, digit}
@@ -124,27 +124,26 @@ object parser {
           )
         )
 
-    val returningBlock: PartialFunction[Stmts, Seq[String]] = {
-        case stmts if returningStmt.isDefinedAt(stmts.last) => returningStmt(stmts.last)
+    val returningBlock: PartialFunction[Stmts, String] = {
+      case stmts if returningStmt.isDefinedAt(stmts.last) => returningStmt(stmts.last)
     }
-
-    def msg(input: String): Seq[String] = Seq(s"Expected a return statement, found $input")
-
-    val returningStmt: PartialFunction[Stmt, Seq[String]] = {
-        case If(cond, stmt1, stmt2)
-            if returningBlock.isDefinedAt(stmt1) || returningBlock.isDefinedAt(stmt2) =>
-            returningBlock.applyOrElse(stmt1, (_) => Seq.empty) ++ returningBlock.applyOrElse(
-              stmt2,
-              (_) => Seq.empty
-            )
-        case Block(stmts) if returningBlock.isDefinedAt(stmts) => returningBlock(stmts)
-        case Skip()                                            => msg("skip")
-        case VarDeclaration(_, _, _)                           => msg("variable declaration")
-        case Assign(_, _)                                      => msg("assignment")
-        case Read(_)                                           => msg("read")
-        case Free(_)                                           => msg("free")
-        case Print(_, _)                                       => msg("print")
-        case While(_, _)                                       => msg("while")
+    
+    def msg(input: String): String = s"Expected a return statement, found $input\n"
+    
+    val returningStmt: PartialFunction[Stmt, String] = {
+      case If(cond, stmt1, stmt2)
+          if returningBlock.isDefinedAt(stmt1) || returningBlock.isDefinedAt(stmt2) =>
+        returningBlock.applyOrElse(stmt1, (_: Stmts) => "") + 
+        returningBlock.applyOrElse(stmt2, (_: Stmts) => "")
+    
+      case Block(stmts) if returningBlock.isDefinedAt(stmts) => returningBlock(stmts)
+      case Skip()    => msg("skip")
+      case VarDeclaration(_, _, _) => msg("variable declaration")
+      case Assign(_, _) => msg("assignment")
+      case Read(_)  => msg("read")
+      case Free(_)  => msg("free")
+      case Print(_, _) => msg("print")
+      case While(_, _) => msg("while")
     }
 
     private lazy val pairElem: Parsley[LValue & RValue] =
@@ -166,7 +165,7 @@ object parser {
       synType,
       id,
       ("(" ~> sepBy(parameter, ",") <~ ")"),
-      ("is" ~> stmts.guardAgainst(returningBlock) <~ "end")
+      ("is" ~> stmts.unexpectedWhen(returningBlock) <~ "end")
     )
 
     private lazy val parameter: Parsley[Parameter] = Parameter(synType, id)
