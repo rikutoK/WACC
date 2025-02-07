@@ -53,10 +53,14 @@ trait ParserBridgePos4[-A, -B, -C, -D, +E] extends ParserSingletonBridgePos[(A, 
 }
 
 // trait declarations
-sealed trait LValue
-sealed trait RValue
+sealed trait Position {
+    val pos: (Int, Int)
+}
 
-sealed trait Stmt
+sealed trait LValue extends Position
+sealed trait RValue extends Position
+
+sealed trait Stmt extends Position
 sealed trait Expr extends RValue
 
 type Stmts = NonEmptyList[Stmt]
@@ -65,13 +69,18 @@ sealed trait SynType
 sealed trait PairElemType
 sealed trait SynPairElemType extends PairElemType with SynType
 
-sealed trait UnOpApp extends Expr
-sealed trait BinOpApp extends Expr
+sealed trait UnOpApp extends Expr {
+    val arg: Expr
+}
+sealed trait BinOpApp extends Expr {
+    val arg1: Expr
+    val arg2: Expr
+}
 
 case class QualifiedName(name: String)
 
 // Program
-case class Program(fs: List[Fun], main: Stmts)(val pos: (Int, Int))
+case class Program(fs: List[Fun], main: Stmts)(val pos: (Int, Int)) extends Position
 object Program extends ParserBridgePos2[List[Fun], Stmts, Program]
 
 case class Fun(
@@ -80,6 +89,7 @@ case class Fun(
     params: List[Parameter],
     body: Stmts
 )(val pos: (Int, Int))
+    extends Position
 object Fun extends ParserBridgePos4[SynType, Id, List[Parameter], Stmts, Fun] {
     override def labels: List[String] = List("function")
 }
@@ -242,7 +252,7 @@ object FstPairElem extends ParserBridgePos1[LValue, FstPairElem]
 case class SndPairElem(arg: LValue)(val pos: (Int, Int)) extends LValue with RValue
 object SndPairElem extends ParserBridgePos1[LValue, SndPairElem]
 
-case class ArrayElem(ref: Id, indexies: List[Expr])(val pos: (Int, Int)) extends Expr with LValue
+case class ArrayElem(ref: Id, indices: List[Expr])(val pos: (Int, Int)) extends Expr with LValue
 object ArrayElem extends ParserBridgePos2[Id, List[Expr], ArrayElem]
 
 case class Id(v: String | QualifiedName)(val pos: (Int, Int)) extends Expr with LValue

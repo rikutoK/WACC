@@ -4,14 +4,12 @@ import scala.util.{Success, Failure}
 import parsley.{Result, Success => ParsleySuccess, Failure => ParsleyFailure}
 
 import wacc.syntax.parser
+import wacc.syntax.SyntaxError
+import wacc.semantics.{SemanticsAnalyzer, Program, SemanticError}
+import cats.data.NonEmptyList
 
 def main(args: Array[String]): Unit = {
     println("hello WACC!")
-
-    def throwError(err: Error) = {
-        println(err.format)
-        sys.exit(err.errorCode)
-    }
 
     def success(msg: String) = {
         println(msg)
@@ -20,14 +18,20 @@ def main(args: Array[String]): Unit = {
 
     args.headOption match {
         case Some(filename) =>
-            parser.parseFileFromFilename(filename) match {
-                case Success(result) =>
-                    result match {
-                        case ParsleySuccess(value)        => success("Success")
-                        case ParsleyFailure(error: Error) => throwError(error)
-                    }
+            val parseResult = parser.parseFileFromFilename(filename)
+
+            parseResult match
+                case Success(ParsleySuccess(program)) =>
+                    SemanticsAnalyzer.analyze(program) match
+                        case Right(_) => success("Success")
+                        case Left(errors) =>
+                            errors.toList.foreach(err => println(err.format))
+                            sys.exit(errors.head.errorCode)
+                case Success(ParsleyFailure(error)) =>
+                    println(error.format)
+                    sys.exit(error.errorCode)
                 case Failure(exception) => println(exception)
-            }
+
         case None => println("please enter an expression")
     }
 }
