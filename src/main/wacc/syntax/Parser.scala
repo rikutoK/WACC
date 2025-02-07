@@ -4,8 +4,8 @@ import java.io.File
 import scala.util.Try
 
 import parsley.{Parsley, Result}
-import parsley.Parsley.{atomic, many, some, pure, notFollowedBy, lookAhead}
-import parsley.combinator.{sepBy, sepBy1, optionalAs}
+import parsley.Parsley.{atomic, many, some, pure, notFollowedBy}
+import parsley.combinator.{sepBy, sepBy1}
 import parsley.character.{whitespace}
 import parsley.errors.combinator.{ErrorMethods}
 
@@ -148,7 +148,7 @@ object parser {
         | arrayElem.hide
         | pairElem
     private lazy val rvalue: Parsley[RValue] = expr
-        | ArrayL("[" ~> optionalAs(sepBy1(expr, ","), Nil) <~ "]")
+        | ArrayL("[" ~> sepBy(expr, ",") <~ "]")
         | PairL("newpair" ~> "(" ~> expr, "," ~> expr <~ ")")
         | FunCall("call" ~> id, "(" ~> sepBy(expr, ",") <~ ")")
         | pairElem.label(Labels.Assignment.toString())

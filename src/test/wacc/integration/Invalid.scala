@@ -24,7 +24,7 @@ class InvalidProgramTest extends AnyFunSpec {
         }
     }
 
-    ignore("Expects Semantic Errors") {
+    describe("Expects Semantic Errors") {
         val testDir = "src/test/wacc/wacc_examples/invalid/semanticErr"
         for (subDir <- getDirs(testDir)) {
             describe(subDir) {

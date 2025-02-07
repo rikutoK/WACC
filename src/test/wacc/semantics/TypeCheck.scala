@@ -36,6 +36,9 @@ import wacc.syntax.Fun
 import wacc.syntax.Return
 import wacc.syntax.FunCall
 import wacc.syntax.SndPairElem
+import wacc.syntax.Read
+import wacc.syntax.StringT
+import wacc.semantics.StringST
 
 class TypeCheckTest extends AnyFunSpec {
 
@@ -184,7 +187,7 @@ class TypeCheckTest extends AnyFunSpec {
         }
     }
 
-    ignore("Pair Type Assginemnt") {
+    it("Pair Type Assginemnt") {
         val renamedAST: Program = Program(
           List(),
           NonEmptyList.of(
@@ -215,7 +218,33 @@ class TypeCheckTest extends AnyFunSpec {
         }
     }
 
-    ignore("Array Type Assginemnt") {
+    it("Read to pair int") {
+        val renamedAST: Program = Program(
+          List(),
+          NonEmptyList.of(
+            VarDeclaration(PairT(IntT(), IntT()), Id(QualifiedName("x-0")), PairL(IntL(0), IntL(0))),
+            Read(FstPairElem(Id(QualifiedName("x-0"))))
+          )
+        )
+
+        val functionTable: Map[String, (SemType, List[SemType])] = Map()
+
+        val symbolTable = Map[String, (SemType, String)](
+          "x-0" -> (PairST(IntST, IntST), "x")
+        )
+
+        val result = TypeChecker.typeCheck(renamedAST, functionTable, symbolTable)
+        result match {
+            case Left(errors) =>
+                println(errors.toString())
+                fail("Expected no Errors.")
+            case Right(program) =>
+                println(program)
+                assert(true)
+        }
+    }
+
+    it("Array Type Assginemnt") {
         val renamedAST: Program = Program(
           List(),
           NonEmptyList.of(
@@ -245,7 +274,7 @@ class TypeCheckTest extends AnyFunSpec {
         }
     }
 
-    ignore("Multi-dimensional array type") {
+    it("Multi-dimensional array type") {
         val renamedAST: Program = Program(
           List(),
           NonEmptyList.of(
@@ -285,7 +314,7 @@ class TypeCheckTest extends AnyFunSpec {
         result match {
             case Left(errors) =>
                 println(errors.toString())
-                assert(errors.length == 1)
+                assert(errors.length == 2)
             case Right(program) =>
                 println(program)
                 fail("Expected failure.")
@@ -339,6 +368,33 @@ class TypeCheckTest extends AnyFunSpec {
             case Right(program) =>
                 println(program)
                 fail("Expected failure.")
+        }
+    }
+
+    it("Char array to string assignment") {
+        val renamedAST: Program = Program(
+          List(),
+          NonEmptyList.of(
+            VarDeclaration(ArrayT(CharT()), Id(QualifiedName("x-0")), ArrayL(List(CharL('a')))),
+            VarDeclaration(StringT(), Id(QualifiedName("x-1")), Id(QualifiedName("x-0"))),
+          )
+        )
+
+        val functionTable: Map[String, (SemType, List[SemType])] = Map()
+
+        val symbolTable = Map[String, (SemType, String)](
+          "x-0" -> (ArrayST(CharST), "x"),
+          "x-1" -> (StringST, "x")
+        )
+
+        val result = TypeChecker.typeCheck(renamedAST, functionTable, symbolTable)
+        result match {
+            case Left(errors) =>
+                println(errors.toString())
+                fail("Expected no Errors.")
+            case Right(program) =>
+                println(program)
+                assert(true)
         }
     }
 }
