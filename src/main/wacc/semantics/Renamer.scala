@@ -120,13 +120,13 @@ object Renamer {
             val Fun(retT, id @ Id(name: String), params, _) = fun: @unchecked
             if (functionTable.contains(name)) {
                 errors += SemanticError(
-              fun.pos,
-              Some(ErrorRaw("function name")),
-              Set(
-                ErrorRaw("unique function name")
-              ),
-              Set("function name already declared")
-            )
+                  fun.pos,
+                  Some(ErrorRaw("function name")),
+                  Set(
+                    ErrorRaw("unique function name")
+                  ),
+                  Set("function name already declared")
+                )
             } else {
                 functionTable(name) = (retT.toSemType(), params.map(_.paramType.toSemType()))
             }
@@ -159,13 +159,13 @@ object Renamer {
 
             if (currentScope.contains(name)) {
                 errors += SemanticError(
-                      (0, 0),
-                      Some(ErrorRaw("_")),
-                      Set(
-                        ErrorRaw("_")
-                      ),
-                      Set(s"variable $name redeclared")
-                    )
+                  (0, 0),
+                  Some(ErrorRaw("_")),
+                  Set(
+                    ErrorRaw("_")
+                  ),
+                  Set(s"variable $name redeclared")
+                )
 
             } else {
                 currentScope(name) = newName
@@ -335,13 +335,13 @@ object Renamer {
                     )(rval.pos)
                 else
                     errors += SemanticError(
-                        rval.pos,
-                        Some(ErrorRaw("function invocation")),
-                        Set(
-                            ErrorRaw("previously defined function id")
-                        ),
-                        Set("invoking undeclared function")
-                        )
+                      rval.pos,
+                      Some(ErrorRaw("function invocation")),
+                      Set(
+                        ErrorRaw("previously defined function id")
+                      ),
+                      Set("invoking undeclared function")
+                    )
                     functionTable(name) = (?, List())
                     FunCall(
                       Id(QualifiedName(name))(id.pos),
