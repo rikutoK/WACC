@@ -7,6 +7,7 @@ import collection.mutable
 import cats.data.NonEmptyList
 import wacc.syntax.QualifiedName
 import scala.collection.mutable.ListBuffer
+import wacc.syntax.PairT
 // import scala.collection.immutable.Stream.Cons
 
 object TypeChecker {
@@ -44,8 +45,8 @@ object TypeChecker {
         ): (SemType, List[SemType]) = // functionTable.getOrElse(v, (?, List()))
             functionTable.get(f) match {
                 case Some(v) => v
-                case None    =>
-                    // error(dummyError) // TODO
+                case None =>
+                    error(dummyError) // TODO
                     (?, List())
             }
 
@@ -177,6 +178,7 @@ object TypeChecker {
             case None                    => ?
         }
         val lvalT = elemTy.conforms(c, pairElem.pos)
+
         (lvalT, FstPairElem(pairC, lvalT.getOrElse(?))(pairElem.pos))
     }
 
