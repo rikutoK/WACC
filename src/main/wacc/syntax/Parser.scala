@@ -55,7 +55,7 @@ object parser {
     private lazy val id: Parsley[Id] = Id(identifier)
 
     private lazy val arrayElem =
-        atomic(ArrayElem(id, some("[" ~> expr <~ "]"))).hide
+      ArrayElem(id, some("[" ~> expr <~ "]")).hide
 
     // Types
     private lazy val synType: Parsley[SynType] =
@@ -81,8 +81,8 @@ object parser {
           pairLiter,
           strLiter,
           charLiter,
+          notFollowedBy(identifier ~> "[") ~> Id(identifier),
           arrayElem,
-          id,
           "(" ~> expr <~ ")"
         )(
           Ops(Prefix)(
@@ -144,8 +144,8 @@ object parser {
     private lazy val pairElem: Parsley[LValue & RValue] =
         prefix1(lvalue)(FstPairElem.from("fst") | SndPairElem.from("snd"))
 
-    private lazy val lvalue: Parsley[LValue] = arrayElem.hide
-        | id
+    private lazy val lvalue: Parsley[LValue] = notFollowedBy(identifier ~> "[") ~> Id(identifier)
+        | arrayElem.hide
         | pairElem
     private lazy val rvalue: Parsley[RValue] = expr
         | ArrayL("[" ~> optionalAs(sepBy1(expr, ","), Nil) <~ "]")
