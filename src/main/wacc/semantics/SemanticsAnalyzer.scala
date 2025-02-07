@@ -15,11 +15,17 @@ object SemanticsAnalyzer {
         val renamedAst: syntax.Program = Renamer.rename(ast)
         val scopeErrors: List[SemanticError] = errors.toList
 
+        if (scopeErrors.size > 0) {
+            println("SCOPE ERRRRRORRORORORO")
+        }
+
         TypeChecker.typeCheck(renamedAst, functionTable.toMap, symbolTable.toMap) match {
             case Right(e: Program) =>
                 scopeErrors match {
-                    case Nil     => Right(e)
-                    case e :: es => Left(NonEmptyList(e, es))
+                    case Nil => Right(e)
+                    case e :: es =>
+                        println("Error ONLY IN SEMANTIC!!!!!!!!!")
+                        Left(NonEmptyList(e, es))
                 }
             case Left(err: NonEmptyList[SemanticError]) => Left(err.appendList(scopeErrors))
         }

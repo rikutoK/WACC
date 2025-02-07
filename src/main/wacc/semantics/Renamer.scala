@@ -64,6 +64,17 @@ type FunctionTable = Map[String, (SemType, List[SemType])]
 type MutableFunctionTable = mutable.Map[String, (SemType, List[SemType])]
 
 object Renamer {
+
+    val dummyError = SemanticError(
+      (11, 2), // position (probably pos)
+      Some(ErrorRaw(";")), // unexpected type
+      Set(
+        ErrorRaw("("),
+        ErrorRaw("negate")
+      ), // expected types
+      Set("this is an example") // explain/reason/hint
+    )
+
     extension (synType: SynType) {
         private def toSemType(pairElemType: PairElemType): SemType =
             pairElemType match {
@@ -105,6 +116,16 @@ object Renamer {
 
         val syntax.Program(fs, main) = ast
 
+        fs.map(fun =>
+            val Fun(retT, id @ Id(name: String), params, _) = fun: @unchecked
+            if (functionTable.contains(name)) {
+                errors += dummyError // TODO
+                println("Same function name!!")
+            } else {
+                functionTable(name) = (retT.toSemType(), params.map(_.paramType.toSemType()))
+            }
+        )
+
         val currentScope: mutable.Map[String, String] = mutable.Map()
         val parentScope: Map[String, String] = Map()
 
@@ -119,31 +140,34 @@ object Renamer {
         errors: ListBuffer[SemanticError],
         counter: mutable.Map[String, Int]
     ): syntax.Fun = {
-        val Fun(retT, id @ Id(name: String), params, body) = fun: @unchecked
-
-        if (functionTable.contains(name)) {
-            errors += SemanticError(
-              fun.pos,
-              Some(ErrorRaw("function name")),
-              Set(
-                ErrorRaw("unique function name")
-              ),
-              Set("function name already declared")
-            )
-        } else {
-            functionTable(name) = (retT.toSemType(), params.map(_.paramType.toSemType()))
-        }
-
         val currentScope = mutable.Map[String, String]()
         val parentScope = Map[String, String]()
+
+        val Fun(retT, id @ Id(name: String), params, body) = fun: @unchecked
+
+        val newParams = params.map(param =>
+            val syntax.Parameter(paramType, id @ Id(name: String)) = param: @unchecked
+            val n = counter.getAndInc(name)
+            val newName = uniqueName(name, n)
+            symbolTable(newName) = (paramType.toSemType(), name)
+
+            if (currentScope.contains(name)) {
+                errors += dummyError // TODO
+                println("redeclaration of the same variable")
+            } else {
+                currentScope(name) = newName
+            }
+            syntax.Parameter(paramType, Id(QualifiedName(newName))(id.pos))(param.pos)
+        )
+
+        val newCurrentScope: mutable.Map[String, String] = mutable.Map()
+        val newParentScope: Map[String, String] = parentScope ++ currentScope
 
         Fun(
           retT,
           Id(QualifiedName(name))(id.pos),
-          params.map { case param @ Parameter(paramType, id) =>
-              Parameter(paramType, renameId(id, currentScope, parentScope))(param.pos)
-          },
-          body.map(renameStmt(_, currentScope, parentScope))
+          newParams,
+          body.map(renameStmt(_, newCurrentScope, newParentScope))
         )(fun.pos)
     }
 
@@ -153,6 +177,7 @@ object Renamer {
         parentScope: Map[String, String]
     )(implicit
         symbolTable: MutableSymbolTable,
+        functionTable: MutableFunctionTable,
         errors: ListBuffer[SemanticError],
         counter: mutable.Map[String, Int]
     ): syntax.Id = {
@@ -166,14 +191,8 @@ object Renamer {
             val n = counter.getAndInc(name)
             val newName = uniqueName(name, n)
             symbolTable(newName) = (?, name)
-            errors += SemanticError(
-              id.pos,
-              Some(ErrorRaw("_")),
-              Set(
-                ErrorRaw("_")
-              ),
-              Set(s"variable $name is undeclared")
-            )
+            errors += dummyError // TODO
+            println(s"undeclared variable $name")
             Id(QualifiedName(newName))(id.pos)
         }
     }
@@ -184,6 +203,7 @@ object Renamer {
         parentScope: Map[String, String]
     )(implicit
         symbolTable: MutableSymbolTable,
+        functionTable: MutableFunctionTable,
         errors: ListBuffer[SemanticError],
         counter: mutable.Map[String, Int]
     ): syntax.Stmt = {
@@ -194,14 +214,8 @@ object Renamer {
                 symbolTable(newName) = (varType.toSemType(), name)
 
                 if (currentScope.contains(name)) {
-                    errors += SemanticError(
-                      (0, 0),
-                      Some(ErrorRaw("_")),
-                      Set(
-                        ErrorRaw("_")
-                      ),
-                      Set(s"variable $name redeclared")
-                    )
+                    errors += dummyError // TODO
+                    println("redeclaration of the same variable")
                 } else {
                     currentScope(name) = newName
                 }
@@ -258,6 +272,7 @@ object Renamer {
         parentScope: Map[String, String]
     )(implicit
         symbolTable: MutableSymbolTable,
+        functionTable: MutableFunctionTable,
         errors: ListBuffer[SemanticError],
         counter: mutable.Map[String, Int]
     ): syntax.LValue = {
@@ -281,16 +296,25 @@ object Renamer {
         parentScope: Map[String, String]
     )(implicit
         symbolTable: MutableSymbolTable,
+        functionTable: MutableFunctionTable,
         errors: ListBuffer[SemanticError],
         counter: mutable.Map[String, Int]
     ): syntax.RValue = {
-        rval match {
+        (rval: @unchecked) match {
             case expr: Expr => renameExpr(expr, currentScope, parentScope)
-            case FunCall(id, args) =>
-                FunCall(
-                  renameId(id, currentScope, parentScope),
-                  args.map(renameExpr(_, currentScope, parentScope))
-                )(rval.pos)
+            case FunCall(id @ Id(name: String), args) =>
+                if (functionTable.contains(name)) then
+                    FunCall(
+                      Id(QualifiedName(name))(id.pos),
+                      args.map(renameExpr(_, currentScope, parentScope))
+                    )(rval.pos)
+                else
+                    errors += dummyError
+                    functionTable(name) = (?, List())
+                    FunCall(
+                      Id(QualifiedName(name))(id.pos),
+                      args.map(renameExpr(_, currentScope, parentScope))
+                    )(rval.pos)
             case FstPairElem(arg) =>
                 FstPairElem(renameLValue(arg, currentScope, parentScope))(rval.pos)
             case SndPairElem(arg) =>
@@ -311,6 +335,7 @@ object Renamer {
         ps: Map[String, String]
     )(implicit
         symbolTable: MutableSymbolTable,
+        functionTable: MutableFunctionTable,
         errors: ListBuffer[SemanticError],
         counter: mutable.Map[String, Int]
     ): syntax.Expr = {

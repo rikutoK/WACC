@@ -21,6 +21,16 @@ object TypeChecker {
     val IsArray: Constraint = Is(ArrayST(?))
     val IsPair: Constraint = Is(PairST(?, ?))
 
+    val dummyError = SemanticError(
+      (11, 2), // position (probably pos)
+      Some(ErrorRaw(";")), // unexpected type
+      Set(
+        ErrorRaw("("),
+        ErrorRaw("negate")
+      ), // expected types
+      Set("this is an example") // explain/reason/hint
+    )
+
     class TypeCheckerCtx[C](
         functionTable: FunctionTable,
         symbolTable: SymbolTable,
@@ -307,44 +317,48 @@ object TypeChecker {
         ctx: TypeCheckerCtx[?]
     ): (Option[SemType], Expr) = expr match {
         case syntax.Add(arg1, arg2) =>
-            checkBinOp(arg1, arg2, c, Is(IntST), IntST, Add(_, _, _)(expr.pos))
+            checkBinOp(arg1, arg2, c, List(IntST), IntST, Add(_, _, _)(expr.pos))
         case syntax.Mul(arg1, arg2) =>
-            checkBinOp(arg1, arg2, c, Is(IntST), IntST, Mul(_, _, _)(expr.pos))
+            checkBinOp(arg1, arg2, c, List(IntST), IntST, Mul(_, _, _)(expr.pos))
         case syntax.Div(arg1, arg2) =>
-            checkBinOp(arg1, arg2, c, Is(IntST), IntST, Div(_, _, _)(expr.pos))
+            checkBinOp(arg1, arg2, c, List(IntST), IntST, Div(_, _, _)(expr.pos))
         case syntax.Mod(arg1, arg2) =>
-            checkBinOp(arg1, arg2, c, Is(IntST), IntST, Mod(_, _, _)(expr.pos))
+            checkBinOp(arg1, arg2, c, List(IntST), IntST, Mod(_, _, _)(expr.pos))
         case syntax.Sub(arg1, arg2) =>
-            checkBinOp(arg1, arg2, c, Is(IntST), IntST, Sub(_, _, _)(expr.pos))
+            checkBinOp(arg1, arg2, c, List(IntST), IntST, Sub(_, _, _)(expr.pos))
 
         case syntax.Gt(arg1, arg2) =>
-            checkBinOp(arg1, arg2, c, Is(IntST), BoolST, Gt(_, _, _)(expr.pos))
+            checkBinOp(arg1, arg2, c, List(IntST, CharST), BoolST, Gt(_, _, _)(expr.pos))
         case syntax.Geq(arg1, arg2) =>
-            checkBinOp(arg1, arg2, c, Is(IntST), BoolST, Geq(_, _, _)(expr.pos))
+            checkBinOp(arg1, arg2, c, List(IntST, CharST), BoolST, Geq(_, _, _)(expr.pos))
         case syntax.Lt(arg1, arg2) =>
-            checkBinOp(arg1, arg2, c, Is(IntST), BoolST, Lt(_, _, _)(expr.pos))
+            checkBinOp(arg1, arg2, c, List(IntST, CharST), BoolST, Lt(_, _, _)(expr.pos))
         case syntax.Leq(arg1, arg2) =>
-            checkBinOp(arg1, arg2, c, Is(IntST), BoolST, Leq(_, _, _)(expr.pos))
+            checkBinOp(arg1, arg2, c, List(IntST, CharST), BoolST, Leq(_, _, _)(expr.pos))
         case syntax.And(arg1, arg2) =>
-            checkBinOp(arg1, arg2, c, Is(BoolST), BoolST, And(_, _, _)(expr.pos))
+            checkBinOp(arg1, arg2, c, List(BoolST), BoolST, And(_, _, _)(expr.pos))
         case syntax.Or(arg1, arg2) =>
-            checkBinOp(arg1, arg2, c, Is(BoolST), BoolST, Or(_, _, _)(expr.pos))
+            checkBinOp(arg1, arg2, c, List(BoolST), BoolST, Or(_, _, _)(expr.pos))
         case syntax.Eq(arg1, arg2) => // These take in any types
-            checkBinOp(arg1, arg2, c, Is(?), BoolST, Eq(_, _, _)(expr.pos))
+            checkBinOp(arg1, arg2, c, List(?), BoolST, Eq(_, _, _)(expr.pos))
         case syntax.Neq(arg1, arg2) =>
-            checkBinOp(arg1, arg2, c, Is(?), BoolST, Neq(_, _, _)(expr.pos))
+            checkBinOp(arg1, arg2, c, List(?), BoolST, Neq(_, _, _)(expr.pos))
     }
 
     def checkBinOp(
         x: syntax.Expr,
         y: syntax.Expr,
         c: Constraint,
-        argCst: Constraint,
+        overloadT: List[SemType],
         resultT: SemType,
         build: (Expr, Expr, SemType) => Expr
     )(using ctx: TypeCheckerCtx[?]): (Option[SemType], Expr) = {
-        val (lhsT, xC) = check(x, argCst)
-        val (_, yC) = check(y, lhsT.fold(argCst)(Is(_)))
+        val (xT, xC) = check(x, Is(?))
+        val (yT, yC) = check(y, Is(?))
+        val argT: SemType = mostSpecific(xT, yT)
+        val argCst = if overloadT.contains(argT) then Is(argT) else Is(?)
+        val (lhsT, lhsC) = check(x, argCst)
+        val (_, rhsC) = check(y, lhsT.fold(argCst)(Is(_)))
         val ty = resultT.satisfies(c, x.pos)
         (ty, build(xC, yC, ty.getOrElse(?)))
     }
