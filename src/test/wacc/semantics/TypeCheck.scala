@@ -19,6 +19,7 @@ import wacc.syntax.{
     PairT,
     PairL,
     StringL,
+    Print,
     ArrayElem,
     Ord
 }
@@ -441,4 +442,45 @@ class TypeCheckTest extends AnyFunSpec {
                 fail("Expected failure.")
         }
     }
+    it("Char Array in String Array") {
+      // begin
+      //     char[] testArr = ['a', 'b', 'c'];
+      //     string[] arr = ["testArr", "box", "foo", "bar"]
+      // end
+        val renamedAST: Program = Program(
+          List(),
+          NonEmptyList.of(
+            VarDeclaration(ArrayT(CharT()), Id("testArr"), ArrayL(List(CharL('a'), CharL('b'), CharL('c')))),
+            VarDeclaration(ArrayT(StringT()), Id("arr"), ArrayL(List(Id("testArr"), StringL("box"), StringL("foo"), StringL("bar")))))
+          )
+
+        val functionTable: Map[String, (SemType, List[SemType])] = Map()
+
+        val symbolTable = Map[String, (SemType, String)](
+          "x-0" -> (PairST(IntST, IntST), "x"),
+          "y-0" -> (PairST(?, IntST), "y"),
+        )
+
+        val result = TypeChecker.typeCheck(renamedAST, functionTable, symbolTable)
+        result match {
+            case Left(errors) =>
+                println(errors.toString())
+                assert(errors.length == 1)
+            case Right(program) =>
+                println(program)
+                fail("Expected failure.")
+        }
+    }
 }
+
+// # a char[] can fit into a string[]
+// # Thanks to Iurii Zamiatin for finding this
+
+// # Output:
+
+// # Program:
+
+// begin
+//     char[] testArr = ['a', 'b', 'c'];
+//     string[] arr = [testArr, "box", "foo", "bar"]
+// end
