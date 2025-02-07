@@ -15,7 +15,7 @@ class Parse extends AnyFunSpec {
         list.map(insertPos)
     implicit def toStmts[T](list: List[((Int, Int)) => T]): List[T] = list.map(insertPos)
 
-    it("int type parses correctly") {
+    it("int type") {
         val _parser = parser.parse("""
                                     begin
                                         int x = +5
@@ -25,13 +25,12 @@ class Parse extends AnyFunSpec {
         val expected: Success[Program] = Success(
             Program(
                 List(),
-                NonEmptyList(
+                NonEmptyList.of(
                     VarDeclaration(
                         IntT(),
                         Id("x"),
                         IntL(5)
-                    ),
-                    List()
+                    )
                 )
             )
         )
@@ -39,7 +38,30 @@ class Parse extends AnyFunSpec {
         assertResult(expected)(_parser)
     }
 
-    it("string type parses correctly") {
+    it("negative int type") {
+        val _parser = parser.parse("""
+                                    begin
+                                        int x = -5
+                                    end
+                                    """)
+
+        val expected: Success[Program] = Success(
+            Program(
+                List(),
+                NonEmptyList.of(
+                    VarDeclaration(
+                        IntT(),
+                        Id("x"),
+                        IntL(-5)
+                    )
+                )
+            )
+        )
+
+        assertResult(expected)(_parser)
+    }
+
+    it("string type") {
         val _parser = parser.parse("""
                                     begin
                                         string x = "test"
@@ -49,13 +71,12 @@ class Parse extends AnyFunSpec {
         val expected: Success[Program] = Success(
             Program(
                 List(),
-                NonEmptyList(
+                NonEmptyList.of(
                     VarDeclaration(
                         StringT(),
                         Id("x"),
                         StringL("test")
-                    ),
-                    List()
+                    )
                 )
             )
         )
@@ -63,7 +84,7 @@ class Parse extends AnyFunSpec {
         assertResult(expected)(_parser)
     }
 
-    it("bool type parses correctly") {
+    it("bool type") {
         val _parser = parser.parse("""
                                     begin
                                         bool x = true
@@ -73,13 +94,12 @@ class Parse extends AnyFunSpec {
         val expected: Success[Program] = Success(
             Program(
                 List(),
-                NonEmptyList(
+                NonEmptyList.of(
                     VarDeclaration(
                         BoolT(),
                         Id("x"),
                         BoolL(true)
-                    ),
-                    List()
+                    )
                 )
             )
         )
@@ -87,7 +107,7 @@ class Parse extends AnyFunSpec {
         assertResult(expected)(_parser)
     }
 
-    it("char type parses correctly") {
+    it("char type") {
         val _parser = parser.parse("""
                                     begin
                                         char x = 'A'
@@ -97,13 +117,12 @@ class Parse extends AnyFunSpec {
         val expected: Success[Program] = Success(
             Program(
                 List(),
-                NonEmptyList(
+                NonEmptyList.of(
                     VarDeclaration(
                         CharT(),
                         Id("x"),
                         CharL('A')
-                    ),
-                    List()
+                    )
                 )
             )
         )
@@ -111,7 +130,7 @@ class Parse extends AnyFunSpec {
         assertResult(expected)(_parser)
     }
 
-    it("array type parses correctly") {
+    it("array type") {
         val _parser = parser.parse("""
                                     begin
                                         int[] x = [1, 2, 3, 4, 5]
@@ -121,7 +140,7 @@ class Parse extends AnyFunSpec {
         val expected: Success[Program] = Success(
             Program(
                 List(),
-                NonEmptyList(
+                NonEmptyList.of(
                     VarDeclaration(
                         ArrayT(
                             IntT()
@@ -136,8 +155,105 @@ class Parse extends AnyFunSpec {
                                 IntL(5)
                             )
                         )
+                    )
+                )
+            )
+        )
+
+        assertResult(expected)(_parser)
+    }
+
+    it("pair type with base types") {
+        val _parser = parser.parse("""
+                                    begin
+                                        pair(int, int) x = newpair (5, 5)
+                                    end
+                                    """)
+
+        val expected: Success[Program] = Success(
+            Program(
+                List(),
+                NonEmptyList.of(
+                    VarDeclaration(
+                        PairT(IntT(), IntT()),
+                        Id("x"),
+                        PairL(IntL(5), IntL(5))
+                    )
+                )
+            )
+        )
+
+        assertResult(expected)(_parser)
+    }
+
+    it("pair type with erased pair") {
+        val _parser = parser.parse("""
+                                    begin
+                                        pair(int, int) x = newpair (5, 5);
+                                        pair(int, pair) y = newpair (5, x)
+                                    end
+                                    """)
+
+        val expected: Success[Program] = Success(
+            Program(
+                List(),
+                NonEmptyList.of(
+                    VarDeclaration(
+                        PairT(IntT(), IntT()),
+                        Id("x"),
+                        PairL(IntL(5), IntL(5))
                     ),
-                    List()
+                    VarDeclaration(
+                        PairT(IntT(), ErasedPairT()),
+                        Id("y"),
+                        PairL(IntL(5), Id("x"))
+                    )
+                )
+            )
+        )
+
+        assertResult(expected)(_parser)
+    }
+
+    it("pair type with pair array") {
+        val _parser = parser.parse("""
+                                    begin
+                                        pair(int, int) x = newpair(1, 1);
+                                        pair(int, int) y = newpair(2, 2);
+                                        pair(int, int)[] z = [x, y];
+                                        pair(int, pair(int, int)[]) a = newpair(5, z)
+                                    end
+                                    """)
+
+        val expected: Success[Program] = Success(
+            Program(
+                List(),
+                NonEmptyList.of(
+                    VarDeclaration(
+                        PairT(IntT(), IntT()),
+                        Id("x"),
+                        PairL(IntL(1), IntL(1))
+                    ),
+                    VarDeclaration(
+                        PairT(IntT(), IntT()),
+                        Id("y"),
+                        PairL(IntL(2), IntL(2))
+                    ),
+                    VarDeclaration(
+                        ArrayT(PairT(IntT(), IntT())),
+                        Id("z"),
+                        ArrayL(
+                            List(
+                                Id("x"),
+                                Id("y")
+                            )
+                        )
+                    ),
+                    VarDeclaration(
+                        PairT(IntT(), ArrayT(PairT(IntT(), IntT()))),
+                        Id("a"),
+                        PairL(IntL(5), Id("z"))
+                    )
                 )
             )
         )
