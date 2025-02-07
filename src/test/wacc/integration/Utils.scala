@@ -4,7 +4,11 @@ import java.nio.file.{Files, Path, Paths}
 import scala.jdk.CollectionConverters._
 import wacc.syntax.parser
 
-import parsley.{Success, Failure}
+import scala.util.{Success, Failure}
+import parsley.{Result, Success => ParsleySuccess, Failure => ParsleyFailure}
+
+import wacc.syntax.{Program}
+import wacc.semantics.{SemanticsAnalyzer}
 
 def readFile(path: Path): String =
     Files.readString(path)
@@ -26,8 +30,18 @@ def listFilePaths(directory: String): List[Path] = {
     Files.walk(path).iterator().asScala.filter(Files.isRegularFile(_)).toList
 }
 
-def is_parse_successful(filepath: Path): Boolean =
-    parser.parse(readFile(filepath)) match {
-        case Success(_) => true
-        case Failure(_) => false
-    }
+def get_compilation_result(filename: String): Int = {
+    val parseResult = parser.parseFileFromFilename(filename)
+
+    parseResult match
+        case Success(ParsleySuccess(program)) =>
+            SemanticsAnalyzer.analyze(program) match
+                case Right(_) => SuccessCode
+                case Left(errors) =>
+                    println(s"Semantic Errors: {errors.length}")
+                    ErrorCode.SemanticError
+        case Success(ParsleyFailure(error)) =>
+            println("Syntax Errors")
+            ErrorCode.SyntaxError
+        case Failure(exception) => throw new AssertionError(exception)
+}

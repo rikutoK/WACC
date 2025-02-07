@@ -5,7 +5,6 @@ import wacc.{syntax}
 import collection.mutable
 import cats.data.NonEmptyList
 import wacc.syntax.QualifiedName
-// import scala.collection.immutable.Stream.Cons
 
 object TypeChecker {
     sealed trait Constraint

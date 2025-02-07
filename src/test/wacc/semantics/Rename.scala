@@ -4,7 +4,7 @@ import org.scalatest.funspec.AnyFunSpec
 
 import wacc.syntax.*
 import wacc.syntax.{Program, Id, VarDeclaration, Assign, IntL, IntT, QualifiedName}
-import wacc.semantics.{SemType, IntST, SemanticError, SemanticsAnalyzer}
+import wacc.semantics.{SemType, IntST, SemanticError, Renamer}
 import cats.data.NonEmptyList
 import wacc.semantics.MutableSymbolTable
 import wacc.semantics.MutableFunctionTable
@@ -32,7 +32,7 @@ class Rename extends AnyFunSpec {
         implicit val functionTable: MutableFunctionTable = mutable.Map()
         implicit val errors: ListBuffer[SemanticError] = ListBuffer()
 
-        val renamedAST: Program = SemanticsAnalyzer.rename(ast)
+        val renamedAST: Program = Renamer.rename(ast)
 
         val expectedAST: Program = Program(
           List(),
@@ -67,7 +67,7 @@ class Rename extends AnyFunSpec {
         implicit val functionTable: MutableFunctionTable = mutable.Map()
         implicit val errors: ListBuffer[SemanticError] = ListBuffer()
 
-        val renamedAST: Program = SemanticsAnalyzer.rename(ast)
+        val renamedAST: Program = Renamer.rename(ast)
 
         val expectedAST: Program = Program(
           List(),
@@ -112,7 +112,7 @@ class Rename extends AnyFunSpec {
         implicit val functionTable: MutableFunctionTable = mutable.Map()
         implicit val errors: ListBuffer[SemanticError] = ListBuffer()
 
-        val renamedAST: Program = SemanticsAnalyzer.rename(ast)
+        val renamedAST: Program = Renamer.rename(ast)
 
         val expectedAST: Program = Program(
           List(),
@@ -161,7 +161,7 @@ class Rename extends AnyFunSpec {
         implicit val functionTable: MutableFunctionTable = mutable.Map()
         implicit val errors: ListBuffer[SemanticError] = ListBuffer()
 
-        val renamedAST: Program = SemanticsAnalyzer.rename(ast)
+        val renamedAST: Program = Renamer.rename(ast)
 
         val expectedAST: Program = Program(
           List(),
@@ -209,7 +209,7 @@ class Rename extends AnyFunSpec {
         implicit val functionTable: MutableFunctionTable = mutable.Map()
         implicit val errors: ListBuffer[SemanticError] = ListBuffer()
 
-        val renamedAST: Program = SemanticsAnalyzer.rename(ast)
+        val renamedAST: Program = Renamer.rename(ast)
 
         val expectedAST: Program = Program(
           List(),
@@ -249,7 +249,7 @@ class Rename extends AnyFunSpec {
         implicit val functionTable: MutableFunctionTable = mutable.Map()
         implicit val errors: ListBuffer[SemanticError] = ListBuffer()
 
-        val renamedAST: Program = SemanticsAnalyzer.rename(ast)
+        val renamedAST: Program = Renamer.rename(ast)
 
         val expectedAST: Program = Program(
           List(),
@@ -292,7 +292,7 @@ class Rename extends AnyFunSpec {
         implicit val functionTable: MutableFunctionTable = mutable.Map()
         implicit val errors: ListBuffer[SemanticError] = ListBuffer()
 
-        val renamedAST: Program = SemanticsAnalyzer.rename(ast)
+        val renamedAST: Program = Renamer.rename(ast)
 
         val expectedAST: Program = Program(
           List(),
@@ -334,7 +334,7 @@ class Rename extends AnyFunSpec {
         implicit val functionTable: MutableFunctionTable = mutable.Map()
         implicit val errors: ListBuffer[SemanticError] = ListBuffer()
 
-        SemanticsAnalyzer.rename(ast)
+        Renamer.rename(ast)
 
         assert(!errors.isEmpty, "Function redeclaration error expected but not thrown")
         assert(functionTable.size == 1, "Should only have 1 function entry in case of duplication")
