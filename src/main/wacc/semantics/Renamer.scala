@@ -119,8 +119,14 @@ object Renamer {
         fs.map(fun =>
             val Fun(retT, id @ Id(name: String), params, _) = fun: @unchecked
             if (functionTable.contains(name)) {
-                errors += dummyError // TODO
-                println("Same function name!!")
+                errors += SemanticError(
+              fun.pos,
+              Some(ErrorRaw("function name")),
+              Set(
+                ErrorRaw("unique function name")
+              ),
+              Set("function name already declared")
+            )
             } else {
                 functionTable(name) = (retT.toSemType(), params.map(_.paramType.toSemType()))
             }
@@ -152,8 +158,15 @@ object Renamer {
             symbolTable(newName) = (paramType.toSemType(), name)
 
             if (currentScope.contains(name)) {
-                errors += dummyError // TODO
-                println("redeclaration of the same variable")
+                errors += SemanticError(
+                      (0, 0),
+                      Some(ErrorRaw("_")),
+                      Set(
+                        ErrorRaw("_")
+                      ),
+                      Set(s"variable $name redeclared")
+                    )
+
             } else {
                 currentScope(name) = newName
             }
@@ -191,8 +204,14 @@ object Renamer {
             val n = counter.getAndInc(name)
             val newName = uniqueName(name, n)
             symbolTable(newName) = (?, name)
-            errors += dummyError // TODO
-            println(s"undeclared variable $name")
+            errors += SemanticError(
+              id.pos,
+              Some(ErrorRaw("_")),
+              Set(
+                ErrorRaw("_")
+              ),
+              Set(s"variable $name is undeclared")
+            )
             Id(QualifiedName(newName))(id.pos)
         }
     }
@@ -214,8 +233,14 @@ object Renamer {
                 symbolTable(newName) = (varType.toSemType(), name)
 
                 if (currentScope.contains(name)) {
-                    errors += dummyError // TODO
-                    println("redeclaration of the same variable")
+                    errors += SemanticError(
+                      (0, 0),
+                      Some(ErrorRaw("_")),
+                      Set(
+                        ErrorRaw("_")
+                      ),
+                      Set(s"variable $name redeclared")
+                    )
                 } else {
                     currentScope(name) = newName
                 }
@@ -309,7 +334,14 @@ object Renamer {
                       args.map(renameExpr(_, currentScope, parentScope))
                     )(rval.pos)
                 else
-                    errors += dummyError
+                    errors += SemanticError(
+                        rval.pos,
+                        Some(ErrorRaw("function invocation")),
+                        Set(
+                            ErrorRaw("previously defined function id")
+                        ),
+                        Set("invoking undeclared function")
+                        )
                     functionTable(name) = (?, List())
                     FunCall(
                       Id(QualifiedName(name))(id.pos),

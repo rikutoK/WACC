@@ -21,16 +21,6 @@ object TypeChecker {
     val IsArray: Constraint = Is(ArrayST(?))
     val IsPair: Constraint = Is(PairST(?, ?))
 
-    val dummyError = SemanticError(
-      (11, 2), // position (probably pos)
-      Some(ErrorRaw(";")), // unexpected type
-      Set(
-        ErrorRaw("("),
-        ErrorRaw("negate")
-      ), // expected types
-      Set("this is an example") // explain/reason/hint
-    )
-
     class TypeCheckerCtx[C](
         functionTable: FunctionTable,
         symbolTable: SymbolTable,
