@@ -148,7 +148,7 @@ object parser {
         | id
         | pairElem
     private lazy val rvalue: Parsley[RValue] = expr
-        | ArrayL("[" ~> optionalAs(sepBy1(expr, ","), Nil) <~ "]")
+        | ArrayL("[" ~> sepBy(expr, ",") <~ "]")
         | PairL("newpair" ~> "(" ~> expr, "," ~> expr <~ ")")
         | FunCall("call" ~> id, "(" ~> sepBy(expr, ",") <~ ")")
         | pairElem
