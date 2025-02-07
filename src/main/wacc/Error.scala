@@ -70,6 +70,8 @@ case object ErrorEndOfInput extends ErrorItem {
     override def format(): String = "end of input"
 }
 
+val SuccessCode: Int = 0
+
 object ErrorCode {
     val SyntaxError: Int = 100
     val SemanticError: Int = 200
