@@ -26,7 +26,8 @@ object TypeChecker {
       Set (
             ErrorRaw("("),
             ErrorRaw("negate")
-        )
+        ),
+        Set()
       )
 
     class TypeCheckerCtx[C](
@@ -373,15 +374,32 @@ object TypeChecker {
                         Some(knownT)
                     else
                         // println(s"expected $refT, got $knownT")
-                        ctx.error(dummyError)
+                        ctx.error(SemanticError(
+                            pos,
+                            Some(ErrorRaw(s"$knownT")),
+                            Set (
+                                    ErrorRaw(s"$refT")
+                                ),
+                            Set()
+                            ))
                 case (knownT @ (IntST | CharST), IsReadable) => Some(knownT)
                 case (knownT @ (PairST(_, _) | ArrayST(_)), IsFreeable) => Some(knownT)
                 case (knownT, IsReadable) =>
                     // println(s"$knownT is not a readable Type")
-                    ctx.error(dummyError)
+                    ctx.error(SemanticError(
+                            pos,
+                            Some(ErrorRaw(s"$knownT")),
+                            Set(),
+                            Set(s"$knownT is not a readable Type")
+                            ))
                 case (knownT, IsFreeable) =>
                     // println(s"$knownT is not a freeable Type")
-                    ctx.error(dummyError)
+                    ctx.error(SemanticError(
+                            pos,
+                            Some(ErrorRaw(s"$knownT")),
+                            Set(),
+                            Set(s"$knownT is not a freeable Type")
+                            ))
             }
 
 }

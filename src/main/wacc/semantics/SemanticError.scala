@@ -6,7 +6,8 @@ import wacc.{ErrorCode, ErrorItem}
 
 case class SemanticError(pos: (Int, Int),
     unexpected: Option[ErrorItem],
-    expecteds: Set[ErrorItem])
+    expecteds: Set[ErrorItem],
+    reasons: Set[String])
     extends Error {
     val errorCode: Int = ErrorCode.SemanticError
 
@@ -33,11 +34,12 @@ case class SemanticError(pos: (Int, Int),
         try {
             val lines = Source.fromFile(filename).getLines().toList
             if (lineNumber > 0 && lineNumber <= lines.length) {
-                val errorLine = "   " + lines(lineNumber - 1) // Adjust for 0-based index
-                val pointerLine = "    " * (columnNumber - 1) + "^" // Spaces then caret
+                val errorLine = lines(lineNumber - 1) // Adjust for 0-based index
+                val pointerLine = " " * (columnNumber - 1) + "^" // Spaces then caret
+                val reasonStr = if (reasons.nonEmpty) ("HINT: " + reasons.mkString(";\n")) else ""
 
                 s"Semantic Error at $filename:$lineNumber:$columnNumber\n$errorLine\n" +
-                  s"$pointerLine\nunexpected $unexpectedStr\nexpected $expectedStr"
+                  s"$pointerLine\nunexpected $unexpectedStr\nexpected $expectedStr\n$reasonStr"
             } else {
                 s"Semantic Error at $filename:$lineNumber:$columnNumber (Line not found)"
             }

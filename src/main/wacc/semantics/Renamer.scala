@@ -71,7 +71,8 @@ object Renamer {
       Set (
             ErrorRaw("("),
             ErrorRaw("negate")
-        )
+        ),
+        Set()
       )
 
     extension (synType: SynType) {
