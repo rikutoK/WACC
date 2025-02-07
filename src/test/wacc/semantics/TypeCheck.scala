@@ -39,11 +39,13 @@ class TypeCheckTest extends AnyFunSpec {
           )
         )
 
+        val functionTable: Map[String, (SemType, List[SemType])] = Map()
+
         val symbolTable = Map[String, (SemType, String)](
           "x-0" -> (IntST, "x")
         )
 
-        val result = TypeChecker.typeCheck(renamedAST, symbolTable)
+        val result = TypeChecker.typeCheck(renamedAST, functionTable, symbolTable)
         result match {
             case Left(errors) =>
                 println(errors.toString())
@@ -55,21 +57,21 @@ class TypeCheckTest extends AnyFunSpec {
     }
 
     it("Invalid Type Assignment") {
-        val renamedAST = Program(
+        val renamedAST: Program = Program(
           List(),
           NonEmptyList.of(
-            VarDeclaration(IntT()((0, 0)), Id(QualifiedName("x-0"))((0, 1)), IntL(0)((0, 3)))(
-              (0, 0)
-            ),
-            Assign(Id(QualifiedName("x-0"))((1, 0)), CharL('0')((1, 1)))((1, 0))
+            VarDeclaration(IntT(), Id(QualifiedName("x-0")), IntL(0)),
+            Assign(Id(QualifiedName("x-0")), CharL('0'))
           )
-        )((0, 0))
+        )
+
+        val functionTable: Map[String, (SemType, List[SemType])] = Map()
 
         val symbolTable = Map[String, (SemType, String)](
           "x-0" -> (IntST, "x")
         )
 
-        val result = TypeChecker.typeCheck(renamedAST, symbolTable)
+        val result = TypeChecker.typeCheck(renamedAST, functionTable, symbolTable)
         result match {
             case Left(errors) =>
                 println(errors.toString())
@@ -107,14 +109,16 @@ class TypeCheckTest extends AnyFunSpec {
           )
         )
 
+        val functionTable: Map[String, (SemType, List[SemType])] = Map()
+
         val symbolTable = Map[String, (SemType, String)](
           "x-0" -> (IntST, "x"),
           "x-1" -> (BoolST, "x"),
           "x-2" -> (CharST, "x"),
-          "x-3" -> (IntST, "x"),
+          "x-3" -> (IntST, "x")
         )
 
-        val result = TypeChecker.typeCheck(renamedAST, symbolTable)
+        val result = TypeChecker.typeCheck(renamedAST, functionTable, symbolTable)
         result match {
             case Left(errors) =>
                 println(errors.toString())
@@ -147,13 +151,15 @@ class TypeCheckTest extends AnyFunSpec {
           )
         )
 
+        val functionTable: Map[String, (SemType, List[SemType])] = Map()
+
         val symbolTable = Map[String, (SemType, String)](
           "x-0" -> (CharST, "x"),
           "x-1" -> (BoolST, "x"),
           "x-2" -> (BoolST, "x")
         )
 
-        val result = TypeChecker.typeCheck(renamedAST, symbolTable)
+        val result = TypeChecker.typeCheck(renamedAST, functionTable, symbolTable)
         result match {
             case Left(errors) =>
                 println(errors.toString())

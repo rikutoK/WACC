@@ -59,7 +59,7 @@ class Rename extends AnyFunSpec {
           NonEmptyList.of(
             VarDeclaration(IntT(), Id("x"), IntL(0)),
             Free(Id("x")),
-            Read(Id("x")),
+            Read(Id("x"))
           )
         )
 
@@ -74,7 +74,7 @@ class Rename extends AnyFunSpec {
           NonEmptyList.of(
             VarDeclaration(IntT(), Id(QualifiedName("x-0")), IntL(0)),
             Free(Id(QualifiedName("x-0"))),
-            Read(Id(QualifiedName("x-0"))),
+            Read(Id(QualifiedName("x-0")))
           )
         )
 
@@ -169,9 +169,15 @@ class Rename extends AnyFunSpec {
             VarDeclaration(IntT(), Id(QualifiedName("x-0")), IntL(0)),
             Assign(
               Id(QualifiedName("x-0")),
-              Mul(Id(QualifiedName("x-0")), Add(Id(QualifiedName("x-0")), Not(Id(QualifiedName("x-0")))))
+              Mul(
+                Id(QualifiedName("x-0")),
+                Add(Id(QualifiedName("x-0")), Not(Id(QualifiedName("x-0"))))
+              )
             ),
-            Assign(Id(QualifiedName("x-0")), Lt(Id(QualifiedName("x-0")), Len(Id(QualifiedName("x-0"))))),
+            Assign(
+              Id(QualifiedName("x-0")),
+              Lt(Id(QualifiedName("x-0")), Len(Id(QualifiedName("x-0"))))
+            ),
             Assign(
               Id(QualifiedName("x-0")),
               And(Id(QualifiedName("x-0")), Or(Id(QualifiedName("x-0")), Id(QualifiedName("x-0"))))
