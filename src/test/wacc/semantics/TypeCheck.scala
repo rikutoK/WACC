@@ -223,7 +223,11 @@ class TypeCheckTest extends AnyFunSpec {
         val renamedAST: Program = Program(
           List(),
           NonEmptyList.of(
-            VarDeclaration(PairT(IntT(), IntT()), Id(QualifiedName("x-0")), PairL(IntL(0), IntL(0))),
+            VarDeclaration(
+              PairT(IntT(), IntT()),
+              Id(QualifiedName("x-0")),
+              PairL(IntL(0), IntL(0))
+            ),
             Read(FstPairElem(Id(QualifiedName("x-0"))))
           )
         )
@@ -377,7 +381,7 @@ class TypeCheckTest extends AnyFunSpec {
           List(),
           NonEmptyList.of(
             VarDeclaration(ArrayT(CharT()), Id(QualifiedName("x-0")), ArrayL(List(CharL('a')))),
-            VarDeclaration(StringT(), Id(QualifiedName("x-1")), Id(QualifiedName("x-0"))),
+            VarDeclaration(StringT(), Id(QualifiedName("x-1")), Id(QualifiedName("x-0")))
           )
         )
 
@@ -403,9 +407,20 @@ class TypeCheckTest extends AnyFunSpec {
         val renamedAST: Program = Program(
           List(),
           NonEmptyList.of(
-            VarDeclaration(PairT(IntT(), IntT()), Id(QualifiedName("x-0")), PairL(IntL(0), IntL(0))),
-            VarDeclaration(PairT(ErasedPairT(), IntT()), Id(QualifiedName("y-0")), PairL(Id(QualifiedName("y-0")), IntL(0))),
-            Assign(FstPairElem(FstPairElem(Id(QualifiedName("y-0")))), SndPairElem(FstPairElem(Id(QualifiedName("y-0")))))
+            VarDeclaration(
+              PairT(IntT(), IntT()),
+              Id(QualifiedName("x-0")),
+              PairL(IntL(0), IntL(0))
+            ),
+            VarDeclaration(
+              PairT(ErasedPairT(), IntT()),
+              Id(QualifiedName("y-0")),
+              PairL(Id(QualifiedName("y-0")), IntL(0))
+            ),
+            Assign(
+              FstPairElem(FstPairElem(Id(QualifiedName("y-0")))),
+              SndPairElem(FstPairElem(Id(QualifiedName("y-0"))))
+            )
           )
         )
 
@@ -413,7 +428,7 @@ class TypeCheckTest extends AnyFunSpec {
 
         val symbolTable = Map[String, (SemType, String)](
           "x-0" -> (PairST(IntST, IntST), "x"),
-          "y-0" -> (PairST(?, IntST), "y"),
+          "y-0" -> (PairST(?, IntST), "y")
         )
 
         val result = TypeChecker.typeCheck(renamedAST, functionTable, symbolTable)

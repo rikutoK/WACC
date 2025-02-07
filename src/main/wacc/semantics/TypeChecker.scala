@@ -19,7 +19,7 @@ object TypeChecker {
 
     val Unconstrained: Constraint = Is(?)
     val IsArray: Constraint = Is(ArrayST(?))
-    val IsPair: Constraint  = Is(PairST(?, ?))
+    val IsPair: Constraint = Is(PairST(?, ?))
 
     val dummyError = SemanticError(
       (8, 8),
@@ -41,10 +41,12 @@ object TypeChecker {
 
         def typeOf(v: String): SemType = symbolTable.get(v).map(_._1).getOrElse(?)
 
-        def typeSigOf(f: String): (SemType, List[SemType]) = //functionTable.getOrElse(v, (?, List()))
+        def typeSigOf(
+            f: String
+        ): (SemType, List[SemType]) = // functionTable.getOrElse(v, (?, List()))
             functionTable.get(f) match {
                 case Some(v) => v
-                case None    => 
+                case None =>
                     error(dummyError) // TODO
                     (?, List())
             }
@@ -75,8 +77,8 @@ object TypeChecker {
         }
     }
 
-    def check(fun: syntax.Fun)(using ctx: TypeCheckerCtx[?]): Fun = 
-        val syntax.Fun(_, id@syntax.Id(QualifiedName(name)), params, body) = fun: @unchecked
+    def check(fun: syntax.Fun)(using ctx: TypeCheckerCtx[?]): Fun =
+        val syntax.Fun(_, id @ syntax.Id(QualifiedName(name)), params, body) = fun: @unchecked
         val (retT, _) = ctx.typeSigOf(name)
         ctx.setCurrentFun(Some(name))
         val funBody = body.map(check(_))
@@ -84,7 +86,7 @@ object TypeChecker {
         Fun(retT, Id(name, ?)(id.pos), params.map(check(_)), funBody)(fun.pos)
 
     def check(param: syntax.Parameter)(using ctx: TypeCheckerCtx[?]): Parameter =
-        val syntax.Parameter(_, id@syntax.Id(QualifiedName(name))) = param: @unchecked
+        val syntax.Parameter(_, id @ syntax.Id(QualifiedName(name))) = param: @unchecked
         Parameter(ctx.typeOf(name), Id(name, ?)(id.pos))(param.pos)
 
     def check(stmt: syntax.Stmt)(using ctx: TypeCheckerCtx[?]): Stmt = stmt match {
@@ -138,7 +140,7 @@ object TypeChecker {
     ): (Option[SemType], Id) = {
         val syntax.Id(QualifiedName(name)) = id: @unchecked
         val idT = ctx.typeOf(name)
-        
+
         // println(s"idT: $idT")
         val ty = idT.conforms(c, id.pos)
         (ty, Id(name, ty.getOrElse(?))(id.pos))
@@ -172,10 +174,10 @@ object TypeChecker {
     ): (Option[SemType], FstPairElem) = {
         val syntax.FstPairElem(lval) = pairElem
         val (ty, pairC) = check(lval, IsPair)
-            val elemTy =  (ty: @unchecked) match {
-                case Some(PairST(elemTy, _)) => elemTy
-                case None => ?
-            }
+        val elemTy = (ty: @unchecked) match {
+            case Some(PairST(elemTy, _)) => elemTy
+            case None                    => ?
+        }
         val lvalT = elemTy.conforms(c, pairElem.pos)
 
         (lvalT, FstPairElem(pairC, lvalT.getOrElse(?))(pairElem.pos))
@@ -186,10 +188,10 @@ object TypeChecker {
     ): (Option[SemType], SndPairElem) = {
         val syntax.SndPairElem(lval) = pairElem
         val (ty, pairC) = check(lval, IsPair)
-            val elemTy =  (ty: @unchecked) match {
-                case Some(PairST(_, elemTy)) => elemTy
-                case None => ?
-            }
+        val elemTy = (ty: @unchecked) match {
+            case Some(PairST(_, elemTy)) => elemTy
+            case None                    => ?
+        }
         val lvalT = elemTy.conforms(c, pairElem.pos)
         (lvalT, SndPairElem(pairC, lvalT.getOrElse(?))(pairElem.pos))
     }
@@ -197,10 +199,10 @@ object TypeChecker {
     def check(lVal: syntax.LValue, c: Constraint)(using
         ctx: TypeCheckerCtx[?]
     ): (Option[SemType], LValue) = lVal match {
-        case id: syntax.Id => check(id: syntax.Id, c)
+        case id: syntax.Id                => check(id: syntax.Id, c)
         case pairElem: syntax.FstPairElem => check(pairElem, c)
         case pairElem: syntax.SndPairElem => check(pairElem, c)
-        case arrElem: syntax.ArrayElem => check(arrElem, c)
+        case arrElem: syntax.ArrayElem    => check(arrElem, c)
     }
 
     def check(rVal: syntax.RValue, c: Constraint)(using
@@ -229,18 +231,18 @@ object TypeChecker {
             (pairT, PairL(e1C, e2C, pairT.getOrElse(?))(rVal.pos))
         case pairElem: syntax.FstPairElem => check(pairElem, c)
         case pairElem: syntax.SndPairElem => check(pairElem, c)
-        case syntax.FunCall(id@syntax.Id(QualifiedName(name)), args) =>
+        case syntax.FunCall(id @ syntax.Id(QualifiedName(name)), args) =>
             val (retT, paramsT) = ctx.typeSigOf(name)
             if args.length == paramsT.length then
                 val argParamT = args.zip(paramsT)
                 val ty = retT.conforms(c, id.pos)
                 (
-                    ty,
-                    FunCall(
-                        Id(name, ?)(id.pos),
-                        argParamT.map ((arg, paramT) => check(arg, Is(paramT))._2),
-                        ty.getOrElse(?)
-                    )(rVal.pos)
+                  ty,
+                  FunCall(
+                    Id(name, ?)(id.pos),
+                    argParamT.map((arg, paramT) => check(arg, Is(paramT))._2),
+                    ty.getOrElse(?)
+                  )(rVal.pos)
                 )
             else
                 val argParamT = paramsT.padTo(args.length, ?).zip(args)
@@ -250,27 +252,27 @@ object TypeChecker {
 
                 val ty = retT.conforms(c, rVal.pos)
                 (
-                    ty,
-                    FunCall(
+                  ty,
+                  FunCall(
                     Id(name, ?)(rVal.pos),
                     argParamT.map((paramT, arg) => check(arg, Is(paramT))._2),
                     ty.getOrElse(?)
-                    )(rVal.pos)
+                  )(rVal.pos)
                 )
     }
 
     def check(expr: syntax.Expr, c: Constraint)(using
         ctx: TypeCheckerCtx[?]
     ): (Option[SemType], Expr) = expr match {
-        case e: syntax.UnOpApp  => check(e: syntax.UnOpApp, c)
-        case e: syntax.BinOpApp => check(e: syntax.BinOpApp, c)
-        case syntax.IntL(v)     => (IntST.satisfies(c, expr.pos), IntL(v)(expr.pos))
-        case syntax.BoolL(v)    => (BoolST.satisfies(c, expr.pos), BoolL(v)(expr.pos))
-        case syntax.CharL(v)    => (CharST.satisfies(c, expr.pos), CharL(v)(expr.pos))
-        case syntax.StringL(v)  => (StringST.satisfies(c, expr.pos), StringL(v)(expr.pos))
-        case e: syntax.Id       => check(e, c)
+        case e: syntax.UnOpApp         => check(e: syntax.UnOpApp, c)
+        case e: syntax.BinOpApp        => check(e: syntax.BinOpApp, c)
+        case syntax.IntL(v)            => (IntST.satisfies(c, expr.pos), IntL(v)(expr.pos))
+        case syntax.BoolL(v)           => (BoolST.satisfies(c, expr.pos), BoolL(v)(expr.pos))
+        case syntax.CharL(v)           => (CharST.satisfies(c, expr.pos), CharL(v)(expr.pos))
+        case syntax.StringL(v)         => (StringST.satisfies(c, expr.pos), StringL(v)(expr.pos))
+        case e: syntax.Id              => check(e, c)
         case arrElem: syntax.ArrayElem => check(arrElem, c)
-        case syntax.NullPair() => 
+        case syntax.NullPair() =>
             val pairT = PairST(?, ?).satisfies(c, expr.pos)
             (pairT, NullPair(pairT.getOrElse(?))(expr.pos))
     }
@@ -352,35 +354,37 @@ object TypeChecker {
     }
 
     extension (semType: SemType)
-        def conforms(c: Constraint, pos: (Int, Int))(using ctx: TypeCheckerCtx[?]): Option[SemType] = 
+        def conforms(c: Constraint, pos: (Int, Int))(using
+            ctx: TypeCheckerCtx[?]
+        ): Option[SemType] =
             (semType, c) match
                 case (ArrayST(CharST), Is(StringST)) => Some(StringST)
-                case (semType, c) => semType.satisfies(c, pos)
-            
+                case (semType, c)                    => semType.satisfies(c, pos)
 
-        def satisfies(c: Constraint, pos: (Int, Int))(using ctx: TypeCheckerCtx[?]): Option[SemType] =
+        def satisfies(c: Constraint, pos: (Int, Int))(using
+            ctx: TypeCheckerCtx[?]
+        ): Option[SemType] =
             (semType, c) match {
-                case (?, Is(refT)) => Some(refT) // refT includes ? type.
-                case (?, _) => Some(?)
+                case (?, Is(refT))   => Some(refT) // refT includes ? type.
+                case (?, _)          => Some(?)
                 case (inputT, Is(?)) => Some(inputT)
                 case (ArrayST(elemT1), Is(ArrayST(elemT2))) =>
                     Some(ArrayST(elemT1.satisfies(Is(elemT2), pos).getOrElse(?)))
                 case (PairST(fst1, snd1), Is(PairST(fst2, snd2))) =>
                     Some(
-                        PairST(
-                            fst1.conforms(Is(fst2), pos).getOrElse(?),
-                            snd1.conforms(Is(snd2), pos).getOrElse(?)
-                        )
+                      PairST(
+                        fst1.conforms(Is(fst2), pos).getOrElse(?),
+                        snd1.conforms(Is(snd2), pos).getOrElse(?)
+                      )
                     )
                 case (knownT: KnownType, Is(refT)) =>
-                    if knownT == refT then
-                        Some(knownT)
+                    if knownT == refT then Some(knownT)
                     else
                         // println(s"expected $refT, got $knownT")
                         ctx.error(dummyError)
-                case (knownT @ (IntST | CharST), IsReadable) => Some(knownT)
+                case (knownT @ (IntST | CharST), IsReadable)            => Some(knownT)
                 case (knownT @ (PairST(_, _) | ArrayST(_)), IsFreeable) => Some(knownT)
-                case (knownT, IsReadable) =>
+                case (knownT, IsReadable)                               =>
                     // println(s"$knownT is not a readable Type")
                     ctx.error(dummyError)
                 case (knownT, IsFreeable) =>
