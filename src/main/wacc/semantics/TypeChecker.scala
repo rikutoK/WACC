@@ -100,7 +100,23 @@ object TypeChecker {
             val (_, rValC) = check(rVal, Is(idT))
             VarDeclaration(idT, Id(name, idT)(id.pos), rValC)(stmt.pos)
         case syntax.Read(expr) =>
-            val (_, exprC) = check(expr, IsReadable)
+            val (exprT, exprC) = check(expr, IsReadable)
+            val readT = exprT.getOrElse(?)
+            readT match {
+                case CharST | IntST =>
+                case _ =>
+                    ctx.error(
+                      SemanticError(
+                        (stmt.pos), // position (probably pos)
+                        Some(ErrorRaw(";")), // unexpected type
+                        Set(
+                          ErrorRaw("("),
+                          ErrorRaw("negate")
+                        ), // expected types
+                        Set("Read can only have Char or Int as input.") // explain/reason/hint
+                      )
+                    )
+            }
             Read(exprC)(stmt.pos)
         case syntax.Free(expr) =>
             val (_, exprC) = check(expr, IsFreeable)
@@ -262,10 +278,16 @@ object TypeChecker {
                 )
             else
                 val argParamT = paramsT.padTo(args.length, ?).zip(args)
-                // println(
-                //     s"Arity Mismatch. Expected ${paramsT.length} arguments, got ${args.length}"
-                // )
-
+                ctx.error(
+                  SemanticError(
+                    (rVal.pos),
+                    Some(ErrorRaw(s"argument length of ${args.length}")),
+                    Set(
+                      ErrorRaw(s"${paramsT.length} arguments ")
+                    ),
+                    Set(s"Arity Mismatch.")
+                  )
+                )
                 val ty = retT.conforms(c, rVal.pos)
                 (
                   ty,
