@@ -25,7 +25,7 @@ def main(args: Array[String]): Unit = {
                     SemanticsAnalyzer.analyze(program) match
                         case Right(_) => success("Success")
                         case Left(errors) =>
-                            errors.toList.foreach(err => println(err.format))
+                            errors.toList.foreach(err => println(err.formatWithFilename(filename)))
                             sys.exit(errors.head.errorCode)
                 case Success(ParsleyFailure(error)) =>
                     println(error.format)

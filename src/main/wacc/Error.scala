@@ -3,8 +3,6 @@ package wacc
 private[wacc] trait Error {
     val errorCode: Int
     val pos: (Int, Int)
-    val info: ErrorLines
-    val source: Option[String]
     def format: String
 }
 
@@ -46,11 +44,19 @@ case class VanillaError(
     override def format(): String = {
         val unexpectedStr = unexpected.map(_.format()).getOrElse("")
         val expectedStr =
-            if (expecteds.nonEmpty) (expecteds.map(_.format()).mkString(", ")) else ""
-        val reasonStr = if (reasons.nonEmpty) (reasons.mkString("; ") + "\n") else ""
+            if (expecteds.nonEmpty) {
+                expecteds.toList match {
+                    case Nil         => ""
+                    case head :: Nil => head.format()
+                    case multiple =>
+                        multiple.init.map(_.format()).mkString(", ") + " or " + multiple.last
+                            .format()
+                }
+            } else ""
+        val reasonStr = if (reasons.nonEmpty) ("HINT: " + reasons.mkString(";\n")) else ""
         val lineInfoString = lineInfo.format()
 
-        s"$lineInfoString\nunexpected '$unexpectedStr'\nexpected '$expectedStr'$reasonStr"
+        s"$lineInfoString\nUnexpected $unexpectedStr\nExpected $expectedStr\n$reasonStr"
     }
 }
 case class SpecializedError(msgs: Set[String]) extends ErrorLines {

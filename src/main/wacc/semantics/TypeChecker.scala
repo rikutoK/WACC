@@ -1,7 +1,7 @@
 package wacc.semantics
 
 import wacc.{VanillaError, LineErrorInfo}
-import wacc.{syntax}
+import wacc.{syntax, ErrorRaw}
 // import wacc.syntax.{LValue, RValue, Program, Id, Parameter, Stmt, Stmts}
 import collection.mutable
 import cats.data.NonEmptyList
@@ -21,17 +21,6 @@ object TypeChecker {
     val IsArray: Constraint = Is(ArrayST(?))
     val IsPair: Constraint = Is(PairST(?, ?))
 
-    val dummyError = SemanticError(
-      (8, 8),
-      None,
-      VanillaError(
-        None,
-        Set(),
-        Set(),
-        LineErrorInfo("Dummy Error", Seq("Line 1", "Line 2"), Seq("Line 4", "Line 5"), 0, 1, 20)
-      )
-    )
-
     class TypeCheckerCtx[C](
         functionTable: FunctionTable,
         symbolTable: SymbolTable,
@@ -42,12 +31,20 @@ object TypeChecker {
         def typeOf(v: String): SemType = symbolTable.get(v).map(_._1).getOrElse(?)
 
         def typeSigOf(
-            f: String
+            f: String,
+            pos: (Int, Int)
         ): (SemType, List[SemType]) = // functionTable.getOrElse(v, (?, List()))
             functionTable.get(f) match {
                 case Some(v) => v
                 case None =>
-                    error(dummyError) // TODO
+                    error(
+                      SemanticError(
+                        pos,
+                        Some(ErrorRaw("function invocation with given identifier")),
+                        Set(ErrorRaw("statement")),
+                        Set("functions must be declared before invocation")
+                      )
+                    )
                     (?, List())
             }
 
@@ -79,7 +76,7 @@ object TypeChecker {
 
     def check(fun: syntax.Fun)(using ctx: TypeCheckerCtx[?]): Fun =
         val syntax.Fun(_, id @ syntax.Id(QualifiedName(name)), params, body) = fun: @unchecked
-        val (retT, _) = ctx.typeSigOf(name)
+        val (retT, _) = ctx.typeSigOf(name, fun.pos)
         ctx.setCurrentFun(Some(name))
         val funBody = body.map(check(_))
         ctx.setCurrentFun(None)
@@ -103,7 +100,23 @@ object TypeChecker {
             val (_, rValC) = check(rVal, Is(idT))
             VarDeclaration(idT, Id(name, idT)(id.pos), rValC)(stmt.pos)
         case syntax.Read(expr) =>
-            val (_, exprC) = check(expr, IsReadable)
+            val (exprT, exprC) = check(expr, IsReadable)
+            val readT = exprT.getOrElse(?)
+            readT match {
+                case CharST | IntST =>
+                case _ =>
+                    ctx.error(
+                      SemanticError(
+                        (stmt.pos), // position (probably pos)
+                        Some(ErrorRaw(";")), // unexpected type
+                        Set(
+                          ErrorRaw("("),
+                          ErrorRaw("negate")
+                        ), // expected types
+                        Set("Read can only have Char or Int as input.") // explain/reason/hint
+                      )
+                    )
+            }
             Read(exprC)(stmt.pos)
         case syntax.Free(expr) =>
             val (_, exprC) = check(expr, IsFreeable)
@@ -111,11 +124,20 @@ object TypeChecker {
         case syntax.Return(expr) =>
             ctx.getCurrentFun() match {
                 case Some(fName) =>
-                    val (retT, _) = ctx.typeSigOf(fName)
+                    val (retT, _) = ctx.typeSigOf(fName, stmt.pos)
                     val (_, exprC) = check(expr, Is(retT))
                     Return(exprC)(stmt.pos)
                 case None =>
-                    ctx.error(dummyError)
+                    ctx.error(
+                      SemanticError(
+                        expr.pos,
+                        Some(ErrorRaw("return")),
+                        Set(
+                          ErrorRaw("statement")
+                        ),
+                        Set("trying to return from a non function block")
+                      )
+                    )
                     val (_, exprC) = check(expr, Unconstrained)
                     Return(exprC)(expr.pos)
             }
@@ -158,8 +180,18 @@ object TypeChecker {
             val (exprT, exprC) = check(expr, Is(IntST))
             val elemT = arrayT match {
                 case Some(ArrayST(elemT)) => Some(elemT)
-                case Some(_)              => ctx.error(dummyError)
-                case None                 => None
+                case Some(_) =>
+                    ctx.error(
+                      SemanticError(
+                        expr.pos,
+                        Some(ErrorRaw(s"$exprT element")),
+                        Set(
+                          ErrorRaw(s"$arrayT element")
+                        ),
+                        Set(s"arrays can only store one type")
+                      )
+                    )
+                case None => None
             }
             list += exprC
             (elemT, list)
@@ -232,7 +264,7 @@ object TypeChecker {
         case pairElem: syntax.FstPairElem => check(pairElem, c)
         case pairElem: syntax.SndPairElem => check(pairElem, c)
         case syntax.FunCall(id @ syntax.Id(QualifiedName(name)), args) =>
-            val (retT, paramsT) = ctx.typeSigOf(name)
+            val (retT, paramsT) = ctx.typeSigOf(name, id.pos)
             if args.length == paramsT.length then
                 val argParamT = args.zip(paramsT)
                 val ty = retT.conforms(c, id.pos)
@@ -246,11 +278,16 @@ object TypeChecker {
                 )
             else
                 val argParamT = paramsT.padTo(args.length, ?).zip(args)
-                println(
-                    s"Arity Mismatch. Expected ${paramsT.length} arguments, got ${args.length}"
+                ctx.error(
+                  SemanticError(
+                    (rVal.pos),
+                    Some(ErrorRaw(s"argument length of ${args.length}")),
+                    Set(
+                      ErrorRaw(s"${paramsT.length} arguments ")
+                    ),
+                    Set(s"Arity Mismatch.")
+                  )
                 )
-                ctx.error(dummyError) //TODO
-
                 val ty = retT.conforms(c, rVal.pos)
                 (
                   ty,
@@ -386,15 +423,38 @@ object TypeChecker {
                     if knownT == refT then Some(knownT)
                     else
                         // println(s"expected $refT, got $knownT")
-                        ctx.error(dummyError)
+                        ctx.error(
+                          SemanticError(
+                            pos,
+                            Some(ErrorRaw(s"$knownT")),
+                            Set(
+                              ErrorRaw(s"$refT")
+                            ),
+                            Set()
+                          )
+                        )
                 case (knownT @ (IntST | CharST), IsReadable)            => Some(knownT)
                 case (knownT @ (PairST(_, _) | ArrayST(_)), IsFreeable) => Some(knownT)
                 case (knownT, IsReadable)                               =>
                     // println(s"$knownT is not a readable Type")
-                    ctx.error(dummyError)
+                    ctx.error(
+                      SemanticError(
+                        pos,
+                        Some(ErrorRaw(s"$knownT")),
+                        Set(),
+                        Set(s"$knownT is not a readable Type")
+                      )
+                    )
                 case (knownT, IsFreeable) =>
                     // println(s"$knownT is not a freeable Type")
-                    ctx.error(dummyError)
+                    ctx.error(
+                      SemanticError(
+                        pos,
+                        Some(ErrorRaw(s"$knownT")),
+                        Set(),
+                        Set(s"$knownT is not a freeable Type")
+                      )
+                    )
             }
 
 }

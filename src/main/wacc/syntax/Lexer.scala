@@ -4,6 +4,26 @@ import parsley.Parsley
 import parsley.token.Lexer
 import parsley.token.Basic
 import parsley.token.descriptions.*
+import parsley.token.errors.ErrorConfig
+import parsley.token.errors.{LabelAndReason}
+
+val errConfig = new ErrorConfig {
+    override def labelSymbol = Map(
+      "done" -> LabelAndReason("'done' signifies the end of a while body", "'done'"),
+      "else" -> LabelAndReason("every if statement requires an 'else'", "'else'"),
+      "fi" -> LabelAndReason("'fi' signifies the end of a conditional", "'fi'"),
+      ";" -> LabelAndReason("';' chains two statements together", "';'"),
+      "[" -> LabelAndReason("arrays begin with '['", "'['"),
+      "(" -> LabelAndReason("function calls start with '('", "'('"),
+      ")" -> LabelAndReason("brackets should be closed", "')'"),
+      "]" -> LabelAndReason("arrays are closed with ']'", "']'"),
+      "=" -> LabelAndReason("invalid assignment or variable declaration", "'='"),
+      "end" -> LabelAndReason("'end' signifies the end of a block or function", "'end'"),
+      "is" -> LabelAndReason("'is' signifies the start of a function", "'is'"),
+      "then" -> LabelAndReason("conditionals follow 'if' e 'then' s1 'else' s2 'fi'", "'then'"),
+      "do" -> LabelAndReason("while loops follow 'while' e 'do' s 'done'", "'do'")
+    )
+}
 
 object lexer {
     private val desc = LexicalDesc.plain.copy(
@@ -88,7 +108,7 @@ object lexer {
       )
     )
 
-    private val lexer = Lexer(desc)
+    private val lexer = Lexer(desc, errConfig)
 
     val char = lexer.lexeme.character.ascii
     val string = lexer.lexeme.string.ascii
