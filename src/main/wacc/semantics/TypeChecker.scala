@@ -294,13 +294,13 @@ object TypeChecker {
             checkBinOp(arg1, arg2, c, Is(IntST), IntST, Sub(_, _, _)(expr.pos))
 
         case syntax.Gt(arg1, arg2) =>
-            checkBinOp(arg1, arg2, c, Is(BoolST), BoolST, Gt(_, _, _)(expr.pos))
+            checkBinOp(arg1, arg2, c, Is(IntST), BoolST, Gt(_, _, _)(expr.pos))
         case syntax.Geq(arg1, arg2) =>
-            checkBinOp(arg1, arg2, c, Is(BoolST), BoolST, Geq(_, _, _)(expr.pos))
+            checkBinOp(arg1, arg2, c, Is(IntST), BoolST, Geq(_, _, _)(expr.pos))
         case syntax.Lt(arg1, arg2) =>
-            checkBinOp(arg1, arg2, c, Is(BoolST), BoolST, Lt(_, _, _)(expr.pos))
+            checkBinOp(arg1, arg2, c, Is(IntST), BoolST, Lt(_, _, _)(expr.pos))
         case syntax.Leq(arg1, arg2) =>
-            checkBinOp(arg1, arg2, c, Is(BoolST), BoolST, Leq(_, _, _)(expr.pos))
+            checkBinOp(arg1, arg2, c, Is(IntST), BoolST, Leq(_, _, _)(expr.pos))
         case syntax.And(arg1, arg2) =>
             checkBinOp(arg1, arg2, c, Is(BoolST), BoolST, And(_, _, _)(expr.pos))
         case syntax.Or(arg1, arg2) =>
