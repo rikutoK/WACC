@@ -128,7 +128,7 @@ object parser {
       case stmts if returningStmt.isDefinedAt(stmts.last) => returningStmt(stmts.last)
     }
     
-    def msg(input: String): String = s"Expected a return statement, found $input\n"
+    def msg(input: String): String = s"$input, function bodies require returning blocks\n"
     
     val returningStmt: PartialFunction[Stmt, String] = {
       case If(cond, stmt1, stmt2)

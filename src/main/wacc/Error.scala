@@ -56,7 +56,7 @@ case class VanillaError(
         val reasonStr = if (reasons.nonEmpty) (reasons.mkString(";\n")) else ""
         val lineInfoString = lineInfo.format()
 
-        s"$lineInfoString\nunexpected $unexpectedStr\nexpected $expectedStr\n$reasonStr"
+        s"$lineInfoString\nUnexpected $unexpectedStr\nExpected $expectedStr\nHINT: $reasonStr"
     }
 }
 case class SpecializedError(msgs: Set[String]) extends ErrorLines {

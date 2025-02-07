@@ -10,7 +10,7 @@ import parsley.token.errors.{LabelAndReason}
 val errConfig = new ErrorConfig {
   override def labelSymbol = Map(
     "done" -> LabelAndReason("'done' signifies the end of a while body", "'done'"),
-    "else" -> LabelAndReason("every if statement requires an 'else", "'else'"),
+    "else" -> LabelAndReason("every if statement requires an 'else'", "'else'"),
     "fi" -> LabelAndReason("'fi' signifies the end of a conditional", "'fi'"),
     ";" -> LabelAndReason("';' chains two statements together", "';'"),
     "[" -> LabelAndReason("arrays begin with '['", "'['"),
