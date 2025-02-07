@@ -325,6 +325,7 @@ object Renamer {
             case Neq(e1, e2) => Neq(renameExpr(e1, cs, ps), renameExpr(e2, cs, ps))(expr.pos)
             case And(e1, e2) => And(renameExpr(e1, cs, ps), renameExpr(e2, cs, ps))(expr.pos)
             case Or(e1, e2)  => Or(renameExpr(e1, cs, ps), renameExpr(e2, cs, ps))(expr.pos)
+            case ArrayElem(id, indices) => ArrayElem(renameId(id, cs, ps), indices.map(renameExpr(_, cs, ps)))(expr.pos)
             case expr        => expr
         }
     }

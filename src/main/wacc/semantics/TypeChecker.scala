@@ -6,7 +6,6 @@ import wacc.{syntax}
 import collection.mutable
 import cats.data.NonEmptyList
 import wacc.syntax.QualifiedName
-import wacc.semantics.TypeChecker.Constraint
 import scala.collection.mutable.ListBuffer
 // import scala.collection.immutable.Stream.Cons
 
@@ -97,7 +96,7 @@ object TypeChecker {
         case syntax.VarDeclaration(_, id, rVal) =>
             val syntax.Id(QualifiedName(name)) = id: @unchecked
             val idT = ctx.typeOf(name)
-            println(s"semType: $idT")
+            // println(s"semType: $idT")
             val (_, rValC) = check(rVal, Is(idT))
             VarDeclaration(idT, Id(name, idT)(id.pos), rValC)(stmt.pos)
         case syntax.Read(expr) =>
@@ -113,12 +112,9 @@ object TypeChecker {
                     val (_, exprC) = check(expr, Is(retT))
                     Return(exprC)(stmt.pos)
                 case None =>
-                    throw new AssertionError( //TODO
-                      "Should not be reached"
-                    ) // parser should catch returning blocks.
-                // ctx.error(dummyError)
-                // val (exprT, exprC) = check(expr, Unconstrained)
-                // Return(exprC)(s.pos)
+                    ctx.error(dummyError)
+                    val (_, exprC) = check(expr, Unconstrained)
+                    Return(exprC)(expr.pos)
             }
         case syntax.Exit(code) =>
             val (_, codeC) = check(code, Is(IntST))
@@ -142,8 +138,8 @@ object TypeChecker {
         val syntax.Id(QualifiedName(name)) = id: @unchecked
         val idT = ctx.typeOf(name)
         
-        println(s"idT: $idT")
-        val ty = idT.satisfies(c)
+        // println(s"idT: $idT")
+        val ty = idT.conforms(c)
         (ty, Id(name, ty.getOrElse(?))(id.pos))
     }
 
@@ -152,21 +148,21 @@ object TypeChecker {
     ): (Option[SemType], ArrayElem) = {
         val syntax.ArrayElem(ref, idx) = arrElem
         val (refT, refC) = check(ref, IsArray)
-        println(s"ArrayElemType: $refT")
+        // println(s"ArrayElemType: $refT")
 
         val (ty, indices) = idx.foldLeft((refT, ListBuffer[Expr]()))((acc, expr) =>
             val (arrayT, list) = acc
             val (exprT, exprC) = check(expr, Is(IntST))
             val elemT = arrayT match {
                 case Some(ArrayST(elemT)) => Some(elemT)
-                case Some(_)              => ctx.error(???)
+                case Some(_)              => ctx.error(dummyError)
                 case None                 => None
             }
             list += exprC
             (elemT, list)
         )
 
-        val arrT = ty.getOrElse(?).satisfies(c)
+        val arrT = ty.getOrElse(?).conforms(c)
         (arrT, ArrayElem(refC, indices.toList, arrT.getOrElse(?))(arrElem.pos))
     }
 
@@ -175,11 +171,11 @@ object TypeChecker {
     ): (Option[SemType], FstPairElem) = {
         val syntax.FstPairElem(lval) = pairElem
         val (ty, pairC) = check(lval, IsPair)
-            val elemTy =  ty match {
+            val elemTy =  (ty: @unchecked) match {
                 case Some(PairST(elemTy, _)) => elemTy
                 case None => ?
             }
-        val lvalT =  elemTy.satisfies(c)
+        val lvalT =  elemTy.conforms(c)
         (lvalT, FstPairElem(pairC, lvalT.getOrElse(?))(pairElem.pos))
     }
 
@@ -188,11 +184,11 @@ object TypeChecker {
     ): (Option[SemType], SndPairElem) = {
         val syntax.SndPairElem(lval) = pairElem
         val (ty, pairC) = check(lval, IsPair)
-            val elemTy =  ty match {
+            val elemTy =  (ty: @unchecked) match {
                 case Some(PairST(_, elemTy)) => elemTy
                 case None => ?
             }
-        val lvalT =  elemTy.satisfies(c)
+        val lvalT =  elemTy.conforms(c)
         (lvalT, SndPairElem(pairC, lvalT.getOrElse(?))(pairElem.pos))
     }
 
@@ -207,7 +203,7 @@ object TypeChecker {
 
     def check(rVal: syntax.RValue, c: Constraint)(using
         ctx: TypeCheckerCtx[?]
-    ): (Option[SemType], RValue) = rVal match {
+    ): (Option[SemType], RValue) = (rVal: @unchecked) match {
         case e: syntax.Expr => check(e, c)
         case syntax.ArrayL(exprs) =>
             val accTy: SemType = ?
@@ -235,7 +231,7 @@ object TypeChecker {
             val (retT, paramsT) = ctx.typeSigOf(name)
             if args.length == paramsT.length then
                 val argParamT = args.zip(paramsT)
-                val ty = retT.satisfies(c)
+                val ty = retT.conforms(c)
                 (
                     ty,
                     FunCall(
@@ -246,11 +242,11 @@ object TypeChecker {
                 )
             else
                 val argParamT = paramsT.padTo(args.length, ?).zip(args)
-                println(
-                    s"Arity Mismatch. Expected ${paramsT.length} arguments, got ${args.length}"
-                )
+                // println(
+                //     s"Arity Mismatch. Expected ${paramsT.length} arguments, got ${args.length}"
+                // )
 
-                val ty = retT.satisfies(c)
+                val ty = retT.conforms(c)
                 (
                     ty,
                     FunCall(
@@ -340,9 +336,9 @@ object TypeChecker {
         resultT: SemType,
         build: (Expr, SemType) => Expr
     )(using ctx: TypeCheckerCtx[?]): (Option[SemType], Expr) = {
-        println(s"$x, $argCst")
+        // println(s"$x, $argCst")
         val (argT, xC) = check(x, argCst)
-        println(s"$argT, $xC")
+        // println(s"$argT, $xC")
         val ty = resultT.satisfies(c)
         (ty, build(xC, ty.getOrElse(?)))
     }
@@ -367,31 +363,26 @@ object TypeChecker {
                 case (inputT, Is(?)) => Some(inputT)
                 case (ArrayST(elemT1), Is(ArrayST(elemT2))) =>
                     Some(ArrayST(elemT1.satisfies(Is(elemT2)).getOrElse(?)))
-                case (knownT@ArrayST(_), _) =>
-                    println(s"Unexpected type $knownT")
-                    ctx.error(dummyError)
                 case (PairST(fst1, snd1), Is(PairST(fst2, snd2))) =>
                     Some(
                         PairST(
-                            fst1.satisfies(Is(fst2)).getOrElse(?),
-                            snd1.satisfies(Is(snd2)).getOrElse(?)
+                            fst1.conforms(Is(fst2)).getOrElse(?),
+                            snd1.conforms(Is(snd2)).getOrElse(?)
                         )
                     )
-                case (knownT@PairST(_, _), _) =>
-                    println(s"Unexpected type $knownT")
-                    ctx.error(dummyError)
                 case (knownT: KnownType, Is(refT)) =>
-                    if knownT == refT then Some(knownT)
+                    if knownT == refT then
+                        Some(knownT)
                     else
-                        println(s"expected $refT, got $knownT")
+                        // println(s"expected $refT, got $knownT")
                         ctx.error(dummyError)
                 case (knownT @ (IntST | CharST), IsReadable) => Some(knownT)
-                case (knownT, IsReadable) =>
-                    println(s"$knownT is not a readable Type")
-                    ctx.error(dummyError)
                 case (knownT @ (PairST(_, _) | ArrayST(_)), IsFreeable) => Some(knownT)
+                case (knownT, IsReadable) =>
+                    // println(s"$knownT is not a readable Type")
+                    ctx.error(dummyError)
                 case (knownT, IsFreeable) =>
-                    println(s"$knownT is not a freeable Type")
+                    // println(s"$knownT is not a freeable Type")
                     ctx.error(dummyError)
             }
 
