@@ -5,6 +5,8 @@ import wacc.{syntax}
 import collection.mutable
 import cats.data.NonEmptyList
 import wacc.syntax.QualifiedName
+import wacc.semantics.TypeChecker.Constraint
+// import scala.collection.immutable.Stream.Cons
 
 object TypeChecker {
     sealed trait Constraint
@@ -33,15 +35,9 @@ object TypeChecker {
     ) {
         def errors: C = errs.result()
 
-        def typeOf(v: String): SemType = symbolTable.get(v) match {
-            case Some((ty, _)) => ty
-            case None          => ?
-        }
+        def typeOf(v: String): SemType = symbolTable.get(v).map(_._1).getOrElse(?)
 
-        def typeSigOf(v: String): (SemType, List[SemType]) = functionTable.get(v) match {
-            case Some(q) => q
-            case None    => (?, List())
-        }
+        def typeSigOf(v: String): (SemType, List[SemType]) = functionTable.getOrElse(v, (?, List()))
 
         var currentFun: Option[String] = None
         def setCurrentFun(v: Option[String]) = { currentFun = v }
@@ -69,52 +65,43 @@ object TypeChecker {
         }
     }
 
-    def check(fun: syntax.Fun)(using ctx: TypeCheckerCtx[?]): Fun = fun.name.v match {
-        case syntax.QualifiedName(name) =>
-            val (retT, _) = ctx.typeSigOf(name)
-            ctx.setCurrentFun(Some(name))
-            val funBody = fun.body.map(check(_))
-            ctx.setCurrentFun(None)
-            Fun(retT, Id(name, ?)(fun.name.pos), fun.params.map(check(_)), funBody)(fun.pos)
-        case _ => throw new AssertionError("Should not be reached")
-    }
+    def check(fun: syntax.Fun)(using ctx: TypeCheckerCtx[?]): Fun = 
+        val syntax.Fun(_, id@syntax.Id(QualifiedName(name)), params, body) = fun: @unchecked
+        val (retT, _) = ctx.typeSigOf(name)
+        ctx.setCurrentFun(Some(name))
+        val funBody = body.map(check(_))
+        ctx.setCurrentFun(None)
+        Fun(retT, Id(name, ?)(id.pos), params.map(check(_)), funBody)(fun.pos)
 
     def check(param: syntax.Parameter)(using ctx: TypeCheckerCtx[?]): Parameter =
-        param.name.v match {
-            case n @ syntax.QualifiedName(name) =>
-                val paramT = ctx.typeOf(name)
-                Parameter(paramT, Id(name, ?)(param.name.pos))(param.pos)
-            case _ => throw new AssertionError("Should not be reached")
-        }
+        val syntax.Parameter(_, id@syntax.Id(QualifiedName(name))) = param: @unchecked
+        Parameter(ctx.typeOf(name), Id(name, ?)(id.pos))(param.pos)
 
     def check(stmt: syntax.Stmt)(using ctx: TypeCheckerCtx[?]): Stmt = stmt match {
-        case s @ syntax.Skip() => Skip()(s.pos)
-        case s @ syntax.Assign(targ, value) =>
+        case syntax.Skip() => Skip()(stmt.pos)
+        case syntax.Assign(targ, value) =>
             val (targT, targC) = check(targ, Unconstrained)
             val (_, valC) = check(value, Is(targT.getOrElse(?))) // target type inference failed.
-            Assign(targC, valC)(s.pos)
+            Assign(targC, valC)(stmt.pos)
 
-        case s @ syntax.VarDeclaration(varT, id, rVal) =>
-            id.v match {
-                case v: syntax.QualifiedName =>
-                    val idT = ctx.typeOf(v.name)
-                    println(s"semType: $idT")
-                    val (_, rValC) = check(rVal, Is(idT))
-                    VarDeclaration(idT, Id(v.name, idT)(id.pos), rValC)(s.pos)
-                case _ => throw new AssertionError("Should not be reached")
-            }
-        case s @ syntax.Read(expr) =>
-            val (exprT, exprC) = check(expr, IsReadable)
-            Read(exprC)(s.pos)
-        case s @ syntax.Free(expr) =>
-            val (exprT, exprC) = check(expr, IsFreeable)
-            Free(exprC)(s.pos)
-        case s @ syntax.Return(expr) =>
+        case syntax.VarDeclaration(varT, id, rVal) =>
+            val syntax.Id(QualifiedName(name)) = id: @unchecked
+            val idT = ctx.typeOf(name)
+            println(s"semType: $idT")
+            val (_, rValC) = check(rVal, Is(idT))
+            VarDeclaration(idT, Id(name, idT)(id.pos), rValC)(stmt.pos)
+        case syntax.Read(expr) =>
+            val (_, exprC) = check(expr, IsReadable)
+            Read(exprC)(stmt.pos)
+        case syntax.Free(expr) =>
+            val (_, exprC) = check(expr, IsFreeable)
+            Free(exprC)(stmt.pos)
+        case syntax.Return(expr) =>
             ctx.getCurrentFun() match {
                 case Some(fName) =>
                     val (retT, _) = ctx.typeSigOf(fName)
-                    val (exprT, exprC) = check(expr, Is(retT))
-                    Return(exprC)(s.pos)
+                    val (_, exprC) = check(expr, Is(retT))
+                    Return(exprC)(stmt.pos)
                 case None =>
                     throw new AssertionError(
                       "Should not be reached"
@@ -123,50 +110,52 @@ object TypeChecker {
                 // val (exprT, exprC) = check(expr, Unconstrained)
                 // Return(exprC)(s.pos)
             }
-        case s @ syntax.Exit(code) =>
-            val (codeT, codeC) = check(code, Is(IntST))
-            Exit(codeC)(s.pos)
-        case s @ syntax.Print(ln, expr) =>
+        case syntax.Exit(code) =>
+            val (_, codeC) = check(code, Is(IntST))
+            Exit(codeC)(stmt.pos)
+        case syntax.Print(ln, expr) =>
             val (exprT, exprC) = check(expr, Unconstrained)
-            Print(ln, exprC)(s.pos)
-        case s @ syntax.If(cond, thenB, elseB) =>
-            val (condT, condC) = check(cond, Is(BoolST))
-            If(condC, thenB.map(check(_)), elseB.map(check(_)))(s.pos)
-        case s @ syntax.While(cond, body) =>
-            val (condT, condC) = check(cond, Is(BoolST))
-            While(condC, body.map(check(_)))(s.pos)
-        case s @ syntax.Block(stmts) =>
-            Block(stmts.map(check(_)))(s.pos)
+            Print(ln, exprC)(stmt.pos)
+        case syntax.If(cond, thenB, elseB) =>
+            val (_, condC) = check(cond, Is(BoolST))
+            If(condC, thenB.map(check(_)), elseB.map(check(_)))(stmt.pos)
+        case syntax.While(cond, body) =>
+            val (_, condC) = check(cond, Is(BoolST))
+            While(condC, body.map(check(_)))(stmt.pos)
+        case syntax.Block(stmts) =>
+            Block(stmts.map(check(_)))(stmt.pos)
     }
 
     def check(id: syntax.Id, c: Constraint)(using
         ctx: TypeCheckerCtx[?]
-    ): (Option[SemType], Id) = id.v match {
-        case v: syntax.QualifiedName =>
-            val idT = ctx.typeOf(v.name)
-            (idT.satisfies(c), Id(v.name, idT)(id.pos))
-        case _ => throw new AssertionError("Should not be reached")
-    }
+    ): (Option[SemType], Id) = 
+        val syntax.Id(QualifiedName(name)) = id: @unchecked
+        val idT = ctx.typeOf(name)
+        (idT.satisfies(c), Id(name, idT)(id.pos))
 
     def check(lVal: syntax.LValue, c: Constraint)(using
         ctx: TypeCheckerCtx[?]
-    ): (Option[SemType], LValue) = lVal match {
-        case e: syntax.Id => check(e: syntax.Id, c)
-        // v match {
-        //     case v: syntax.QualifiedName =>
-        //         val idT = ctx.typeOf(v.name)
-        //         (idT.satisfies(c), Id(v.name, idT)(e.pos))
-        //     case _ => throw new AssertionError("Should not be reached")
-        // }
-        case e @ syntax.FstPairElem(v) => check(v: syntax.LValue, c) // may recurse.
-        case e @ syntax.SndPairElem(v) => check(v: syntax.LValue, c)
-        case e @ syntax.ArrayElem(ref, indicies) =>
-            val (idT, idC) = check(ref: syntax.Id, c)
+    ): (Option[SemType], LValue) = (lVal, c) match {
+        case (e: syntax.Id, c) => check(e, c)
+        case (syntax.FstPairElem(v), Is(PairST(firstT, secondT))) => 
+            val (someT, lvalC) = check(v, Is(firstT)) // may recurse.
+            val pairT = someT.map(PairST(_, secondT))
+            (pairT, FstPairElem(lvalC, pairT.getOrElse(?))(lVal.pos))
+        case (syntax.FstPairElem(v), _) => // TODO probs wrong fall back case idk
+            val (_, lvalC) = check(v, Is(?)) 
+            (None, FstPairElem(lvalC, ?))(lVal.pos)
+        case (syntax.SndPairElem(v), Is(PairST(firstT, secondT))) =>
+            val (someT, lvalC) = check(v, Is(secondT))
+            val pairT = someT.map(PairST(firstT, _))
+            (pairT, SndPairElem(lvalC, pairT.getOrElse(?))(lVal.pos))
+        case (syntax.SndPairElem(v), _) => // TODO probs wrong fall back
+            val (_, lvalC) = check(v, Is(?)) 
+            (None, SndPairElem(lvalC, ?))(lVal.pos)
+        case (syntax.ArrayElem(ref, indicies), Is(ArrayST(elemT))) =>
+            val (idT, idC) = check(ref, Is(elemT)) //TODO
             val overallT = mostSpecific(idT, Some(?))
-            (
-              overallT.satisfies(c),
-              ArrayElem(idC, indicies.map(check(_, Is(overallT))._2), overallT)(e.pos)
-            )
+            (overallT.satisfies(c), ArrayElem(idC, indicies.map(check(_, Is(overallT))._2), overallT)(lVal.pos))
+        case (syntax.ArrayElem(ref, indicies), _) =>
         // ref.v match {
         //     case v: syntax.QualifiedName =>
         //         val idT = ctx.typeOf(v.name)
@@ -343,6 +332,8 @@ object TypeChecker {
             (semType, c) match {
                 case (?, Is(refT))   => Some(refT) // refT includes ? type.
                 case (inputT, Is(?)) => Some(inputT)
+                case (ArrayST(CharST), Is(StringST)) => Some(StringST)
+                // case (p@PairST(firstT, secondT), Is(PairST(?, ?))) => Some(p)
                 case (knownT: KnownType, Is(refT)) =>
                     if knownT == refT then Some(knownT)
                     else

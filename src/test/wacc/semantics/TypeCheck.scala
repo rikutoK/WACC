@@ -36,6 +36,7 @@ import wacc.syntax.Fun
 import wacc.syntax.Return
 import wacc.syntax.FunCall
 import wacc.syntax.SndPairElem
+import wacc.syntax.Read
 
 class TypeCheckTest extends AnyFunSpec {
 
@@ -212,6 +213,32 @@ class TypeCheckTest extends AnyFunSpec {
             case Right(program) =>
                 println(program)
                 fail("Expected failure.")
+        }
+    }
+
+    it("Read to pair int") {
+        val renamedAST: Program = Program(
+          List(),
+          NonEmptyList.of(
+            VarDeclaration(PairT(IntT(), IntT()), Id(QualifiedName("x-0")), PairL(IntL(0), IntL(0))),
+            Read(FstPairElem(Id(QualifiedName("x-0"))))
+          )
+        )
+
+        val functionTable: Map[String, (SemType, List[SemType])] = Map()
+
+        val symbolTable = Map[String, (SemType, String)](
+          "x-0" -> (PairST(IntST, IntST), "x")
+        )
+
+        val result = TypeChecker.typeCheck(renamedAST, functionTable, symbolTable)
+        result match {
+            case Left(errors) =>
+                println(errors.toString())
+                fail("Expected no Errors.")
+            case Right(program) =>
+                println(program)
+                assert(true)
         }
     }
 
