@@ -131,6 +131,8 @@ object TypeChecker {
     ): (Option[SemType], Id) = 
         val syntax.Id(QualifiedName(name)) = id: @unchecked
         val idT = ctx.typeOf(name)
+        
+        println(s"idT: $idT")
         (idT.satisfies(c), Id(name, idT)(id.pos))
 
     def check(lVal: syntax.LValue, c: Constraint)(using
@@ -143,25 +145,43 @@ object TypeChecker {
             (pairT, FstPairElem(lvalC, pairT.getOrElse(?))(lVal.pos))
         case (syntax.FstPairElem(v), _) => // TODO probs wrong fall back case idk
             val (_, lvalC) = check(v, Is(?)) 
-            (None, FstPairElem(lvalC, ?))(lVal.pos)
+            (None, FstPairElem(lvalC, ?)(lVal.pos))
         case (syntax.SndPairElem(v), Is(PairST(firstT, secondT))) =>
             val (someT, lvalC) = check(v, Is(secondT))
             val pairT = someT.map(PairST(firstT, _))
             (pairT, SndPairElem(lvalC, pairT.getOrElse(?))(lVal.pos))
         case (syntax.SndPairElem(v), _) => // TODO probs wrong fall back
             val (_, lvalC) = check(v, Is(?)) 
-            (None, SndPairElem(lvalC, ?))(lVal.pos)
-        case (syntax.ArrayElem(ref, indicies), Is(ArrayST(elemT))) =>
-            val (idT, idC) = check(ref, Is(elemT)) //TODO
-            val overallT = mostSpecific(idT, Some(?))
-            (overallT.satisfies(c), ArrayElem(idC, indicies.map(check(_, Is(overallT))._2), overallT)(lVal.pos))
-        case (syntax.ArrayElem(ref, indicies), _) =>
-        // ref.v match {
+            (None, SndPairElem(lvalC, ?)(lVal.pos))
+        // case (syntax.ArrayElem(ref, indicies), Is(ArrayST(elemT))) =>
+        //     val (idT, idC) = check(ref, Is(elemT)) //TODO
+        //     val overallT = mostSpecific(idT, Some(?))
+        //     (overallT.satisfies(c), ArrayElem(idC, indicies.map(check(_, Is(overallT))._2), overallT)(lVal.pos))
+        case (e@syntax.ArrayElem(ref, idx), _) =>
+            val (refT, refC) = check(ref: syntax.Id, Is(ArrayST(?)))
+            println(s"ArrayElemType: $refT")
+            val overallT = idx.foldLeft(? : SemType)((acc, expr) =>
+                    val (exprT, exprC) = check(expr, Is(acc))
+                    mostSpecific(Some(acc), exprT)
+                )
+            println(s"OverallType: $refT")
+            (
+              ArrayST(overallT).satisfies(c),
+              ArrayElem(refC, idx.map(check(_, Is(overallT))._2), overallT)(e.pos)
+            )
+            // val (refT, refC) = check(ref, c)
+            // println(s"arrayElemType: $refT")
+            // // println(ctx.typeOf(ref.v))
+            // ???
+            // // val (rhsT, yC) = check(y, lhsT.fold(argCst)(Is(_)))
+            // val (refT, refC) = check() 
+                   // ref.v match {
         //     case v: syntax.QualifiedName =>
         //         val idT = ctx.typeOf(v.name)
         //         (idT.satisfies(c), Id(v.name, idT)(e.pos))
         //     case _ => throw new AssertionError("Should not be reached")
         // }
+        // ref: Id, indices: List[Expr]
     }
 
     def check(rVal: syntax.RValue, c: Constraint)(using
@@ -169,8 +189,10 @@ object TypeChecker {
     ): (Option[SemType], RValue) = rVal match {
         case e: syntax.Expr => check(e: syntax.Expr, c)
         case e @ syntax.ArrayL(exprs) =>
-            val (exprT, _) = check(exprs.head: syntax.Expr, c)
-            val overallT = mostSpecific(exprT, Some(?))
+            val overallT = exprs.foldLeft(? : SemType)((acc, expr) =>
+                    val (exprT, exprC) = check(expr, Is(acc))
+                    mostSpecific(Some(acc), exprT)
+                )
             (overallT.satisfies(c), ArrayL(exprs.map(check(_, Is(overallT))._2), overallT)(e.pos))
         case e @ syntax.PairL(v1, v2) =>
             val (v1T, v1C) = check(v1: syntax.Expr, c)
@@ -239,11 +261,17 @@ object TypeChecker {
         // }
         case e @ syntax.ArrayElem(ref, idx) =>
             val (refT, refC) = check(ref: syntax.Id, Is(ArrayST(?)))
-            val overallT = mostSpecific(refT, Some(?))
+            println(s"ArrayElemType: $refT")
+            val overallT = idx.foldLeft(? : SemType)((acc, expr) =>
+                    val (exprT, exprC) = check(expr, Is(acc))
+                    mostSpecific(Some(acc), exprT)
+                )
+            println(s"OverallType: $refT")
             (
               ArrayST(overallT).satisfies(c),
               ArrayElem(refC, idx.map(check(_, Is(overallT))._2), overallT)(e.pos)
             )
+
         case e @ syntax.NullPair() => (PairST(?, ?).satisfies(c), NullPair(?)(e.pos))
     }
 
@@ -333,6 +361,8 @@ object TypeChecker {
                 case (?, Is(refT))   => Some(refT) // refT includes ? type.
                 case (inputT, Is(?)) => Some(inputT)
                 case (ArrayST(CharST), Is(StringST)) => Some(StringST)
+                case (ArrayST(?), Is(ArrayST(refT))) => Some(ArrayST(refT))
+                case (ArrayST(inputT), Is(ArrayST(?))) => Some(ArrayST(inputT))
                 // case (p@PairST(firstT, secondT), Is(PairST(?, ?))) => Some(p)
                 case (knownT: KnownType, Is(refT)) =>
                     if knownT == refT then Some(knownT)

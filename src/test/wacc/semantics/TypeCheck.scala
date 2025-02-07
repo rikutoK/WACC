@@ -185,7 +185,7 @@ class TypeCheckTest extends AnyFunSpec {
         }
     }
 
-    ignore("Pair Type Assginemnt") {
+    it("Pair Type Assginemnt") {
         val renamedAST: Program = Program(
           List(),
           NonEmptyList.of(
@@ -242,7 +242,7 @@ class TypeCheckTest extends AnyFunSpec {
         }
     }
 
-    ignore("Array Type Assginemnt") {
+    it("Array Type Assginemnt") {
         val renamedAST: Program = Program(
           List(),
           NonEmptyList.of(
@@ -272,7 +272,7 @@ class TypeCheckTest extends AnyFunSpec {
         }
     }
 
-    ignore("Multi-dimensional array type") {
+    it("Multi-dimensional array type") {
         val renamedAST: Program = Program(
           List(),
           NonEmptyList.of(
