@@ -117,7 +117,7 @@ object Renamer {
 
         val syntax.Program(fs, main) = ast
 
-        fs.map(fun => 
+        fs.map(fun =>
             val Fun(retT, id @ Id(name: String), params, _) = fun: @unchecked
             if (functionTable.contains(name)) {
                 errors += dummyError // TODO
@@ -147,19 +147,19 @@ object Renamer {
         val Fun(retT, id @ Id(name: String), params, body) = fun: @unchecked
 
         val newParams = params.map(param =>
-              val syntax.Parameter(paramType, id @ Id(name: String)) = param: @unchecked
-              val n = counter.getAndInc(name)
-              val newName = uniqueName(name, n)
-              symbolTable(newName) = (paramType.toSemType(), name)
+            val syntax.Parameter(paramType, id @ Id(name: String)) = param: @unchecked
+            val n = counter.getAndInc(name)
+            val newName = uniqueName(name, n)
+            symbolTable(newName) = (paramType.toSemType(), name)
 
-              if (currentScope.contains(name)) {
-                  errors += dummyError // TODO
-                  println("redeclaration of the same variable")
-              } else {
-                  currentScope(name) = newName
-              }
-              syntax.Parameter(paramType, Id(QualifiedName(newName))(id.pos))(param.pos)
-          )
+            if (currentScope.contains(name)) {
+                errors += dummyError // TODO
+                println("redeclaration of the same variable")
+            } else {
+                currentScope(name) = newName
+            }
+            syntax.Parameter(paramType, Id(QualifiedName(newName))(id.pos))(param.pos)
+        )
 
         val newCurrentScope: mutable.Map[String, String] = mutable.Map()
         val newParentScope: Map[String, String] = parentScope ++ currentScope
@@ -306,15 +306,15 @@ object Renamer {
             case FunCall(id @ Id(name: String), args) =>
                 if (functionTable.contains(name)) then
                     FunCall(
-                        Id(QualifiedName(name))(id.pos),
-                        args.map(renameExpr(_, currentScope, parentScope))
+                      Id(QualifiedName(name))(id.pos),
+                      args.map(renameExpr(_, currentScope, parentScope))
                     )(rval.pos)
                 else
                     errors += dummyError
                     functionTable(name) = (?, List())
                     FunCall(
-                        Id(QualifiedName(name))(id.pos),
-                        args.map(renameExpr(_, currentScope, parentScope))
+                      Id(QualifiedName(name))(id.pos),
+                      args.map(renameExpr(_, currentScope, parentScope))
                     )(rval.pos)
             case FstPairElem(arg) =>
                 FstPairElem(renameLValue(arg, currentScope, parentScope))(rval.pos)

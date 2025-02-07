@@ -443,32 +443,36 @@ class TypeCheckTest extends AnyFunSpec {
         }
     }
     it("Char Array in String Array") {
-      // begin
-      //     char[] testArr = ['a', 'b', 'c'];
-      //     string[] arr = ["testArr", "box", "foo", "bar"]
-      // end
+        // begin
+        //     char[] testArr = ['a', 'b', 'c'];
+        //     string[] arr = ["testArr", "box", "foo", "bar"]
+        // end
         val renamedAST: Program = Program(
           List(),
           NonEmptyList.of(
-            VarDeclaration(ArrayT(CharT()), Id("testArr"), ArrayL(List(CharL('a'), CharL('b'), CharL('c')))),
-            VarDeclaration(ArrayT(StringT()), Id("arr"), ArrayL(List(Id("testArr"), StringL("box"), StringL("foo"), StringL("bar")))))
+            VarDeclaration(ArrayT(CharT()), Id(QualifiedName("x-0")), ArrayL(List(CharL('a')))),
+            VarDeclaration(
+              ArrayT(StringT()),
+              Id(QualifiedName("y-0")),
+              ArrayL(List(Id("x-0"), StringL("box"), StringL("foo"), StringL("bar")))
+            )
           )
+        )
 
         val functionTable: Map[String, (SemType, List[SemType])] = Map()
 
         val symbolTable = Map[String, (SemType, String)](
-          "x-0" -> (PairST(IntST, IntST), "x"),
-          "y-0" -> (PairST(?, IntST), "y"),
+          "x-0" -> (ArrayST(CharST), "x"),
+          "y-0" -> (ArrayST(StringST), "y")
         )
 
         val result = TypeChecker.typeCheck(renamedAST, functionTable, symbolTable)
         result match {
             case Left(errors) =>
                 println(errors.toString())
-                assert(errors.length == 1)
+                fail("Expected success.")
             case Right(program) =>
                 println(program)
-                fail("Expected failure.")
         }
     }
 }

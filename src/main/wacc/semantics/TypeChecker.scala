@@ -246,9 +246,10 @@ object TypeChecker {
                 )
             else
                 val argParamT = paramsT.padTo(args.length, ?).zip(args)
-                // println(
-                //     s"Arity Mismatch. Expected ${paramsT.length} arguments, got ${args.length}"
-                // )
+                println(
+                    s"Arity Mismatch. Expected ${paramsT.length} arguments, got ${args.length}"
+                )
+                ctx.error(dummyError) //TODO
 
                 val ty = retT.conforms(c, rVal.pos)
                 (
@@ -301,7 +302,7 @@ object TypeChecker {
         case syntax.Sub(arg1, arg2) =>
             checkBinOp(arg1, arg2, c, List(IntST), IntST, Sub(_, _, _)(expr.pos))
 
-        case syntax.Gt(arg1, arg2) => 
+        case syntax.Gt(arg1, arg2) =>
             checkBinOp(arg1, arg2, c, List(IntST, CharST), BoolST, Gt(_, _, _)(expr.pos))
         case syntax.Geq(arg1, arg2) =>
             checkBinOp(arg1, arg2, c, List(IntST, CharST), BoolST, Geq(_, _, _)(expr.pos))
@@ -326,7 +327,7 @@ object TypeChecker {
         overloadT: List[SemType],
         resultT: SemType,
         build: (Expr, Expr, SemType) => Expr
-    )(using ctx: TypeCheckerCtx[?]): (Option[SemType], Expr) = {        
+    )(using ctx: TypeCheckerCtx[?]): (Option[SemType], Expr) = {
         val (xT, xC) = check(x, Is(?))
         val (yT, yC) = check(y, Is(?))
         val argT: SemType = mostSpecific(xT, yT)
