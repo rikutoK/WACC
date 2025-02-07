@@ -55,7 +55,7 @@ object parser {
     private lazy val id: Parsley[Id] = Id(identifier)
 
     private lazy val arrayElem =
-      ArrayElem(id, some("[" ~> expr <~ "]")).hide
+        ArrayElem(id, some("[" ~> expr <~ "]")).hide
 
     // Types
     private lazy val synType: Parsley[SynType] =

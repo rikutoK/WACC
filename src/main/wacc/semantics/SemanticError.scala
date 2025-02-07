@@ -4,11 +4,12 @@ import scala.io.Source
 
 import wacc.{ErrorCode, ErrorItem}
 
-case class SemanticError(pos: (Int, Int),
+case class SemanticError(
+    pos: (Int, Int),
     unexpected: Option[ErrorItem],
     expecteds: Set[ErrorItem],
-    reasons: Set[String])
-    extends Error {
+    reasons: Set[String]
+) extends Error {
     val errorCode: Int = ErrorCode.SemanticError
 
     def format: String = {
@@ -39,12 +40,13 @@ case class SemanticError(pos: (Int, Int),
                 val reasonStr = if (reasons.nonEmpty) ("HINT: " + reasons.mkString(";\n")) else ""
 
                 s"Semantic Error at $filename:$lineNumber:$columnNumber\n$errorLine\n" +
-                  s"$pointerLine\nunexpected $unexpectedStr\nexpected $expectedStr\n$reasonStr"
+                    s"$pointerLine\nunexpected $unexpectedStr\nexpected $expectedStr\n$reasonStr"
             } else {
                 s"Semantic Error at $filename:$lineNumber:$columnNumber (Line not found)"
             }
         } catch {
-            case _: Exception => s"Semantic Error at $filename:$lineNumber:$columnNumber (File not found)"
+            case _: Exception =>
+                s"Semantic Error at $filename:$lineNumber:$columnNumber (File not found)"
         }
     }
 }

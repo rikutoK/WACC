@@ -222,7 +222,11 @@ class TypeCheckTest extends AnyFunSpec {
         val renamedAST: Program = Program(
           List(),
           NonEmptyList.of(
-            VarDeclaration(PairT(IntT(), IntT()), Id(QualifiedName("x-0")), PairL(IntL(0), IntL(0))),
+            VarDeclaration(
+              PairT(IntT(), IntT()),
+              Id(QualifiedName("x-0")),
+              PairL(IntL(0), IntL(0))
+            ),
             Read(FstPairElem(Id(QualifiedName("x-0"))))
           )
         )
@@ -376,7 +380,7 @@ class TypeCheckTest extends AnyFunSpec {
           List(),
           NonEmptyList.of(
             VarDeclaration(ArrayT(CharT()), Id(QualifiedName("x-0")), ArrayL(List(CharL('a')))),
-            VarDeclaration(StringT(), Id(QualifiedName("x-1")), Id(QualifiedName("x-0"))),
+            VarDeclaration(StringT(), Id(QualifiedName("x-1")), Id(QualifiedName("x-0")))
           )
         )
 
