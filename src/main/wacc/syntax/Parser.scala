@@ -4,7 +4,7 @@ import java.io.File
 import scala.util.Try
 
 import parsley.{Parsley, Result}
-import parsley.Parsley.{atomic, many, some, pure, notFollowedBy}
+import parsley.Parsley.{atomic, many, some, pure, notFollowedBy, lookAhead}
 import parsley.combinator.{sepBy, sepBy1}
 import parsley.character.{whitespace}
 import parsley.errors.combinator.{ErrorMethods}

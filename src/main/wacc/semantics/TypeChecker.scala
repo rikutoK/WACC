@@ -1,7 +1,7 @@
 package wacc.semantics
 
 import wacc.{VanillaError, LineErrorInfo}
-import wacc.{syntax}
+import wacc.{syntax, ErrorRaw}
 // import wacc.syntax.{LValue, RValue, Program, Id, Parameter, Stmt, Stmts}
 import collection.mutable
 import cats.data.NonEmptyList
@@ -21,7 +21,12 @@ object TypeChecker {
     val IsPair: Constraint  = Is(PairST(?, ?))
 
     val dummyError = SemanticError(
-      (8, 8)
+      (11, 2),
+      Some(ErrorRaw(";")),
+      Set (
+            ErrorRaw("("),
+            ErrorRaw("negate")
+        )
       )
 
     class TypeCheckerCtx[C](

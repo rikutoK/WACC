@@ -2,9 +2,11 @@ package wacc.semantics
 
 import scala.io.Source
 
-import wacc.{ErrorCode, ErrorLines}
+import wacc.{ErrorCode, ErrorItem}
 
-case class SemanticError(pos: (Int, Int))
+case class SemanticError(pos: (Int, Int),
+    unexpected: Option[ErrorItem],
+    expecteds: Set[ErrorItem])
     extends Error {
     val errorCode: Int = ErrorCode.SemanticError
 
@@ -16,13 +18,26 @@ case class SemanticError(pos: (Int, Int))
         val lineNumber = pos._1
         val columnNumber = pos._2
 
+        val unexpectedStr = unexpected.map(_.format()).getOrElse("")
+        val expectedStr =
+            if (expecteds.nonEmpty) {
+                expecteds.toList match {
+                    case Nil         => ""
+                    case head :: Nil => head.format()
+                    case multiple =>
+                        multiple.init.map(_.format()).mkString(", ") + " or " + multiple.last
+                            .format()
+                }
+            } else ""
+
         try {
             val lines = Source.fromFile(filename).getLines().toList
             if (lineNumber > 0 && lineNumber <= lines.length) {
-                val errorLine = lines(lineNumber - 1) // Adjust for 0-based index
-                val pointerLine = " " * (columnNumber - 1) + "^" // Spaces then caret
+                val errorLine = "   " + lines(lineNumber - 1) // Adjust for 0-based index
+                val pointerLine = "    " * (columnNumber - 1) + "^" // Spaces then caret
 
-                s"Semantic Error at $filename:$lineNumber:$columnNumber\n$errorLine\n$pointerLine"
+                s"Semantic Error at $filename:$lineNumber:$columnNumber\n$errorLine\n" +
+                  s"$pointerLine\nunexpected $unexpectedStr\nexpected $expectedStr"
             } else {
                 s"Semantic Error at $filename:$lineNumber:$columnNumber (Line not found)"
             }

@@ -56,7 +56,7 @@ import wacc.syntax.{
 }
 import wacc.syntax.QualifiedName
 import wacc.VanillaError
-import wacc.LineErrorInfo
+import wacc.{LineErrorInfo, ErrorRaw}
 
 type SymbolTable = Map[String, (SemType, String)]
 type MutableSymbolTable = mutable.Map[String, (SemType, String)]
@@ -66,8 +66,13 @@ type MutableFunctionTable = mutable.Map[String, (SemType, List[SemType])]
 object Renamer {
     // TODO temporal semantic error
     val dummyError = SemanticError(
-      (1, 1)
-    )
+      (1, 1),
+      Some(ErrorRaw(";")),
+      Set (
+            ErrorRaw("("),
+            ErrorRaw("negate")
+        )
+      )
 
     extension (synType: SynType) {
         private def toSemType(pairElemType: PairElemType): SemType =
