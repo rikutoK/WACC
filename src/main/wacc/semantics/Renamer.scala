@@ -66,14 +66,7 @@ type MutableFunctionTable = mutable.Map[String, (SemType, List[SemType])]
 object Renamer {
     // TODO temporal semantic error
     val dummyError = SemanticError(
-      (8, 8),
-      None,
-      VanillaError(
-        None,
-        Set(),
-        Set(),
-        LineErrorInfo("Dummy Error", Seq("Line 1", "Line 2"), Seq("Line 4", "Line 5"), 0, 1, 20)
-      )
+      (1, 1)
     )
 
     extension (synType: SynType) {

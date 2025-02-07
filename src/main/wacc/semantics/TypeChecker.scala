@@ -16,15 +16,8 @@ object TypeChecker {
     val Unconstrained: Constraint = Is(?)
 
     val dummyError = SemanticError(
-      (8, 8),
-      None,
-      VanillaError(
-        None,
-        Set(),
-        Set(),
-        LineErrorInfo("Dummy Error", Seq("Line 1", "Line 2"), Seq("Line 4", "Line 5"), 0, 1, 20)
+      (8, 8)
       )
-    )
 
     class TypeCheckerCtx[C](
         functionTable: FunctionTable,

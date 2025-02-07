@@ -3,8 +3,6 @@ package wacc
 private[wacc] trait Error {
     val errorCode: Int
     val pos: (Int, Int)
-    val info: ErrorLines
-    val source: Option[String]
     def format: String
 }
 
