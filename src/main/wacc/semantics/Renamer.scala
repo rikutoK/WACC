@@ -64,15 +64,13 @@ type FunctionTable = Map[String, (SemType, List[SemType])]
 type MutableFunctionTable = mutable.Map[String, (SemType, List[SemType])]
 
 object Renamer {
-    // TODO temporal semantic error
     val dummyError = SemanticError(
-      (1, 1),
-      Some(ErrorRaw(";")),
+      (0, 0),
+      Some(ErrorRaw("_")),
       Set(
-        ErrorRaw("("),
-        ErrorRaw("negate")
+        ErrorRaw("_")
       ),
-      Set()
+      Set("dummy error")
     )
 
     extension (synType: SynType) {
@@ -133,7 +131,14 @@ object Renamer {
         val Fun(retT, id @ Id(name: String), params, body) = fun: @unchecked
 
         if (functionTable.contains(name)) {
-            errors += dummyError // TODO
+            errors += SemanticError(
+                        (0, 0),
+                        Some(ErrorRaw("_")),
+                        Set(
+                            ErrorRaw("_")
+                        ),
+                        Set("dummy error")
+                    )
         } else {
             functionTable(name) = (retT.toSemType(), params.map(_.paramType.toSemType()))
         }

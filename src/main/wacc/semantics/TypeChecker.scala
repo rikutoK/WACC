@@ -21,16 +21,6 @@ object TypeChecker {
     val IsArray: Constraint = Is(ArrayST(?))
     val IsPair: Constraint = Is(PairST(?, ?))
 
-    val dummyError = SemanticError(
-      (11, 2),
-      Some(ErrorRaw(";")),
-      Set(
-        ErrorRaw("("),
-        ErrorRaw("negate")
-      ),
-      Set()
-    )
-
     class TypeCheckerCtx[C](
         functionTable: FunctionTable,
         symbolTable: SymbolTable,
@@ -46,7 +36,13 @@ object TypeChecker {
             functionTable.get(f) match {
                 case Some(v) => v
                 case None =>
-                    error(dummyError) // TODO
+                    error(SemanticError(
+                        expr.pos,
+                        Some(ErrorRaw("function invocation with given identifier")),
+                        Set(ErrorRaw("statement")),
+                        Set("functions must be declared before invocation")
+                      )
+                    )
                     (?, List())
             }
 
@@ -114,7 +110,15 @@ object TypeChecker {
                     val (_, exprC) = check(expr, Is(retT))
                     Return(exprC)(stmt.pos)
                 case None =>
-                    ctx.error(dummyError)
+                    ctx.error(SemanticError(
+                        expr.pos,
+                        Some(ErrorRaw("return")),
+                        Set(
+                          ErrorRaw("statement")
+                        ),
+                        Set("trying to return from a non function block")
+                      )
+                    )
                     val (_, exprC) = check(expr, Unconstrained)
                     Return(exprC)(expr.pos)
             }
@@ -157,7 +161,15 @@ object TypeChecker {
             val (exprT, exprC) = check(expr, Is(IntST))
             val elemT = arrayT match {
                 case Some(ArrayST(elemT)) => Some(elemT)
-                case Some(_)              => ctx.error(dummyError)
+                case Some(_)              => ctx.error(SemanticError(
+                                                        expr.pos,
+                                                        Some(ErrorRaw(s"$exprT element")),
+                                                        Set(
+                                                            ErrorRaw(s"$arrayT element")
+                                                        ),
+                                                        Set(s"arrays can only store one type")
+                                                    )
+                                                )
                 case None                 => None
             }
             list += exprC
