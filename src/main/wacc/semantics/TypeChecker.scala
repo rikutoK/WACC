@@ -184,12 +184,15 @@ object TypeChecker {
             val (exprT, _) = check(exprs.head: syntax.Expr, c)
             val overallT = mostSpecific(exprT, Some(?))
             (overallT.satisfies(c), ArrayL(exprs.map(check(_, Is(overallT))._2), overallT)(e.pos))
-        case e @ syntax.PairL(v1, v2) => 
+        case e @ syntax.PairL(v1, v2) =>
             val (v1T, v1C) = check(v1: syntax.Expr, c)
             val (v2T, v2C) = check(v2: syntax.Expr, c)
             val overallV1T = mostSpecific(v1T, Some(?))
             val overallV2T = mostSpecific(v2T, Some(?))
-            (PairST(overallV1T, overallV2T).satisfies(c), PairL(v1C, v2C, PairST(overallV1T, overallV2T))(e.pos))
+            (
+              PairST(overallV1T, overallV2T).satisfies(c),
+              PairL(v1C, v2C, PairST(overallV1T, overallV2T))(e.pos)
+            )
         case e @ syntax.FstPairElem(v) =>
             val (vT, vC) = check(v: syntax.LValue, c)
             val overallT = mostSpecific(vT, Some(?))
@@ -233,23 +236,26 @@ object TypeChecker {
     def check(expr: syntax.Expr, c: Constraint)(using
         ctx: TypeCheckerCtx[?]
     ): (Option[SemType], Expr) = expr match {
-        case e: syntax.UnOpApp        => check(e: syntax.UnOpApp, c)
-        case e: syntax.BinOpApp       => check(e: syntax.BinOpApp, c)
-        case e @ syntax.IntL(v)       => (IntST.satisfies(c), IntL(v)(e.pos))
-        case e @ syntax.BoolL(v)      => (BoolST.satisfies(c), BoolL(v)(e.pos))
-        case e @ syntax.CharL(v)      => (CharST.satisfies(c), CharL(v)(e.pos))
-        case e @ syntax.StringL(v)    => (StringST.satisfies(c), StringL(v)(e.pos))
-        case e: syntax.Id => check(e: syntax.Id, c)
-            // v match {
-            //     case v: syntax.QualifiedName =>
-            //         val idT = ctx.typeOf(v.name)
-            //         (idT.satisfies(c), Id(v.name, idT)(e.pos))
-            //     case _ => throw new AssertionError("Should not be reached")
-            // }
+        case e: syntax.UnOpApp     => check(e: syntax.UnOpApp, c)
+        case e: syntax.BinOpApp    => check(e: syntax.BinOpApp, c)
+        case e @ syntax.IntL(v)    => (IntST.satisfies(c), IntL(v)(e.pos))
+        case e @ syntax.BoolL(v)   => (BoolST.satisfies(c), BoolL(v)(e.pos))
+        case e @ syntax.CharL(v)   => (CharST.satisfies(c), CharL(v)(e.pos))
+        case e @ syntax.StringL(v) => (StringST.satisfies(c), StringL(v)(e.pos))
+        case e: syntax.Id          => check(e: syntax.Id, c)
+        // v match {
+        //     case v: syntax.QualifiedName =>
+        //         val idT = ctx.typeOf(v.name)
+        //         (idT.satisfies(c), Id(v.name, idT)(e.pos))
+        //     case _ => throw new AssertionError("Should not be reached")
+        // }
         case e @ syntax.ArrayElem(ref, idx) =>
             val (refT, refC) = check(ref: syntax.Id, Is(ArrayST(?)))
             val overallT = mostSpecific(refT, Some(?))
-            (ArrayST(overallT).satisfies(c), ArrayElem(refC, idx.map(check(_, Is(overallT))._2), overallT)(e.pos))
+            (
+              ArrayST(overallT).satisfies(c),
+              ArrayElem(refC, idx.map(check(_, Is(overallT))._2), overallT)(e.pos)
+            )
         case e @ syntax.NullPair() => (PairST(?, ?).satisfies(c), NullPair(?)(e.pos))
     }
 
