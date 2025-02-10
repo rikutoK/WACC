@@ -11,7 +11,7 @@ object TypeChecker {
     sealed trait Constraint
 
     case class Is(semType: SemType) extends Constraint
-    case object IsReadable extends Constraint
+    case object IsReadAndComparable extends Constraint
     case object IsFreeable extends Constraint
 
     val Unconstrained: Constraint = Is(?)
@@ -103,7 +103,7 @@ object TypeChecker {
             val (_, rValC) = checkRVal(rVal, Is(idT))
             VarDeclaration(idT, Id(name, idT)(id.pos), rValC)(stmt.pos)
         case syntax.Read(expr) =>
-            val (exprT, exprC) = checkLVal(expr, IsReadable)
+            val (exprT, exprC) = checkLVal(expr, IsReadAndComparable)
             val readT = exprT.getOrElse(?)
             readT match {
                 case CharST | IntST =>
@@ -331,51 +331,69 @@ object TypeChecker {
     def checkBinOpApp(expr: syntax.BinOpApp, c: Constraint)(using
         ctx: TypeCheckerCtx[?]
     ): (Option[SemType], Expr) = expr match {
+        // Mathematical operators take int
         case syntax.Add(arg1, arg2) =>
-            checkBinOp(arg1, arg2, c, List(IntST), IntST, Add(_, _, _)(expr.pos))
+            checkBinOp(arg1, arg2, c, Is(IntST), IntST, expr.pos, Add(_, _, _)(expr.pos))
         case syntax.Mul(arg1, arg2) =>
-            checkBinOp(arg1, arg2, c, List(IntST), IntST, Mul(_, _, _)(expr.pos))
+            checkBinOp(arg1, arg2, c, Is(IntST), IntST, expr.pos, Mul(_, _, _)(expr.pos))
         case syntax.Div(arg1, arg2) =>
-            checkBinOp(arg1, arg2, c, List(IntST), IntST, Div(_, _, _)(expr.pos))
+            checkBinOp(arg1, arg2, c, Is(IntST), IntST, expr.pos, Div(_, _, _)(expr.pos))
         case syntax.Mod(arg1, arg2) =>
-            checkBinOp(arg1, arg2, c, List(IntST), IntST, Mod(_, _, _)(expr.pos))
+            checkBinOp(arg1, arg2, c, Is(IntST), IntST, expr.pos, Mod(_, _, _)(expr.pos))
         case syntax.Sub(arg1, arg2) =>
-            checkBinOp(arg1, arg2, c, List(IntST), IntST, Sub(_, _, _)(expr.pos))
+            checkBinOp(arg1, arg2, c, Is(IntST), IntST, expr.pos, Sub(_, _, _)(expr.pos))
 
+        // Comparators take either int or char
         case syntax.Gt(arg1, arg2) =>
-            checkBinOp(arg1, arg2, c, List(IntST, CharST), BoolST, Gt(_, _, _)(expr.pos))
+            checkBinOp(arg1, arg2, c, IsReadAndComparable, BoolST, expr.pos, Gt(_, _, _)(expr.pos))
         case syntax.Geq(arg1, arg2) =>
-            checkBinOp(arg1, arg2, c, List(IntST, CharST), BoolST, Geq(_, _, _)(expr.pos))
+            checkBinOp(arg1, arg2, c, IsReadAndComparable, BoolST, expr.pos, Geq(_, _, _)(expr.pos))
         case syntax.Lt(arg1, arg2) =>
-            checkBinOp(arg1, arg2, c, List(IntST, CharST), BoolST, Lt(_, _, _)(expr.pos))
+            checkBinOp(arg1, arg2, c, IsReadAndComparable, BoolST, expr.pos, Lt(_, _, _)(expr.pos))
         case syntax.Leq(arg1, arg2) =>
-            checkBinOp(arg1, arg2, c, List(IntST, CharST), BoolST, Leq(_, _, _)(expr.pos))
+            checkBinOp(arg1, arg2, c, IsReadAndComparable, BoolST, expr.pos, Leq(_, _, _)(expr.pos))
         case syntax.And(arg1, arg2) =>
-            checkBinOp(arg1, arg2, c, List(BoolST), BoolST, And(_, _, _)(expr.pos))
+            checkBinOp(arg1, arg2, c, Is(BoolST), BoolST, expr.pos, And(_, _, _)(expr.pos))
         case syntax.Or(arg1, arg2) =>
-            checkBinOp(arg1, arg2, c, List(BoolST), BoolST, Or(_, _, _)(expr.pos))
-        case syntax.Eq(arg1, arg2) => // These take in any types
-            checkBinOp(arg1, arg2, c, List(?), BoolST, Eq(_, _, _)(expr.pos))
+            checkBinOp(arg1, arg2, c, Is(BoolST), BoolST, expr.pos, Or(_, _, _)(expr.pos))
+        
+        // These take in any types
+        case syntax.Eq(arg1, arg2) => 
+            checkBinOp(arg1, arg2, c, Unconstrained, BoolST, expr.pos, Eq(_, _, _)(expr.pos))
         case syntax.Neq(arg1, arg2) =>
-            checkBinOp(arg1, arg2, c, List(?), BoolST, Neq(_, _, _)(expr.pos))
+            checkBinOp(arg1, arg2, c, Unconstrained, BoolST, expr.pos, Neq(_, _, _)(expr.pos))
     }
 
     def checkBinOp(
         x: syntax.Expr,
         y: syntax.Expr,
         c: Constraint,
-        overloadT: List[SemType],
+        argC: Constraint,
         resultT: SemType,
+        exprPos: (Int, Int),
         build: (Expr, Expr, SemType) => Expr
     )(using ctx: TypeCheckerCtx[?]): (Option[SemType], Expr) = {
-        val (xT, xC) = checkExpr(x, Is(?))
-        val (yT, yC) = checkExpr(y, Is(?))
-        val argT: SemType = mostSpecific(xT, yT)
-        val argCst = if overloadT.contains(argT) then Is(argT) else Is(?)
-        val (lhsT, lhsC) = checkExpr(x, argCst)
-        val (_, rhsC) = checkExpr(y, lhsT.fold(argCst)(Is(_)))
-        val ty = resultT.satisfies(c, x.pos)
+        val (xT, xC) = checkExpr(x, argC)
+        val (yT, yC) = checkExpr(y, xT.fold(argC)(Is(_)))
+
+        (xT.getOrElse(?), yT.getOrElse(?)) match {
+            case (Is(t1: KnownType), Is(t2: KnownType)) if t1 != t2 => ctx.error(dummyError) // TODO LHS and RHS of type do not match
+            case _ =>
+        }
+
+        val ty = resultT.satisfies(c, exprPos) // temporal pos
+
         (ty, build(xC, yC, ty.getOrElse(?)))
+        
+
+        // val (xT, xC) = checkExpr(x, Is(?))
+        // val (yT, yC) = checkExpr(y, Is(?))
+        // val argT: SemType = mostSpecific(xT, yT)
+        // val argCst = if overloadT.contains(argT) then Is(argT) else Is(?)
+        // val (lhsT, lhsC) = checkExpr(x, argCst)
+        // val (_, rhsC) = checkExpr(y, lhsT.fold(argCst)(Is(_)))
+        // val ty = resultT.satisfies(c, x.pos)
+        // (ty, build(xC, yC, ty.getOrElse(?)))
     }
 
     def checkUnOp(
@@ -394,7 +412,7 @@ object TypeChecker {
 
     def mostSpecific(t1: Option[SemType], t2: Option[SemType]): SemType = (t1, t2) match {
         case (Some(?), Some(t)) => t
-        case (Some(t), _)       => t
+        case (Some(t), Some(?)) => t
         case (None, t)          => t.getOrElse(?)
     }
 
@@ -436,9 +454,9 @@ object TypeChecker {
                             Set()
                           )
                         )
-                case (knownT @ (IntST | CharST), IsReadable)            => Some(knownT)
+                case (knownT @ (IntST | CharST), IsReadAndComparable)            => Some(knownT)
                 case (knownT @ (PairST(_, _) | ArrayST(_)), IsFreeable) => Some(knownT)
-                case (knownT, IsReadable)                               =>
+                case (knownT, IsReadAndComparable)                               =>
                     // println(s"$knownT is not a readable Type")
                     ctx.error(
                       SemanticError(
