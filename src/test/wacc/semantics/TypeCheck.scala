@@ -16,11 +16,8 @@ import wacc.syntax.{
     BoolL,
     BoolT,
     CharT,
-    PairT,
     PairL,
     StringL,
-    Print,
-    ArrayElem,
     Ord
 }
 import wacc.semantics.{SemType, IntST, SemanticError, TypeChecker, BoolST, CharST, ?}

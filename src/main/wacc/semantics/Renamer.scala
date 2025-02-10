@@ -55,8 +55,7 @@ import wacc.syntax.{
     Or
 }
 import wacc.syntax.QualifiedName
-import wacc.VanillaError
-import wacc.{LineErrorInfo, ErrorRaw}
+import wacc.ErrorRaw
 
 type SymbolTable = Map[String, (SemType, String)]
 type MutableSymbolTable = mutable.Map[String, (SemType, String)]
@@ -190,7 +189,6 @@ object Renamer {
         parentScope: Map[String, String]
     )(implicit
         symbolTable: MutableSymbolTable,
-        functionTable: MutableFunctionTable,
         errors: ListBuffer[SemanticError],
         counter: mutable.Map[String, Int]
     ): syntax.Id = {
