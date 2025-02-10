@@ -92,7 +92,7 @@ object TypeChecker {
                 checkRVal(value, Is(targT.getOrElse(?))) // target type inference failed.
             (targT.getOrElse(?), valT.getOrElse(?)) match {
                 case (?, ?) => ctx.error(dummyError)
-                case _ =>
+                case _      =>
             }
             Assign(targC, valC)(stmt.pos)
 
