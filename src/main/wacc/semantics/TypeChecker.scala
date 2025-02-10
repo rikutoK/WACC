@@ -32,7 +32,7 @@ object TypeChecker {
         ): (SemType, List[SemType]) =
             functionTable.get(f) match {
                 case Some(v) => v
-                case None =>
+                case None    =>
                     // TODO: TIDY ERRORS
                     error(
                       SemanticError(
@@ -87,7 +87,8 @@ object TypeChecker {
         case syntax.Skip() => Skip()(stmt.pos)
         case syntax.Assign(targ, value) =>
             val (targT, targC) = checkLVal(targ, Unconstrained)
-            val (_, valC) = checkRVal(value, Is(targT.getOrElse(?))) // target type inference failed.
+            val (_, valC) =
+                checkRVal(value, Is(targT.getOrElse(?))) // target type inference failed.
             Assign(targC, valC)(stmt.pos)
 
         case syntax.VarDeclaration(_, id, rVal) =>

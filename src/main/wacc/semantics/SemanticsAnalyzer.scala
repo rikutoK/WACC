@@ -23,7 +23,7 @@ object SemanticsAnalyzer {
         TypeChecker.typeCheck(renamedAst, functionTable.toMap, symbolTable.toMap) match {
             case Right(e: Program) =>
                 scopeErrors match {
-                    case Nil => Right(e)
+                    case Nil     => Right(e)
                     case e :: es =>
                         // kept for debugging front end tests
                         println("!!!!!! ERROR ONLY IN SEMANTIC !!!!!")
