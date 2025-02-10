@@ -73,7 +73,7 @@ case class While(cond: Expr, body: Stmts)(val pos: (Int, Int)) extends Stmt
 
 case class Block(statements: Stmts)(val pos: (Int, Int)) extends Stmt
 
-// UnOpApp
+// Unary Operator Application
 case class Not(arg: Expr, val semType: SemType)(val pos: (Int, Int)) extends UnOpApp
 
 case class Neg(arg: Expr, val semType: SemType)(val pos: (Int, Int)) extends UnOpApp
@@ -84,7 +84,7 @@ case class Ord(arg: Expr, val semType: SemType)(val pos: (Int, Int)) extends UnO
 
 case class Chr(arg: Expr, val semType: SemType)(val pos: (Int, Int)) extends UnOpApp
 
-// BinOpApp
+// Binary Operator Application
 case class Mul(arg1: Expr, arg2: Expr, val semType: SemType)(val pos: (Int, Int)) extends BinOpApp
 
 case class Div(arg1: Expr, arg2: Expr, val semType: SemType)(val pos: (Int, Int)) extends BinOpApp

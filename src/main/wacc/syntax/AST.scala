@@ -52,7 +52,7 @@ trait ParserBridgePos4[-A, -B, -C, -D, +E] extends ParserSingletonBridgePos[(A, 
     override final def con(pos: (Int, Int)): (A, B, C, D) => E = this.apply(_, _, _, _)(pos)
 }
 
-// trait declarations
+// Trait declarations
 sealed trait Position {
     val pos: (Int, Int)
 }
@@ -148,7 +148,7 @@ object Block extends ParserBridgePos1[Stmts, Block] {
     override def labels: List[String] = List("block")
 }
 
-// UnOpApp
+// Unary Operator Application
 case class Not(arg: Expr)(val pos: (Int, Int)) extends UnOpApp
 object Not extends ParserBridgePos1[Expr, Not] {
     override def labels: List[String] = List(Labels.UnOp.str)
@@ -174,7 +174,7 @@ object Chr extends ParserBridgePos1[Expr, Chr] {
     override def labels: List[String] = List(Labels.UnOp.str)
 }
 
-// BinOpApp
+// Binary Operator Application
 case class Mul(arg1: Expr, arg2: Expr)(val pos: (Int, Int)) extends BinOpApp
 object Mul extends ParserBridgePos2[Expr, Expr, Mul] {
     override def labels: List[String] = List(Labels.BinOp.str)

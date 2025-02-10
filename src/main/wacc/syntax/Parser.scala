@@ -11,10 +11,8 @@ import parsley.errors.combinator.{ErrorMethods}
 
 import lexer.implicits.implicitSymbol
 import lexer.{char, string, integer, identifier, fully, digit}
-import parsley.expr.precedence
-import parsley.expr.Ops
+import parsley.expr.{precedence, Ops, InfixL, InfixN, InfixR, Prefix}
 import parsley.expr.chain.{postfix, postfix1, prefix1}
-import parsley.expr.{InfixL, InfixN, InfixR, Prefix}
 
 import parsley.debug._
 import cats.data.NonEmptyList
@@ -35,6 +33,7 @@ object parser {
     def parseFileFromFilename(filename: String): Try[Result[SyntaxError, Program]] =
         parser.parseFile(new File(filename))(using errorBuilder)
 
+    // entry point into parser is program
     private val parser = fully(program)
 
     val skipWhitespace = many(whitespace.void).void.hide

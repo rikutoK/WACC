@@ -10,6 +10,8 @@ import parsley.Failure
 
 import cats.data.NonEmptyList
 
+import scala.language.implicitConversions
+
 class Parse extends AnyFunSpec {
     implicit def insertPos[T](f: ((Int, Int)) => T): T = f((0, 0))
     implicit def toStmts[T](list: NonEmptyList[((Int, Int)) => T]): NonEmptyList[T] =
