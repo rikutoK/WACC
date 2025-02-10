@@ -451,7 +451,7 @@ class TypeCheckTest extends AnyFunSpec {
             VarDeclaration(
               ArrayT(StringT()),
               Id(QualifiedName("y-0")),
-              ArrayL(List(Id("x-0"), StringL("box"), StringL("foo"), StringL("bar")))
+              ArrayL(List(Id(QualifiedName("x-0")), StringL("box"), StringL("foo"), StringL("bar")))
             )
           )
         )

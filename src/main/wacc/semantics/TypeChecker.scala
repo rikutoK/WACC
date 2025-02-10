@@ -436,8 +436,8 @@ object TypeChecker {
                 case (PairST(fst1, snd1), Is(PairST(fst2, snd2))) =>
                     Some(
                       PairST(
-                        fst1.conforms(Is(fst2), pos).getOrElse(?),
-                        snd1.conforms(Is(snd2), pos).getOrElse(?)
+                        fst1.satisfies(Is(fst2), pos).getOrElse(?),
+                        snd1.satisfies(Is(snd2), pos).getOrElse(?)
                       )
                     )
                 case (knownT: KnownType, Is(refT)) =>
