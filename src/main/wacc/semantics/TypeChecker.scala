@@ -5,6 +5,7 @@ import collection.mutable
 import cats.data.NonEmptyList
 import wacc.syntax.QualifiedName
 import scala.collection.mutable.ListBuffer
+import wacc.semantics.Renamer.dummyError
 
 object TypeChecker {
     sealed trait Constraint
@@ -87,8 +88,12 @@ object TypeChecker {
         case syntax.Skip() => Skip()(stmt.pos)
         case syntax.Assign(targ, value) =>
             val (targT, targC) = checkLVal(targ, Unconstrained)
-            val (_, valC) =
+            val (valT, valC) =
                 checkRVal(value, Is(targT.getOrElse(?))) // target type inference failed.
+            (targT.getOrElse(?), valT.getOrElse(?)) match {
+                case (?, ?) => ctx.error(dummyError)
+                case _ =>
+            }
             Assign(targC, valC)(stmt.pos)
 
         case syntax.VarDeclaration(_, id, rVal) =>
@@ -252,8 +257,8 @@ object TypeChecker {
                 case _                  => None
             }
 
-            val arrTy = elemTy.map(ArrayST.apply)
-            (arrTy, ArrayL(es.toList, arrTy.getOrElse(?))(rVal.pos))
+            val arrTy = ArrayST(elemTy.getOrElse(?))
+            (Some(arrTy), ArrayL(es.toList, arrTy)(rVal.pos))
         case syntax.PairL(e1, e2) =>
             val (e1T, e1C) = checkExpr(e1, Unconstrained)
             val (e2T, e2C) = checkExpr(e2, Unconstrained)
