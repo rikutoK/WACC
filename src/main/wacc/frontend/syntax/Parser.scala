@@ -17,7 +17,6 @@ import parsley.expr.chain.{postfix, postfix1, prefix1}
 
 import parsley.debug._
 
-
 implicit val profiler: Profiler = new Profiler
 
 enum Labels(val str: String):

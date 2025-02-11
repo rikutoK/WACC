@@ -58,7 +58,6 @@ import wacc.frontend.syntax.{
     QualifiedName
 }
 
-
 type SymbolTable = Map[String, (SemType, String)]
 type MutableSymbolTable = mutable.Map[String, (SemType, String)]
 type FunctionTable = Map[String, (SemType, List[SemType])]

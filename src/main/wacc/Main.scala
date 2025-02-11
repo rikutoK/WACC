@@ -8,7 +8,6 @@ import parsley.{Result, Success => ParsleySuccess, Failure => ParsleyFailure}
 import wacc.frontend.syntax.{parser, SyntaxError}
 import wacc.frontend.semantics.{SemanticsAnalyzer, Program, SemanticError}
 
-
 def main(args: Array[String]): Unit = {
     println("hello WACC!")
 

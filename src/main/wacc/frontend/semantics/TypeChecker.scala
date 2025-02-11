@@ -8,7 +8,6 @@ import wacc.ErrorRaw
 import wacc.frontend.{syntax}
 import wacc.frontend.syntax.QualifiedName
 
-
 object TypeChecker {
     sealed trait Constraint
 
