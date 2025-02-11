@@ -1,9 +1,10 @@
-package wacc.semantics
+package wacc.frontend.semantics
 
 import scala.collection.mutable
 import scala.collection.mutable.ListBuffer
 import cats.data.NonEmptyList
-import wacc.{syntax}
+
+import wacc.frontend.{syntax}
 
 object SemanticsAnalyzer {
 

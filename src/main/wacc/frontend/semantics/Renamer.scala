@@ -1,9 +1,11 @@
-package wacc.semantics
+package wacc.frontend.semantics
 
 import scala.collection.mutable
 import scala.collection.mutable.ListBuffer
-import wacc.{syntax}
-import wacc.syntax.{
+
+import wacc.ErrorRaw
+import wacc.frontend.{syntax}
+import wacc.frontend.syntax.{
     SynType,
     IntT,
     BoolT,
@@ -52,10 +54,10 @@ import wacc.syntax.{
     Eq,
     Neq,
     And,
-    Or
+    Or,
+    QualifiedName
 }
-import wacc.syntax.QualifiedName
-import wacc.ErrorRaw
+
 
 type SymbolTable = Map[String, (SemType, String)]
 type MutableSymbolTable = mutable.Map[String, (SemType, String)]

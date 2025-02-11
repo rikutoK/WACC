@@ -1,10 +1,13 @@
-package wacc.semantics
+package wacc.frontend.semantics
 
-import wacc.{syntax, ErrorRaw}
+import scala.collection.mutable.ListBuffer
 import collection.mutable
 import cats.data.NonEmptyList
-import wacc.syntax.QualifiedName
-import scala.collection.mutable.ListBuffer
+
+import wacc.ErrorRaw
+import wacc.frontend.{syntax}
+import wacc.frontend.syntax.QualifiedName
+
 
 object TypeChecker {
     sealed trait Constraint

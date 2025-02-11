@@ -2,13 +2,12 @@ package wacc
 
 import java.nio.file.{Files, Path, Paths}
 import scala.jdk.CollectionConverters._
-import wacc.syntax.parser
-
 import scala.util.{Success, Failure}
+
 import parsley.{Result, Success => ParsleySuccess, Failure => ParsleyFailure}
 
-import wacc.syntax.{Program}
-import wacc.semantics.{SemanticsAnalyzer}
+import wacc.frontend.syntax.{parser, Program}
+import wacc.frontend.semantics.SemanticsAnalyzer
 
 def readFile(path: Path): String =
     Files.readString(path)

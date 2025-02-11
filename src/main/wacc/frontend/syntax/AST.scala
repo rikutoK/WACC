@@ -1,4 +1,4 @@
-package wacc.syntax
+package wacc.frontend.syntax
 
 import cats.data.NonEmptyList
 

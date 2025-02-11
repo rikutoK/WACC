@@ -1,4 +1,4 @@
-package wacc.backend
+package wacc.backend.codegen
 /*
 
  * enum class for registers
@@ -30,7 +30,7 @@ case class Add(src: Reg, dest: Option[Reg], immediate: Argument) extends Instruc
 case class Label(name: String) extends Instruction
 
 // from lecture vid
-enum Reg extends Argument:
+enum Reg:
     // argument - caller
     case X0 extends Reg
     case X1 extends Reg
