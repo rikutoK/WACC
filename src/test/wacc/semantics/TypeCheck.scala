@@ -359,7 +359,7 @@ class TypeCheckTest extends AnyFunSpec {
         )
 
         val symbolTable = Map[String, (SemType, String)](
-          "x-0" -> (IntST, "x"),
+          "x-0" -> (IntST, "x")
         )
 
         val result = TypeChecker.typeCheck(renamedAST, functionTable, symbolTable)
