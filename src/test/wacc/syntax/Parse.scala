@@ -339,7 +339,7 @@ class Parse extends AnyFunSpec {
     it("brackets change order of operations") {
         val _parser = parser.parse("""
                                     begin
-                                        int x = 5 * 5 + 3
+                                        int x = 5 * 5 + 3;
                                         int y = 5 * (5 + 3)
                                     end
                                     """)

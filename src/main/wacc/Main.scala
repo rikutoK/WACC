@@ -9,8 +9,6 @@ import wacc.frontend.syntax.{parser, SyntaxError}
 import wacc.frontend.semantics.{SemanticsAnalyzer, Program, SemanticError}
 
 def main(args: Array[String]): Unit = {
-    println("hello WACC!")
-
     def success(msg: String) = {
         println(msg)
         sys.exit(0)
