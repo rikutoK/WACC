@@ -1,11 +1,13 @@
-package wacc.semantics
+package wacc.frontend.semantics
 
-import wacc.{syntax, ErrorRaw}
+import scala.collection.mutable.ListBuffer
 import collection.mutable
 import cats.data.NonEmptyList
-import wacc.syntax.QualifiedName
-import scala.collection.mutable.ListBuffer
-import wacc.semantics.Renamer.dummyError
+
+import wacc.ErrorRaw
+import wacc.frontend.{syntax}
+import wacc.frontend.syntax.QualifiedName
+import wacc.frontend.semantics.Renamer.dummyError
 
 object TypeChecker {
     sealed trait Constraint
@@ -407,15 +409,6 @@ object TypeChecker {
         val ty = resultT.satisfies(c, exprPos) // temporal pos
 
         (ty, build(xC, yC, ty.getOrElse(?)))
-
-        // val (xT, xC) = checkExpr(x, Is(?))
-        // val (yT, yC) = checkExpr(y, Is(?))
-        // val argT: SemType = mostSpecific(xT, yT)
-        // val argCst = if overloadT.contains(argT) then Is(argT) else Is(?)
-        // val (lhsT, lhsC) = checkExpr(x, argCst)
-        // val (_, rhsC) = checkExpr(y, lhsT.fold(argCst)(Is(_)))
-        // val ty = resultT.satisfies(c, x.pos)
-        // (ty, build(xC, yC, ty.getOrElse(?)))
     }
 
     def checkUnOp(
@@ -425,9 +418,7 @@ object TypeChecker {
         resultT: SemType,
         build: (Expr, SemType) => Expr
     )(using ctx: TypeCheckerCtx[?]): (Option[SemType], Expr) = {
-        // println(s"$x, $argCst")
         val (argT, xC) = checkExpr(x, argCst)
-        // println(s"$argT, $xC")
         val ty = resultT.satisfies(c, x.pos)
         (ty, build(xC, ty.getOrElse(?)))
     }
@@ -436,6 +427,7 @@ object TypeChecker {
         case (Some(?), Some(t)) => t
         case (Some(t), Some(?)) => t
         case (None, t)          => t.getOrElse(?)
+        case _                  => ?
     }
 
     extension (semType: SemType)

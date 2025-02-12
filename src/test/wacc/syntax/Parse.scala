@@ -1,16 +1,12 @@
-package wacc
+package wacc.frontend.syntax
 
 import org.scalatest.funspec.AnyFunSpec
-
-import wacc.syntax.parser
-import wacc.syntax._
-
-import parsley.Success
-import parsley.Failure
-
+import scala.language.implicitConversions
 import cats.data.NonEmptyList
 
-import scala.language.implicitConversions
+import parsley.{Success, Failure}
+
+import wacc.frontend.syntax.*
 
 class Parse extends AnyFunSpec {
     implicit def insertPos[T](f: ((Int, Int)) => T): T = f((0, 0))
@@ -343,7 +339,7 @@ class Parse extends AnyFunSpec {
     it("brackets change order of operations") {
         val _parser = parser.parse("""
                                     begin
-                                        int x = 5 * 5 + 3
+                                        int x = 5 * 5 + 3;
                                         int y = 5 * (5 + 3)
                                     end
                                     """)
@@ -365,5 +361,6 @@ class Parse extends AnyFunSpec {
             )
           )
         )
+        assertResult(expected)(_parser)
     }
 }

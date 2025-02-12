@@ -1,7 +1,8 @@
-package wacc.syntax
+package wacc.frontend.syntax
 
 import java.io.File
 import scala.util.Try
+import cats.data.NonEmptyList
 
 import parsley.{Parsley, Result}
 import parsley.Parsley.{atomic, many, some, pure, notFollowedBy, lookAhead}
@@ -15,7 +16,6 @@ import parsley.expr.{precedence, Ops, InfixL, InfixN, InfixR, Prefix}
 import parsley.expr.chain.{postfix, postfix1, prefix1}
 
 import parsley.debug._
-import cats.data.NonEmptyList
 
 implicit val profiler: Profiler = new Profiler
 

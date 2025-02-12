@@ -1,4 +1,7 @@
-package wacc.syntax
+package wacc.frontend.syntax
+
+import parsley.errors.Token
+import parsley.errors.tokenextractors.TillNextWhitespace
 
 import wacc.{
     Error,
@@ -13,8 +16,6 @@ import wacc.{
     VanillaError,
     SpecializedError
 }
-import parsley.errors.Token
-import parsley.errors.tokenextractors.TillNextWhitespace
 
 class WaccErrorBuilder extends parsley.errors.ErrorBuilder[SyntaxError] {
 

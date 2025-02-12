@@ -1,61 +1,11 @@
-package wacc.semantics
+package wacc.frontend.semantics
 
 import scala.collection.mutable
 import scala.collection.mutable.ListBuffer
-import wacc.{syntax}
-import wacc.syntax.{
-    SynType,
-    IntT,
-    BoolT,
-    CharT,
-    StringT,
-    ArrayT,
-    PairT,
-    PairElemType,
-    ErasedPairT,
-    Fun,
-    Expr,
-    Id,
-    Stmt,
-    Parameter,
-    Skip,
-    VarDeclaration,
-    Assign,
-    Read,
-    Free,
-    Return,
-    Block,
-    ArrayL,
-    PairL,
-    Exit,
-    Print,
-    While,
-    If,
-    ArrayElem,
-    FstPairElem,
-    SndPairElem,
-    FunCall,
-    Not,
-    Neg,
-    Len,
-    Ord,
-    Chr,
-    Mul,
-    Div,
-    Mod,
-    Add,
-    Sub,
-    Gt,
-    Geq,
-    Lt,
-    Leq,
-    Eq,
-    Neq,
-    And,
-    Or
-}
-import wacc.syntax.QualifiedName
+
 import wacc.ErrorRaw
+import wacc.frontend.{syntax}
+import wacc.frontend.syntax.*
 
 type SymbolTable = Map[String, (SemType, String)]
 type MutableSymbolTable = mutable.Map[String, (SemType, String)]

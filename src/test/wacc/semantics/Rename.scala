@@ -1,17 +1,12 @@
-package wacc
+package wacc.frontend.semantics
 
 import org.scalatest.funspec.AnyFunSpec
-
-import wacc.syntax.*
-import wacc.syntax.{Program, Id, VarDeclaration, Assign, IntL, IntT, QualifiedName}
-import wacc.semantics.{SemType, IntST, SemanticError, Renamer}
-import cats.data.NonEmptyList
-import wacc.semantics.MutableSymbolTable
-import wacc.semantics.MutableFunctionTable
+import scala.language.implicitConversions
 import scala.collection.mutable.ListBuffer
 import scala.collection.mutable
-import scala.language.implicitConversions
-import wacc.semantics.BoolST
+import cats.data.NonEmptyList
+
+import wacc.frontend.syntax.*
 
 class Rename extends AnyFunSpec {
     implicit def insertPos[T](f: ((Int, Int)) => T): T = f((0, 0))
@@ -385,10 +380,3 @@ class Rename extends AnyFunSpec {
         assert(symbolTable.size == 2, "Should only have 1 function entry in case of duplication")
     }
 }
-
-// val ast: Program = Program(
-//           List(),
-//           NonEmptyList(
-//             VarDeclaration(ArrayT(CharT), Id("testArr"), ArrayL(List(CharL(a), CharL(b), CharL(c)))),
-//             VarDeclaration(ArrayT(StringT), Id("arr"), ArrayL(List(Id("testArr"), StringL("box"), StringL("foo"), StringL("bar")))))
-//           )

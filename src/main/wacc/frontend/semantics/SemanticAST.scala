@@ -1,4 +1,4 @@
-package wacc.semantics
+package wacc.frontend.semantics
 
 import cats.data.NonEmptyList
 

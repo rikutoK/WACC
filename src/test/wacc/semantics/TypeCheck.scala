@@ -1,43 +1,10 @@
-package wacc
+package wacc.frontend.semantics
 
 import org.scalatest.funspec.AnyFunSpec
-
-import wacc.syntax.{
-    Program,
-    Id,
-    VarDeclaration,
-    Assign,
-    IntL,
-    CharL,
-    IntT,
-    QualifiedName,
-    Add,
-    And,
-    BoolL,
-    BoolT,
-    CharT,
-    PairL,
-    StringL,
-    Ord
-}
-import wacc.semantics.{SemType, IntST, SemanticError, TypeChecker, BoolST, CharST, ?}
-import cats.data.NonEmptyList
 import scala.language.implicitConversions
-import wacc.syntax.PairT
-import wacc.syntax.FstPairElem
-import wacc.semantics.PairST
-import wacc.syntax.ArrayT
-import wacc.syntax.ArrayL
-import wacc.syntax.ArrayElem
-import wacc.semantics.ArrayST
-import wacc.syntax.Fun
-import wacc.syntax.Return
-import wacc.syntax.FunCall
-import wacc.syntax.SndPairElem
-import wacc.syntax.Read
-import wacc.syntax.StringT
-import wacc.semantics.StringST
-import wacc.syntax.ErasedPairT
+import cats.data.NonEmptyList
+
+import wacc.frontend.syntax.*
 
 class TypeCheckTest extends AnyFunSpec {
 
@@ -473,15 +440,3 @@ class TypeCheckTest extends AnyFunSpec {
         }
     }
 }
-
-// # a char[] can fit into a string[]
-// # Thanks to Iurii Zamiatin for finding this
-
-// # Output:
-
-// # Program:
-
-// begin
-//     char[] testArr = ['a', 'b', 'c'];
-//     string[] arr = [testArr, "box", "foo", "bar"]
-// end

@@ -1,16 +1,14 @@
 package wacc
 
 import scala.util.{Success, Failure}
-import parsley.{Result, Success => ParsleySuccess, Failure => ParsleyFailure}
-
-import wacc.syntax.parser
-import wacc.syntax.SyntaxError
-import wacc.semantics.{SemanticsAnalyzer, Program, SemanticError}
 import cats.data.NonEmptyList
 
-def main(args: Array[String]): Unit = {
-    println("hello WACC!")
+import parsley.{Result, Success => ParsleySuccess, Failure => ParsleyFailure}
 
+import wacc.frontend.syntax.{parser, SyntaxError}
+import wacc.frontend.semantics.{SemanticsAnalyzer, Program, SemanticError}
+
+def main(args: Array[String]): Unit = {
     def success(msg: String) = {
         println(msg)
         sys.exit(0)
