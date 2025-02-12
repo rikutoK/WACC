@@ -355,12 +355,11 @@ class TypeCheckTest extends AnyFunSpec {
 
         val functionTable = Map[String, (SemType, List[SemType])](
           "f" -> (IntST, List()),
-          "g" -> (BoolST, List())
+          "g" -> (IntST, List())
         )
 
         val symbolTable = Map[String, (SemType, String)](
-          "x-0" -> (ArrayST(IntST), "x"),
-          "x-1" -> (ArrayST(ArrayST(IntST)), "x")
+          "x-0" -> (IntST, "x")
         )
 
         val result = TypeChecker.typeCheck(renamedAST, functionTable, symbolTable)
@@ -451,7 +450,7 @@ class TypeCheckTest extends AnyFunSpec {
             VarDeclaration(
               ArrayT(StringT()),
               Id(QualifiedName("y-0")),
-              ArrayL(List(Id("x-0"), StringL("box"), StringL("foo"), StringL("bar")))
+              ArrayL(List(Id(QualifiedName("x-0")), StringL("box"), StringL("foo"), StringL("bar")))
             )
           )
         )
@@ -467,6 +466,7 @@ class TypeCheckTest extends AnyFunSpec {
         result match {
             case Left(errors) =>
                 println(errors.toString())
+                errors.toList.foreach(e => println(e.format))
                 fail("Expected success.")
             case Right(program) =>
                 println(program)
