@@ -4,13 +4,13 @@ import org.scalatest.funspec.AnyFunSpec
 
 class InvalidProgramTest extends AnyFunSpec {
 
-    def check_compilation_results(directory: String, code: Int): Unit = {
+    def check_compilation_success(directory: String, code: Int): Unit = {
         val filepaths = listFilePaths(directory)
         for (filepath <- filepaths) {
             val filename = filepath.getFileName.toString()
             it(filename) {
                 val parse_result = get_compilation_result(filepath.toString())
-                assert(parse_result == code)
+                assert(parse_result._2 == code)
             }
         }
     }
@@ -19,7 +19,7 @@ class InvalidProgramTest extends AnyFunSpec {
         val testDir = "src/test/wacc/wacc_examples/invalid/syntaxErr"
         for (subDir <- getDirs(testDir)) {
             describe(subDir) {
-                check_compilation_results(s"$testDir/$subDir", code = ErrorCode.SyntaxError)
+                check_compilation_success(s"$testDir/$subDir", code = ErrorCode.SyntaxError)
             }
         }
     }
@@ -28,7 +28,7 @@ class InvalidProgramTest extends AnyFunSpec {
         val testDir = "src/test/wacc/wacc_examples/invalid/semanticErr"
         for (subDir <- getDirs(testDir)) {
             describe(subDir) {
-                check_compilation_results(s"$testDir/$subDir", code = ErrorCode.SemanticError)
+                check_compilation_success(s"$testDir/$subDir", code = ErrorCode.SemanticError)
             }
         }
     }

@@ -10,24 +10,42 @@ package wacc.backend.codegen
  * instr class with corresponding arguments
 
  */
+sealed trait Formattable {
+    def format(): String
+}
 
-sealed trait Argument {
-    val register: Option[Reg]
-    val immediate: Option[Int]
-    val indirect: Option[Int]
-    val memAccess: Option[Reg]
+sealed trait Argument extends Formattable {
+    // val register: Option[Reg]
+    // val immediate: Option[Int]
+    // val indirect: Option[Int]
+    // val memAccess: Option[Reg]
 }
 
 sealed trait Calculation extends Argument
+case class Immediate(v: Int) extends Argument {
+    def format(): String = s"#$v"
+}
 
-sealed trait Instruction
+sealed trait Instruction extends Formattable
 
-case object Return extends Instruction
-case class Exit() extends Instruction
+case object Return extends Instruction {
+    def format(): String = "ret"
+}
+case object Skip extends Instruction {
+    def format(): String = ""
+}
 
-case class Add(src: Reg, dest: Option[Reg], immediate: Argument) extends Instruction
+case class Exit(arg: Argument) extends Instruction {
+    def format(): String = s"    mov w0, ${arg.format()}\n    bl exit"
+}
 
-case class Label(name: String) extends Instruction
+case class Add(src: Reg, dest: Option[Reg], immediate: Argument) extends Instruction {
+    def format(): String = ""
+}
+
+case class Label(name: String) extends Instruction {
+    def format(): String = ""
+}
 
 // from lecture vid
 enum Reg:
