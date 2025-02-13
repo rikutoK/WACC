@@ -1,13 +1,19 @@
 package wacc
 
 import java.nio.file.{Files, Path, Paths}
+import java.io.{InputStream, OutputStream, File, FileWriter}
+import scala.io.Source
 import scala.jdk.CollectionConverters._
 import scala.util.{Success, Failure}
+import scala.util.control.Breaks._
+import scala.sys.process.stringSeqToProcess
+import scala.collection.mutable.ListBuffer
 
 import parsley.{Result, Success => ParsleySuccess, Failure => ParsleyFailure}
 
-import wacc.frontend.syntax.{parser, Program}
-import wacc.frontend.semantics.SemanticsAnalyzer
+import wacc.frontend.syntax.{parser}
+import wacc.frontend.semantics.{SemanticsAnalyzer}
+import wacc.backend.codegen.{CodeGenerator, format}
 
 def readFile(path: Path): String =
     Files.readString(path)
@@ -29,18 +35,101 @@ def listFilePaths(directory: String): List[Path] = {
     Files.walk(path).iterator().asScala.filter(Files.isRegularFile(_)).toList
 }
 
-def get_compilation_result(filename: String): Int = {
+def get_compilation_result(filename: String): (Option[String], Int) = {
     val parseResult = parser.parseFileFromFilename(filename)
 
     parseResult match
         case Success(ParsleySuccess(program)) =>
             SemanticsAnalyzer.analyze(program) match
-                case Right(_) => SuccessCode
+                case Right(correctProgram) =>
+                    (Some(CodeGenerator.generateAssembly(correctProgram).format()), SuccessCode)
                 case Left(errors) =>
                     println(s"Semantic Errors: ${errors.length}")
-                    ErrorCode.SemanticError
+                    (None, ErrorCode.SemanticError)
         case Success(ParsleyFailure(error)) =>
             println("Syntax Errors")
-            ErrorCode.SyntaxError
+            (None, ErrorCode.SyntaxError)
         case Failure(exception) => throw new AssertionError(exception)
+}
+
+def writeToFile(filename: String, content: String): Unit = {
+    val fw = new FileWriter(new File(filename))
+    fw.write(content)
+    fw.close()
+}
+
+def getFileIO(filename: String): (List[String], String, Int) = {
+    val source = Source.fromFile(filename)
+    val lines = source.getLines()
+
+    var inputs: List[String] = List()
+    val output = ListBuffer[String]()
+    var exitCode: Int = 0
+
+    breakable {
+        while (lines.hasNext) {
+            var line = lines.next()
+            if (line.startsWith("# Input:")) then {
+                inputs = line.strip().split(" ").toList.drop(2)
+            } else if (line.startsWith("# Output:")) then {
+                while (line.contains("#")) {
+                    line = lines.next()
+                    output += line.drop(2)
+                }
+            } else if (line.startsWith("# Exit:")) then {
+                lines.next().drop(2).toIntOption match {
+                    case Some(num) => exitCode = num
+                    case None      => exitCode = 0
+                }
+            } else if (line.startsWith("# Program:")) then {
+                break()
+            }
+        }
+    }
+    source.close()
+
+    (inputs, output.mkString("\n"), exitCode)
+}
+
+object CrossCompiler {
+    def compile(source: String, target: String): Int = {
+        val exitCode = Seq(
+            "aarch64-linux-gnu-gcc",
+            "-o",
+            target,
+            "-z",
+            "noexecstack",
+            "-march=armv8-a",
+            source
+        ).!
+
+        exitCode
+    }
+}
+
+object Qemu {
+    def run(exe: String, inputs: List[String]): (String, Int) = {
+        val process = new ProcessBuilder(
+          "qemu-aarch64",
+          "-L",
+          "/usr/aarch64-linux-gnu/",
+          exe
+        ).redirectErrorStream(true).start()
+
+        val stdin: OutputStream = process.getOutputStream
+        val stdout: InputStream = process.getInputStream
+
+        inputs.foreach(input => {
+            stdin.write(input.getBytes)
+            stdin.flush()
+        })
+        stdin.close()
+
+        val output = scala.io.Source.fromInputStream(stdout).mkString
+        
+        val exitCode = process.waitFor()
+
+        (output, exitCode)
+    }
+
 }

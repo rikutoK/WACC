@@ -7,12 +7,9 @@ import parsley.{Result, Success => ParsleySuccess, Failure => ParsleyFailure}
 
 import wacc.frontend.syntax.{parser, SyntaxError}
 import wacc.frontend.semantics.{SemanticsAnalyzer, Program, SemanticError}
+import wacc.backend.codegen.{CodeGenerator, format}
 
 def main(args: Array[String]): Unit = {
-    def success(msg: String) = {
-        println(msg)
-        sys.exit(0)
-    }
 
     args.headOption match {
         case Some(filename) =>
@@ -21,7 +18,9 @@ def main(args: Array[String]): Unit = {
             parseResult match
                 case Success(ParsleySuccess(program)) =>
                     SemanticsAnalyzer.analyze(program) match
-                        case Right(_) => success("Success")
+                        case Right(correctProgram) =>
+                            println(CodeGenerator.generateAssembly(correctProgram).format())
+                            sys.exit(SuccessCode)
                         case Left(errors) =>
                             errors.toList.foreach(err => println(err.formatWithFilename(filename)))
                             sys.exit(errors.head.errorCode)
