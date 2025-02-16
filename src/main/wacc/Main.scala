@@ -1,6 +1,8 @@
 package wacc
 
 import scala.util.{Success, Failure}
+import java.nio.file.{Files, Paths, Path}
+import java.nio.charset.StandardCharsets
 import cats.data.NonEmptyList
 
 import parsley.{Result, Success => ParsleySuccess, Failure => ParsleyFailure}
@@ -19,7 +21,10 @@ def main(args: Array[String]): Unit = {
                 case Success(ParsleySuccess(program)) =>
                     SemanticsAnalyzer.analyze(program) match
                         case Right(correctProgram) =>
-                            println(CodeGenerator.generateAssembly(correctProgram).format())
+                            val outFile = filename.replaceAll("\\.[^.]*$", "") + ".s"
+                            val path: Path = Paths.get(outFile)
+                            val content = CodeGenerator.generateAssembly(correctProgram).format()
+                            Files.write(path, content.getBytes(StandardCharsets.UTF_8))
                             sys.exit(SuccessCode)
                         case Left(errors) =>
                             errors.toList.foreach(err => println(err.formatWithFilename(filename)))

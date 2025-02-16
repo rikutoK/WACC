@@ -25,7 +25,7 @@ class ValidProgramTest extends AnyFunSpec {
                 assert(parse_result._2 == code)
                 val assembly = parse_result._1 match {
                     case Some(asm) => asm
-                    case None => fail("An assembly should have been produced.")
+                    case None      => fail("An assembly should have been produced.")
                 }
                 // println(assembly)
                 val tempAsm: Path = Files.createTempFile("asm-", ".s")
