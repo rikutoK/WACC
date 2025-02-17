@@ -94,13 +94,13 @@ def getFileIO(filename: String): (List[String], String, Int) = {
 object CrossCompiler {
     def compile(source: String, target: String): Int = {
         val exitCode = Seq(
-            "aarch64-linux-gnu-gcc",
-            "-o",
-            target,
-            "-z",
-            "noexecstack",
-            "-march=armv8-a",
-            source
+          "aarch64-linux-gnu-gcc",
+          "-o",
+          target,
+          "-z",
+          "noexecstack",
+          "-march=armv8-a",
+          source
         ).!
 
         exitCode
@@ -126,10 +126,9 @@ object Qemu {
         stdin.close()
 
         val output = scala.io.Source.fromInputStream(stdout).mkString
-        
+
         val exitCode = process.waitFor()
 
         (output, exitCode)
     }
-
 }

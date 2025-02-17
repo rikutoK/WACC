@@ -47,7 +47,6 @@ case class Imm(v: Int) extends Argument {
     def format(): String = s"#${v}"
 }
 
-
 case class MemImm(r: Reg, v: Imm) extends MemOperand {
     def format(): String = s"[${r}, ${v}]"
 }
@@ -116,17 +115,17 @@ enum Reg extends Argument {
     case XZR extends Reg
 
     def format(): String = this match
-        case FP => "FP"
-        case X0 => "X0"
-        case X1 => "X1"
-        case X2 => "X2"
-        case X3 => "X3"
-        case X4 => "X4"
-        case X5 => "X5"
-        case X6 => "X6"
-        case X7 => "X7"
-        case X8 => "X8"
-        case X9 => "X9"
+        case FP  => "FP"
+        case X0  => "X0"
+        case X1  => "X1"
+        case X2  => "X2"
+        case X3  => "X3"
+        case X4  => "X4"
+        case X5  => "X5"
+        case X6  => "X6"
+        case X7  => "X7"
+        case X8  => "X8"
+        case X9  => "X9"
         case X10 => "X10"
         case X11 => "X11"
         case X12 => "X12"
@@ -146,7 +145,7 @@ enum Reg extends Argument {
         case X26 => "X26"
         case X27 => "X27"
         case X28 => "X28"
-        case LR => "LR"
-        case SP => "SP"
+        case LR  => "LR"
+        case SP  => "SP"
         case XZR => "XZR"
 }

@@ -15,22 +15,24 @@ object CodeGenerator {
     }
 
     private def generateFromStmt(stmt: semantics.Stmt): List[Instruction] = stmt match {
-        case stmt: semantics.Skip => List(codegen.Skip)
+        case stmt: semantics.Skip   => List(codegen.Skip)
         case stmt: semantics.Return => List(codegen.Return)
-        case semantics.Exit(expr) => List(codegen.Exit(generateFromExpr(expr)))
-        case _                 => Nil
+        case semantics.Exit(expr)   => List(codegen.Exit(generateFromExpr(expr)))
+        case _                      => Nil
     }
 
     private def generateFromExpr(expr: semantics.Expr): Argument = expr match {
         case IntL(v) => Immediate(v)
-        case _ => Immediate(0)
+        case _       => Immediate(0)
     }
 }
 
 extension (asms: List[Instruction])
     def format(): String = {
         // TODO: Sort the indentation
-        AsmBase.header ++ AsmBase.mainPush ++ asms.map(_.format()).mkString("\n") ++ "\n" ++ AsmBase.mainPop
+        AsmBase.header ++ AsmBase.mainPush ++ asms
+            .map(_.format())
+            .mkString("\n") ++ "\n" ++ AsmBase.mainPop
     }
 
 object AsmBase {
