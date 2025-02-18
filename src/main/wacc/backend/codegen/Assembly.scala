@@ -31,32 +31,54 @@ case object Skip extends Instruction {
     def format(): String = ""
 }
 
-case class Exit(arg: Argument) extends Instruction {
-    def format(): String = s"    mov w0, ${arg.format()}\n    bl exit"
+case object Exit extends Instruction {
+    def format(): String = " bl exit"
 }
+
+case class Move(dst: Argument, src: Argument) {
+    def format(): String = s"mov ${dst.format()} ${src.format()}"
+}
+
+case class Store(dst: Reg, src: MemOperand) {
+    def format(): String = s"str ${dst.format()} ${src.format()}"
+}
+
+case class Load(dst: Reg, src: MemOperand) {
+    def format(): String = s"ldr ${dst.format()} ${src.format()}"
+}
+
+case class Call(label: Label) {
+    def format(): String = s"bl ${label.format()}"
+}
+
+enum Cond {
+    case EQ, NE, GT, GE, LT, LE
+}
+
+case class Branch(condition: Cond, label: Label)
 
 case class Add(src: Reg, dest: Option[Reg], immediate: Argument) extends Instruction {
     def format(): String = ""
 }
 
 case class Label(name: String) extends Instruction {
-    def format(): String = ""
+    def format(): String = s"$name"
 }
 
 case class Imm(v: Int) extends Argument {
-    def format(): String = s"#${v}"
+    def format(): String = s"#${v.format()}"
 }
 
 case class MemImm(r: Reg, v: Imm) extends MemOperand {
-    def format(): String = s"[${r}, ${v}]"
+    def format(): String = s"[${r.format()}, ${v.format()}]"
 }
 
 case class MemPre(r: Reg, v: Imm) extends MemOperand {
-    def format(): String = s"[${r}, ${v}]!"
+    def format(): String = s"[${r.format()}, ${v.format()}]!"
 }
 
 case class MemPost(r: Reg, v: Imm) extends MemOperand {
-    def format(): String = s"[${r}], ${v}"
+    def format(): String = s"[${r.format()}], ${v.format()}"
 }
 
 // from lecture vid
