@@ -35,19 +35,19 @@ case object Exit extends Instruction {
     def format(): String = " bl exit"
 }
 
-case class Move(dst: Argument, src: Argument) {
+case class Move(dst: Argument, src: Argument) extends Instruction {
     def format(): String = s"mov ${dst.format()} ${src.format()}"
 }
 
-case class Store(dst: Reg, src: MemOperand) {
+case class Store(dst: Reg, src: MemOperand) extends Instruction {
     def format(): String = s"str ${dst.format()} ${src.format()}"
 }
 
-case class Load(dst: Reg, src: MemOperand) {
+case class Load(dst: Reg, src: MemOperand) extends Instruction {
     def format(): String = s"ldr ${dst.format()} ${src.format()}"
 }
 
-case class Call(label: Label) {
+case class Call(label: Label) extends Instruction {
     def format(): String = s"bl ${label.format()}"
 }
 
@@ -55,7 +55,9 @@ enum Cond {
     case EQ, NE, GT, GE, LT, LE
 }
 
-case class Branch(condition: Cond, label: Label)
+case class Branch(condition: Cond, label: Label) extends Instruction {
+    def format(): String = ???
+}
 
 case class Add(src: Reg, dest: Option[Reg], immediate: Argument) extends Instruction {
     def format(): String = ""
@@ -66,7 +68,7 @@ case class Label(name: String) extends Instruction {
 }
 
 case class Imm(v: Int) extends Argument {
-    def format(): String = s"#${v.format()}"
+    def format(): String = s"#${v}"
 }
 
 case class MemImm(r: Reg, v: Imm) extends MemOperand {
