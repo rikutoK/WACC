@@ -27,9 +27,6 @@ sealed trait Instruction extends Formattable
 case object Return extends Instruction {
     def format(): String = "ret"
 }
-case object Skip extends Instruction {
-    def format(): String = ""
-}
 
 case object Exit extends Instruction {
     def format(): String = " bl exit"

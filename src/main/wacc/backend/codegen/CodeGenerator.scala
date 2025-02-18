@@ -21,29 +21,28 @@ object RegisterCtx {
 }
 
 object CodeGenerator {
-    type VarMemMap = mutable.Map[String, Option[Reg]]
+    type VarMemMap = mutable.Map[String, Reg]
     
     def generateAssembly(ast: Program): List[Instruction] = {
         implicit val varToMem: VarMemMap = mutable.Map()
 
-        ast.fs.flatMap(generateFromFun(_, RegisterCtx())) ++ ast.main.toList.flatMap(generateFromStmt(_, RegisterCtx()))
+        ast.fs.flatMap(generateFromFun(_, RegisterCtx())) ++ ListBuffer(Label("main")) ++ ast.main.toList.flatMap(generateFromStmt(_, RegisterCtx()))
     }
 
     private def generateFromFun(fun: Fun, regCtx: RegisterCtx)(implicit varToMem: VarMemMap): ListBuffer[Instruction] = {
-        val Fun(_, name, params, body) = fun
+        val Fun(_, Id(name, _), params, body) = fun
 
         // First set up the regCtx
-        regCtx.callerSavedArgs = RegisterCtx.allCallerSavedArgs.toList
         params.foreach { case Parameter(_, Id(id, _)) =>
             regCtx.callerSavedArgs match {
                 case r :: rs =>
-                    varToMem(id) = Some(r)
+                    varToMem(id) = r
                     regCtx.callerSavedArgs = rs
                 case Nil     => ???
             }
         }
 
-        body.map(generateFromStmt(_, regCtx)).reduce(_ ++= _)
+        body.foldLeft(ListBuffer[Instruction](Label(name)))(_ ++= generateFromStmt(_, regCtx))
     }
 
     private def getNextReg(regCtx: RegisterCtx): Reg = {
