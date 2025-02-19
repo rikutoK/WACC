@@ -10,112 +10,137 @@ package wacc.backend.codegen
  * instr class with corresponding arguments
 
  */
-sealed trait Formattable {
-    def format(): String
+
+// string representation of an object
+sealed trait Representable {
+    def repr(): String
 }
 
-sealed trait Argument extends Formattable
+// gives the repr() padding and newlines.
+sealed trait Formattable extends Representable {
+    val tabs: Int
+    def format(): String = ("\t" * tabs) + repr() + "\n"
+}
+
+sealed trait Argument extends Representable
 sealed trait MemOperand extends Argument
 
-sealed trait Calculation extends Argument
-case class Immediate(v: Int) extends Argument {
-    def format(): String = s"#$v"
+// Instructions
+sealed trait Instruction extends Formattable {
+    val tabs = 1 // default for most instructions
 }
 
-sealed trait Instruction extends Formattable
+case object Data extends Instruction {
+    override val tabs = 0
+    def repr(): String = ".data"
+}
+
+case object Text extends Instruction {
+    override val tabs = 0
+    def repr(): String = ".text"
+}
+
+case class Global(label: Label) extends Instruction {
+    override val tabs = 0
+    def repr(): String = s".global ${label.repr()}"
+}
+
+case class Word(length: Int) extends Instruction {
+    override val tabs = 0
+    def repr(): String = s".word $length"
+}
+
+case class Align(byte: Int) extends Instruction {
+    override val tabs = 0
+    def repr(): String = s".align $byte"
+}
+
+case class StringData(data: String) extends Instruction {
+    def repr(): String = s".asciz \"$data\""
+}
+
+case class Address(dst: Reg, label: Label) extends Instruction {
+    def repr(): String = s"adr ${dst.repr()}, ${label.repr()}"
+}
 
 case object Return extends Instruction {
-    def format(): String = "ret"
+    def repr(): String = "ret"
 }
 
 case object Exit extends Instruction {
-    def format(): String = " bl exit"
+    def repr(): String = "bl exit"
 }
 
 case class Move(dst: Argument, src: Argument) extends Instruction {
-    def format(): String = s"mov ${dst.format()} ${src.format()}"
+    def repr(): String = s"mov ${dst.repr()} ${src.repr()}"
 }
 
 case class Store(dst: Reg, src: MemOperand) extends Instruction {
-    def format(): String = s"str ${dst.format()} ${src.format()}"
+    def repr(): String = s"str ${dst.repr()} ${src.repr()}"
 }
 
 case class Load(dst: Reg, src: MemOperand) extends Instruction {
-    def format(): String = s"ldr ${dst.format()} ${src.format()}"
+    def repr(): String = s"ldr ${dst.repr()} ${src.repr()}"
+}
+
+case class LoadPair(dst1: Reg, dst2: Reg, addr: MemOperand) extends Instruction {
+    def repr(): String = s"ldp ${dst1.repr()}, ${dst2.repr()}, ${addr.repr()}"
+}
+
+case class StorePair(src1: Reg, src2: Reg, addr: MemOperand) extends Instruction {
+    def repr(): String = s"stp ${src1.repr()}, ${src2.repr()}, ${addr.repr()}"
 }
 
 case class Call(label: Label) extends Instruction {
-    def format(): String = s"bl ${label.format()}"
+    def repr(): String = s"bl ${label.repr()}"
 }
 
 enum Cond {
     case EQ, NE, GT, GE, LT, LE
+
+    def repr(): String = this.toString().toLowerCase()
 }
 
-case class Branch(condition: Cond, label: Label) extends Instruction {
-    def format(): String = ???
+case class Branch(label: Label, condition: Option[Cond] = None) extends Instruction {
+    def repr(): String = condition match {
+        case Some(c) => s"b.${c.repr()} ${label.repr()}"
+        case None    => s"b ${label.repr()}"
+    }
 }
 
 case class Add(src: Reg, dest: Option[Reg], immediate: Argument) extends Instruction {
-    def format(): String = ""
+    def repr(): String = ""
 }
 
-case class Label(name: String) extends Instruction {
-    def format(): String = s"$name"
+case class CreateLabel(label: Label) extends Instruction {
+    override val tabs: Int = 0
+    def repr(): String = s"${label.repr()}:"
 }
 
+// Arguments
 case class Imm(v: Int) extends Argument {
-    def format(): String = s"#${v}"
+    def repr(): String = s"#$v"
 }
 
 case class MemImm(r: Reg, v: Imm) extends MemOperand {
-    def format(): String = s"[${r.format()}, ${v.format()}]"
+    def repr(): String = s"[${r.repr()}, ${v.repr()}]"
 }
 
 case class MemPre(r: Reg, v: Imm) extends MemOperand {
-    def format(): String = s"[${r.format()}, ${v.format()}]!"
+    def repr(): String = s"[${r.repr()}, ${v.repr()}]!"
 }
 
 case class MemPost(r: Reg, v: Imm) extends MemOperand {
-    def format(): String = s"[${r.format()}], ${v.format()}"
+    def repr(): String = s"[${r.repr()}], ${v.repr()}"
+}
+
+case class Label(name: String, local: Boolean = false) extends Argument {
+    def repr(): String = if local then s".L.$name" else name
 }
 
 // from lecture vid
 sealed trait Reg extends Argument {
-    def format(): String = this match
-        case FP  => "FP"
-        case X0  => "X0"
-        case X1  => "X1"
-        case X2  => "X2"
-        case X3  => "X3"
-        case X4  => "X4"
-        case X5  => "X5"
-        case X6  => "X6"
-        case X7  => "X7"
-        case X8  => "X8"
-        case X9  => "X9"
-        case X10 => "X10"
-        case X11 => "X11"
-        case X12 => "X12"
-        case X13 => "X13"
-        case X14 => "X14"
-        case X15 => "X15"
-        case X16 => "X16"
-        case X17 => "X17"
-        case X18 => "X18"
-        case X19 => "X19"
-        case X20 => "X20"
-        case X21 => "X21"
-        case X22 => "X22"
-        case X23 => "X23"
-        case X24 => "X24"
-        case X25 => "X25"
-        case X26 => "X26"
-        case X27 => "X27"
-        case X28 => "X28"
-        case LR  => "LR"
-        case SP  => "SP"
-        case XZR => "XZR"
+    def repr(): String = this.toString().toLowerCase()
 }
 
 // argument - caller

@@ -9,7 +9,7 @@ import parsley.{Result, Success => ParsleySuccess, Failure => ParsleyFailure}
 
 import wacc.frontend.syntax.{parser, SyntaxError}
 import wacc.frontend.semantics.{SemanticsAnalyzer, Program, SemanticError}
-import wacc.backend.codegen.{CodeGenerator, format}
+import wacc.backend.codegen.{CodeGenerator}
 
 def main(args: Array[String]): Unit = {
 
@@ -24,7 +24,10 @@ def main(args: Array[String]): Unit = {
                             val path: Path = Paths.get(filename)
                             val outFile = path.getFileName().toString.split("\\.")(0) + ".s"
                             val outPath: Path = Paths.get(outFile)
-                            val content = CodeGenerator.generateAssembly(correctProgram).format()
+                            val content: String = CodeGenerator
+                                .generateAssembly(correctProgram)
+                                .map(_.format())
+                                .mkString
                             Files.write(outPath, content.getBytes(StandardCharsets.UTF_8))
                             sys.exit(SuccessCode)
                         case Left(errors) =>
