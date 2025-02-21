@@ -138,9 +138,28 @@ case class Label(name: String, local: Boolean = false) extends Argument {
     def repr(): String = if local then s".L.$name" else name
 }
 
+sealed trait Mem extends Argument
+
 // from lecture vid
-sealed trait Reg extends Argument {
+sealed trait Reg extends Mem {
     def repr(): String = this.toString().toLowerCase()
+}
+
+// represents a memory location in the stack
+// Needs to be loaded into a register to use
+trait StackMem extends Mem {
+    val stackOffset: Int 
+
+    def calcLocation: String = {
+        val offset = 64 * stackOffset
+        s"[${FP.repr()}, #-${offset}]"
+    }
+
+    def repr(): String = calcLocation
+}
+
+case class stackMem(_stackOffset: Int) extends StackMem {
+    override val stackOffset = _stackOffset
 }
 
 // argument - caller

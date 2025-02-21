@@ -45,9 +45,11 @@ case object ReadInt extends PredefinedFun {
 }
 
 object CodeGenerator {
-    type VarMemMap = mutable.Map[String, Reg]
+    type VarMemMap = mutable.Map[String, Mem]
     type StringMap = mutable.Map[Label, String]
     type PredefinedFuns = mutable.Set[PredefinedFun]
+
+    var curStackOffset: Int = 0
 
     def generateAssembly(ast: Program): List[Instruction] = {
         implicit val varToMem: VarMemMap = mutable.Map()
@@ -96,9 +98,46 @@ object CodeGenerator {
         )
     }
 
-    private def getNextReg(regCtx: RegisterCtx): Reg = {
-        ???
+    private def getNextReg(regCtx: RegisterCtx)(implicit varToMem: VarMemMap): (Reg, ListBuffer[Instruction]) = {
+        regCtx.callerSavedGeneral match {
+            case r :: rs =>
+                regCtx.callerSavedArgs = rs
+                (r, ListBuffer())
+            case Nil => regCtx.calleeSaved match {
+                case r :: rs =>
+                    regCtx.calleeSaved = rs
+                    (r, ListBuffer())
+                case Nil => freeRegs(regCtx)
+            }
+        }
+    }
 
+    // Push all the registers in use (aside from arguments) to the stack
+    private def freeRegs(regCtx: RegisterCtx)(implicit varToMem: VarMemMap): (Reg, ListBuffer[Instruction]) = {
+
+        var instr: ListBuffer[Instruction] = ListBuffer()
+        var tempMem: stackMem = stackMem(curStackOffset)
+        var variableName: String = ""
+
+        for (r <- regCtx.callerSavedGeneral) {
+            instr += Store(r, MemPre(SP, Imm(-16)))
+            tempMem =  stackMem(curStackOffset)
+            variableName = varToMem.collect{ case (k, v) if v == r => k }.head
+            varToMem.update(variableName, tempMem.copy())
+            curStackOffset += 16
+            regCtx.callerSavedGeneral = regCtx.callerSavedGeneral :+ r
+        }
+
+        for (r <- regCtx.calleeSaved) {
+            instr += Store(r, MemPre(SP, Imm(-16)))
+            tempMem =  stackMem(curStackOffset)
+            variableName = varToMem.collect{ case (k, v) if v == r => k }.head
+            varToMem.update(variableName, tempMem.copy())
+            curStackOffset += 16
+            regCtx.calleeSaved = regCtx.calleeSaved :+ r
+        }
+        
+        return (getNextReg(regCtx)._1, instr)
     }
 
     private def generateFromStmt(stmt: semantics.Stmt, regCtx: RegisterCtx)(implicit
@@ -110,21 +149,21 @@ object CodeGenerator {
         case semantics.VarDeclaration(_type, name, value) => ListBuffer()
         case semantics.Assign(target, value)              => ListBuffer()
         case semantics.Read(target) =>
-            val retReg = getNextReg(regCtx)
+            val (retReg, instr) = getNextReg(regCtx)
             target.semType match {
                 case IntST =>
                     predefinedFuns += ReadInt
-                    generateFromLValue(target, retReg, regCtx) ++ ListBuffer(Call(ReadInt.label))
+                    instr ++ generateFromLValue(target, retReg, regCtx) ++ ListBuffer(Call(ReadInt.label))
                 case CharST => ???
                 case _      => ???
             }
         case semantics.Free(expr) => ListBuffer()
         case semantics.Return(expr) =>
-            val target = getNextReg(regCtx)
-            generateFromExpr(expr, target, regCtx) ++ ListBuffer(Move(X0, target), codegen.Return)
+            val (target, instr) = getNextReg(regCtx)
+            instr ++ generateFromExpr(expr, target, regCtx) ++ ListBuffer(Move(X0, target), codegen.Return)
         case semantics.Exit(expr) =>
-            val target = getNextReg(regCtx)
-            generateFromExpr(expr, target, regCtx) ++ ListBuffer(Move(X0, target), codegen.Exit)
+            val (target, instr) = getNextReg(regCtx)
+            instr ++ generateFromExpr(expr, target, regCtx) ++ ListBuffer(Move(X0, target), codegen.Exit)
         case semantics.Print(ln, expr)        => ListBuffer()
         case semantics.If(cond, thenB, elseB) => ListBuffer()
         case semantics.While(cond, body)      => ListBuffer()

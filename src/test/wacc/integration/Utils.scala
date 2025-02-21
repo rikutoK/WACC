@@ -13,7 +13,7 @@ import parsley.{Result, Success => ParsleySuccess, Failure => ParsleyFailure}
 
 import wacc.frontend.syntax.{parser}
 import wacc.frontend.semantics.{SemanticsAnalyzer}
-import wacc.backend.codegen.{CodeGenerator, format}
+import wacc.backend.codegen.{CodeGenerator}
 
 def readFile(path: Path): String =
     Files.readString(path)
@@ -42,7 +42,7 @@ def get_compilation_result(filename: String): (Option[String], Int) = {
         case Success(ParsleySuccess(program)) =>
             SemanticsAnalyzer.analyze(program) match
                 case Right(correctProgram) =>
-                    (Some(CodeGenerator.generateAssembly(correctProgram).format()), SuccessCode)
+                    (Some(CodeGenerator.generateAssembly(correctProgram).map(_.format()).mkString("\n")), SuccessCode)
                 case Left(errors) =>
                     println(s"Semantic Errors: ${errors.length}")
                     (None, ErrorCode.SemanticError)
