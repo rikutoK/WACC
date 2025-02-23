@@ -40,7 +40,7 @@ case object Text extends Instruction {
     def repr(): String = ".text"
 }
 
-case class Global(label: Label) extends Instruction {
+case class Global(label: GlobalLabel) extends Instruction {
     override val tabs = 0
     def repr(): String = s".global ${label.repr()}"
 }
@@ -91,7 +91,7 @@ case class StorePair(src1: Reg, src2: Reg, addr: MemOperand) extends Instruction
     def repr(): String = s"stp ${src1.repr()}, ${src2.repr()}, ${addr.repr()}"
 }
 
-case class Call(label: Label) extends Instruction {
+case class Call(label: FunLabel) extends Instruction {
     def repr(): String = s"bl ${label.repr()}"
 }
 
@@ -101,7 +101,7 @@ enum Cond {
     def repr(): String = this.toString().toLowerCase()
 }
 
-case class Branch(label: Label, condition: Option[Cond] = None) extends Instruction {
+case class Branch(label: Branchable, condition: Option[Cond] = None) extends Instruction {
     def repr(): String = condition match {
         case Some(c) => s"b.${c.repr()} ${label.repr()}"
         case None    => s"b ${label.repr()}"
@@ -112,7 +112,7 @@ case class Add(src: Reg, dest: Option[Reg], immediate: Argument) extends Instruc
     def repr(): String = ""
 }
 
-case class CreateLabel(label: Label) extends Instruction {
+case class DefLabel(label: Label) extends Instruction {
     override val tabs: Int = 0
     def repr(): String = s"${label.repr()}:"
 }
@@ -134,8 +134,44 @@ case class MemPost(r: Reg, v: Imm) extends MemOperand {
     def repr(): String = s"[${r.repr()}], ${v.repr()}"
 }
 
-case class Label(name: String, local: Boolean = false) extends Argument {
-    def repr(): String = if local then s".L.$name" else name
+sealed trait Label extends Argument {
+    val name: String
+    override def repr(): String = name
+}
+
+sealed trait Branchable extends Label
+sealed trait FunLabel extends Branchable
+
+case class BranchLabel private (name: String) extends Branchable
+object BranchLabel {
+    def apply()(implicit ctx: BranchCtx): BranchLabel = {
+        val label = BranchLabel(s".L${ctx.counter}")
+        ctx.counter += 1
+        label
+    }
+}
+
+case class LocalLabel private (name: String) extends FunLabel
+object LocalLabel {
+    def apply(name: String): LocalLabel = LocalLabel(s"wacc_$name")
+}
+
+case class StrLabel private (name: String) extends Label
+object StrLabel {
+    def apply(literal: String)(implicit ctx: StringLabelCtx): StrLabel =
+        ctx.getOrElseUpdate(literal, new StrLabel(s".L._${ctx.scope}_str${ctx.size}"))
+}
+
+case class GlobalLabel(name: String) extends FunLabel
+object GlobalLabel {
+    val main = GlobalLabel("main")
+    val scanf = GlobalLabel("scanf")
+    val free = GlobalLabel("free")
+}
+
+case class PredefinedLabel private (name: String) extends FunLabel
+object PredefinedLabel {
+    def apply(name: String): PredefinedLabel = PredefinedLabel(s"_$name")
 }
 
 sealed trait Mem extends Argument
@@ -148,7 +184,7 @@ sealed trait Reg extends Mem {
 // represents a memory location in the stack
 // Needs to be loaded into a register to use
 trait StackMem extends Mem {
-    val stackOffset: Int 
+    val stackOffset: Int
 
     def calcLocation: String = {
         val offset = 64 * stackOffset
