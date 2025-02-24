@@ -87,15 +87,15 @@ case class Move(dst: Argument, src: Argument) extends Instruction {
 object Move {
     /* Move can only hold 16 bit immediates so shifts must be used for large values */
     def moveImmediate(imm: Int, dst: Reg): ListBuffer[Instruction] = {
-        val upperMask = 0xFFFF0000
-        val lowerMask = 0x0000FFFF
+        val upperMask = 0xffff0000
+        val lowerMask = 0x0000ffff
 
         if ((imm & upperMask) == 0) {
             ListBuffer(Move(dst, Imm(imm & lowerMask)))
         } else {
             ListBuffer(
-                MoveWithZero(dst, Imm((imm & lowerMask) >> 16), Some(LogicalShiftLeft(Imm(16)))),
-                MoveWithKeep(dst, Imm(imm & upperMask), None)
+              MoveWithZero(dst, Imm((imm & lowerMask) >> 16), Some(LogicalShiftLeft(Imm(16)))),
+              MoveWithKeep(dst, Imm(imm & upperMask), None)
             )
         }
     }
@@ -139,6 +139,16 @@ case class StorePair(src1: Reg, src2: Reg, addr: MemOperand) extends Instruction
     def repr(): String = s"stp ${src1.repr()}, ${src2.repr()}, ${addr.repr()}"
 }
 
+object Push {
+    def apply(reg: Reg): StorePair = StorePair(reg, XZR, MemPre(SP, Imm(16)))
+    def apply(reg1: Reg, reg2: Reg): StorePair = StorePair(reg1, reg2, MemPre(SP, Imm(16)))
+}
+
+object Pop {
+    def apply(reg: Reg): LoadPair = LoadPair(reg, XZR, MemPost(SP, Imm(16)))
+    def apply(reg1: Reg, reg2: Reg): LoadPair = LoadPair(reg1, reg2, MemPost(SP, Imm(16)))
+}
+
 case class Call(label: FunLabel) extends Instruction {
     def repr(): String = s"bl ${label.repr()}"
 }
@@ -162,8 +172,8 @@ case class Add private (dest: Reg, op1: Reg, op2: Argument) extends Instruction 
 object Add {
     def apply(dest: Reg, op1: Reg, op2: Argument): ListBuffer[Instruction] = {
         ListBuffer(
-            new Add(dest, op1, op2),
-            Branch(???, Some(Cond.VS)) // TODO: Branch to overflow handler
+          new Add(dest, op1, op2),
+          Branch(???, Some(Cond.VS)) // TODO: Branch to overflow handler
         )
     }
 }
@@ -187,7 +197,7 @@ object Imm {
 }
 
 case class MemImm(r: Reg, v: Option[Imm] = None) extends MemOperand {
-    def repr(): String = 
+    def repr(): String =
         s"[${r.repr()}${v.map(s => s", ${s.repr()}").getOrElse("")}]"
 }
 
@@ -198,8 +208,6 @@ case class MemPre(r: Reg, v: Imm) extends MemOperand {
 case class MemPost(r: Reg, v: Imm) extends MemOperand {
     def repr(): String = s"[${r.repr()}], ${v.repr()}"
 }
-
-
 
 sealed trait Label extends Argument {
     val name: String
