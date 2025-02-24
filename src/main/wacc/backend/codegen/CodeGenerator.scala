@@ -6,7 +6,6 @@ import scala.collection.mutable.ListBuffer
 import wacc.frontend.{semantics}
 import wacc.frontend.semantics.*
 import wacc.backend.{codegen}
-import wacc.backend.codegen.Instruction
 
 class RegisterCtx() {
     var callerSavedArgs = List[Reg](X0, X1, X2, X3, X4, X5, X6, X7)
@@ -265,13 +264,20 @@ object CodeGenerator {
         predefinedFuns: PredefinedFuns,
         branchCtx: BranchCtx
     ): ListBuffer[Instruction] = expr match {
-        case semantics.IntL(v)                         => ListBuffer()
-        case semantics.BoolL(v)                        => ListBuffer()
-        case semantics.CharL(v)                        => ListBuffer()
-        case semantics.StringL(v)                      => ListBuffer()
+        case semantics.IntL(v)  => Move.moveImmediate(v, retReg)
+        case semantics.BoolL(v) => ListBuffer(Move(retReg, Imm(v)))
+        case semantics.CharL(v) => ListBuffer(Move(retReg, Imm(v.toInt)))
+        case semantics.StringL(v) => {
+            val label = StrLabel(v)
+            // Get the page bytes of the label and add the offset of the address
+            ListBuffer(AdressPage(retReg, label)) ++
+            codegen.Add(retReg, retReg, Lower12Bits(label))
+        }
         case semantics.NullPair(t)                     => ListBuffer()
         case semantics.Id(v, _type)                    => ListBuffer()
         case semantics.ArrayElem(ref, indecies, _type) => ListBuffer()
+        case expr: semantics.UnOpApp  => ???
+        case expr: semantics.BinOpApp => ???
     }
 
     private def generateFromLValue(lvalue: semantics.LValue, retReg: Reg)(implicit

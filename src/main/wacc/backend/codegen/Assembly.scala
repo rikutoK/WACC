@@ -1,4 +1,6 @@
 package wacc.backend.codegen
+
+import scala.collection.mutable.ListBuffer
 /*
 
  * enum class for registers
@@ -24,6 +26,10 @@ sealed trait Formattable extends Representable {
 
 sealed trait Argument extends Representable
 sealed trait MemOperand extends Argument
+
+sealed trait Shift extends Representable {
+    val imm: Imm
+}
 
 // Instructions
 sealed trait Instruction extends Formattable {
@@ -63,6 +69,10 @@ case class Address(dst: Reg, label: Label) extends Instruction {
     def repr(): String = s"adr ${dst.repr()}, ${label.repr()}"
 }
 
+case class AdressPage(dst: Reg, label: Label) extends Instruction {
+    def repr(): String = s"adrp ${dst.repr()}, ${label.repr()}"
+}
+
 case object Return extends Instruction {
     def repr(): String = "ret"
 }
@@ -72,15 +82,49 @@ case object Exit extends Instruction {
 }
 
 case class Move(dst: Argument, src: Argument) extends Instruction {
-    def repr(): String = s"mov ${dst.repr()} ${src.repr()}"
+    def repr(): String = s"mov ${dst.repr()}, ${src.repr()}"
+}
+object Move {
+    /* Move can only hold 16 bit immediates so shifts must be used for large values */
+    def moveImmediate(imm: Int, dst: Reg): ListBuffer[Instruction] = {
+        val upperMask = 0xFFFF0000
+        val lowerMask = 0x0000FFFF
+
+        if ((imm & upperMask) == 0) {
+            ListBuffer(Move(dst, Imm(imm & lowerMask)))
+        } else {
+            ListBuffer(
+                MoveWithZero(dst, Imm((imm & lowerMask) >> 16), Some(LogicalShiftLeft(Imm(16)))),
+                MoveWithKeep(dst, Imm(imm & upperMask), None)
+            )
+        }
+    }
+}
+
+case class LogicalShiftLeft(val imm: Imm) extends Shift {
+    override def repr(): String = s"LSL ${imm.repr()}"
+}
+
+case class MoveWithZero(dst: Argument, src: Argument, shift: Option[Shift]) extends Instruction {
+    def repr(): String = {
+        val shiftAsm = shift.map(s => s", ${s.repr()}").getOrElse("")
+        s"movk ${dst.repr()}, ${src.repr()}$shiftAsm"
+    }
+}
+
+case class MoveWithKeep(dst: Argument, src: Argument, shift: Option[Shift]) extends Instruction {
+    def repr(): String = {
+        val shiftAsm = shift.map(s => s", ${s.repr()}").getOrElse("")
+        s"movk ${dst.repr()}, ${src.repr()}$shiftAsm"
+    }
 }
 
 case class Store(dst: Reg, src: MemOperand) extends Instruction {
-    def repr(): String = s"str ${dst.repr()} ${src.repr()}"
+    def repr(): String = s"str ${dst.repr()}, ${src.repr()}"
 }
 
 case class Load(dst: Reg, src: MemOperand) extends Instruction {
-    def repr(): String = s"ldr ${dst.repr()} ${src.repr()}"
+    def repr(): String = s"ldr ${dst.repr()}, ${src.repr()}"
 }
 
 case class LoadPair(dst1: Reg, dst2: Reg, addr: MemOperand) extends Instruction {
@@ -96,7 +140,7 @@ case class Call(label: FunLabel) extends Instruction {
 }
 
 enum Cond {
-    case EQ, NE, GT, GE, LT, LE
+    case EQ, NE, GT, GE, LT, LE, VS
 
     def repr(): String = this.toString().toLowerCase()
 }
@@ -108,8 +152,16 @@ case class Branch(label: Branchable, condition: Option[Cond] = None) extends Ins
     }
 }
 
-case class Add(src: Reg, dest: Option[Reg], immediate: Argument) extends Instruction {
-    def repr(): String = ""
+case class Add private (dest: Reg, op1: Reg, op2: Argument) extends Instruction {
+    def repr(): String = s"add ${dest.repr()}, ${op1.repr()}, ${op2.repr()}"
+}
+object Add {
+    def apply(dest: Reg, op1: Reg, op2: Argument): ListBuffer[Instruction] = {
+        ListBuffer(
+            new Add(dest, op1, op2),
+            Branch(???, Some(Cond.VS)) // TODO: Branch to overflow handler
+        )
+    }
 }
 
 case class DefLabel(label: Label) extends Instruction {
@@ -120,6 +172,9 @@ case class DefLabel(label: Label) extends Instruction {
 // Arguments
 case class Imm(v: Int) extends Argument {
     def repr(): String = s"#$v"
+}
+object Imm {
+    def apply(b: Boolean): Imm = Imm(if (b) 1 else 0)
 }
 
 case class MemImm(r: Reg, v: Imm) extends MemOperand {
@@ -134,9 +189,15 @@ case class MemPost(r: Reg, v: Imm) extends MemOperand {
     def repr(): String = s"[${r.repr()}], ${v.repr()}"
 }
 
+
+
 sealed trait Label extends Argument {
     val name: String
     override def repr(): String = name
+}
+
+case class Lower12Bits(label: Label) extends Label {
+    val name = s":lo12:${label.repr()}"
 }
 
 sealed trait Branchable extends Label
