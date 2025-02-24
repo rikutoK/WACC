@@ -232,7 +232,7 @@ object CodeGenerator {
             generateStmtFromSingleArg(expr, generateFromExpr, codegen.Return)
         case semantics.Exit(expr) => generateStmtFromSingleArg(expr, generateFromExpr, codegen.Exit)
         case semantics.Print(ln, expr) => {
-            val fun: PredefinedFun = (ln, expr.semType: @unchecked) match {
+            val fun: PredefinedFun = ((ln, expr.semType): @unchecked) match {
                 case (true, IntST)     => PrintlnInt
                 case (false, IntST)    => PrintInt
                 case (true, StringST)  => PrintlnString
@@ -264,9 +264,9 @@ object CodeGenerator {
         predefinedFuns: PredefinedFuns,
         branchCtx: BranchCtx
     ): ListBuffer[Instruction] = expr match {
-        case semantics.IntL(v)  => Move.moveImmediate(v, retReg)
-        case semantics.BoolL(v) => ListBuffer(Move(retReg, Imm(v)))
-        case semantics.CharL(v) => ListBuffer(Move(retReg, Imm(v.toInt)))
+        case semantics.IntL(i)  => Move.moveImmediate(i, retReg)
+        case semantics.BoolL(b) => ListBuffer(Move(retReg, Imm(b)))
+        case semantics.CharL(c) => ListBuffer(Move(retReg, Imm(c)))
         case semantics.StringL(v) => {
             val label = StrLabel(v)
             // Get the page bytes of the label and add the offset of the address
@@ -276,8 +276,8 @@ object CodeGenerator {
         case semantics.NullPair(t)                     => ListBuffer()
         case semantics.Id(v, _type)                    => ListBuffer()
         case semantics.ArrayElem(ref, indecies, _type) => ListBuffer()
-        case expr: semantics.UnOpApp  => ???
-        case expr: semantics.BinOpApp => ???
+        case expr: semantics.UnOpApp  => generateFromUnOpApp(expr, retReg)
+        case expr: semantics.BinOpApp => generateFromBinOpApp(expr, retReg)
     }
 
     private def generateFromLValue(lvalue: semantics.LValue, retReg: Reg)(implicit
@@ -336,11 +336,18 @@ object CodeGenerator {
         strLabelCtx: StringLabelCtx,
         predefinedFuns: PredefinedFuns,
         branchCtx: BranchCtx
-    ): ListBuffer[Instruction] = unOp match {
-        case semantics.Not(arg, _type) => ListBuffer()
-        case semantics.Neg(arg, _type) => ListBuffer()
-        case semantics.Len(arg, _type) => ListBuffer()
-        case semantics.Ord(arg, _type) => ListBuffer()
-        case semantics.Chr(arg, _type) => ListBuffer()
+    ): ListBuffer[Instruction] = {
+        val argInstrs = generateFromExpr(unOp.arg, retReg)
+
+        val unOpInstrs = unOp match {
+            case _:semantics.Not => ListBuffer(EOR(retReg, retReg, Imm(1)))
+            case _:semantics.Neg => ListBuffer(MoveNot(retReg, retReg))
+            // Array size stored in the header of the pointer
+            case _:semantics.Len => ListBuffer(Load(retReg, MemImm(retReg)))
+            // No-op becuase chars and int are stores in the same way internally
+            case _:(semantics.Ord | semantics.Chr) => ListBuffer.empty
+        }
+
+        argInstrs ++ unOpInstrs
     }
 }

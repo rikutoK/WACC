@@ -119,6 +119,10 @@ case class MoveWithKeep(dst: Argument, src: Argument, shift: Option[Shift]) exte
     }
 }
 
+case class MoveNot(dst: Reg, src: Reg) extends Instruction {
+    def repr(): String = s"mvn ${dst.repr()}, ${src.repr()}"
+}
+
 case class Store(dst: Reg, src: MemOperand) extends Instruction {
     def repr(): String = s"str ${dst.repr()}, ${src.repr()}"
 }
@@ -164,6 +168,10 @@ object Add {
     }
 }
 
+case class EOR(dest: Reg, op1: Reg, op2: Argument) extends Instruction {
+    def repr(): String = s"eor ${dest.repr()}, ${op1.repr()}, ${op2.repr()}"
+}
+
 case class DefLabel(label: Label) extends Instruction {
     override val tabs: Int = 0
     def repr(): String = s"${label.repr()}:"
@@ -175,10 +183,12 @@ case class Imm(v: Int) extends Argument {
 }
 object Imm {
     def apply(b: Boolean): Imm = Imm(if (b) 1 else 0)
+    def apply(c: Character): Imm = Imm(c.toInt)
 }
 
-case class MemImm(r: Reg, v: Imm) extends MemOperand {
-    def repr(): String = s"[${r.repr()}, ${v.repr()}]"
+case class MemImm(r: Reg, v: Option[Imm] = None) extends MemOperand {
+    def repr(): String = 
+        s"[${r.repr()}${v.map(s => s", ${s.repr()}").getOrElse("")}]"
 }
 
 case class MemPre(r: Reg, v: Imm) extends MemOperand {
