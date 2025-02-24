@@ -94,8 +94,8 @@ object Move {
             ListBuffer(Move(dst, Imm(imm & lowerMask)))
         } else {
             ListBuffer(
-              MoveWithZero(dst, Imm((imm & lowerMask) >> 16), Some(LogicalShiftLeft(Imm(16)))),
-              MoveWithKeep(dst, Imm(imm & upperMask), None)
+              MoveWithZero(dst, Imm((imm & lowerMask) >> 16), LogicalShiftLeft(Imm(16))),
+              MoveWithKeep(dst, Imm(imm & upperMask))
             )
         }
     }
@@ -105,18 +105,32 @@ case class LogicalShiftLeft(val imm: Imm) extends Shift {
     override def repr(): String = s"LSL ${imm.repr()}"
 }
 
-case class MoveWithZero(dst: Argument, src: Argument, shift: Option[Shift]) extends Instruction {
+case class MoveWithZero private (dst: Argument, src: Argument, shift: Option[Shift])
+    extends Instruction {
     def repr(): String = {
         val shiftAsm = shift.map(s => s", ${s.repr()}").getOrElse("")
         s"movk ${dst.repr()}, ${src.repr()}$shiftAsm"
     }
 }
+object MoveWithZero {
+    def apply(dst: Argument, src: Argument, shift: Shift): MoveWithZero =
+        MoveWithZero(dst, src, Some(shift))
+    def apply(dst: Argument, src: Argument): MoveWithZero =
+        MoveWithZero(dst, src, None)
+}
 
-case class MoveWithKeep(dst: Argument, src: Argument, shift: Option[Shift]) extends Instruction {
+case class MoveWithKeep private (dst: Argument, src: Argument, shift: Option[Shift])
+    extends Instruction {
     def repr(): String = {
         val shiftAsm = shift.map(s => s", ${s.repr()}").getOrElse("")
         s"movk ${dst.repr()}, ${src.repr()}$shiftAsm"
     }
+}
+object MoveWithKeep {
+    def apply(dst: Argument, src: Argument, shift: Shift): MoveWithKeep =
+        MoveWithKeep(dst, src, Some(shift))
+    def apply(dst: Argument, src: Argument): MoveWithKeep =
+        MoveWithKeep(dst, src, None)
 }
 
 case class MoveNot(dst: Reg, src: Reg) extends Instruction {
@@ -166,13 +180,25 @@ case class Branch(label: Branchable, condition: Option[Cond] = None) extends Ins
     }
 }
 
-case class Add private (dest: Reg, op1: Reg, op2: Argument) extends Instruction {
+case class Add(dest: Reg, op1: Reg, op2: Argument) extends Instruction {
     def repr(): String = s"add ${dest.repr()}, ${op1.repr()}, ${op2.repr()}"
 }
-object Add {
+object AddWithOverFlow {
     def apply(dest: Reg, op1: Reg, op2: Argument): ListBuffer[Instruction] = {
         ListBuffer(
-          new Add(dest, op1, op2),
+          Add(dest, op1, op2),
+          Branch(???, Some(Cond.VS)) // TODO: Branch to overflow handler
+        )
+    }
+}
+
+case class Sub(dest: Reg, op1: Reg, op2: Argument) extends Instruction {
+    def repr(): String = s"sub ${dest.repr()}, ${op1.repr()}, ${op2.repr()}"
+}
+object SubWithOverFlow {
+    def apply(dest: Reg, op1: Reg, op2: Argument): ListBuffer[Instruction] = {
+        ListBuffer(
+          Sub(dest, op1, op2),
           Branch(???, Some(Cond.VS)) // TODO: Branch to overflow handler
         )
     }
@@ -196,9 +222,13 @@ object Imm {
     def apply(c: Character): Imm = Imm(c.toInt)
 }
 
-case class MemImm(r: Reg, v: Option[Imm] = None) extends MemOperand {
+case class MemImm private (r: Reg, v: Option[Imm]) extends MemOperand with Mem {
     def repr(): String =
         s"[${r.repr()}${v.map(s => s", ${s.repr()}").getOrElse("")}]"
+}
+object MemImm {
+    def apply(r: Reg, v: Imm): MemImm = MemImm(r, Some(v))
+    def apply(r: Reg): MemImm = MemImm(r, None)
 }
 
 case class MemPre(r: Reg, v: Imm) extends MemOperand {
@@ -258,23 +288,6 @@ sealed trait Mem extends Argument
 // from lecture vid
 sealed trait Reg extends Mem {
     def repr(): String = this.toString().toLowerCase()
-}
-
-// represents a memory location in the stack
-// Needs to be loaded into a register to use
-trait StackMem extends Mem {
-    val stackOffset: Int
-
-    def calcLocation: String = {
-        val offset = 64 * stackOffset
-        s"[${FP.repr()}, #-${offset}]"
-    }
-
-    def repr(): String = calcLocation
-}
-
-case class stackMem(_stackOffset: Int) extends StackMem {
-    override val stackOffset = _stackOffset
 }
 
 // argument - caller

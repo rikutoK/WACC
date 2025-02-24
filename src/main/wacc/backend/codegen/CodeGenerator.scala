@@ -108,7 +108,6 @@ object CodeGenerator {
     var curStackOffset: Int = 0
 
     def generateAssembly(ast: Program): List[Instruction] = {
-        implicit val varToMem: VarMemMap = mutable.Map()
         implicit val strLabelCtx: StringLabelCtx = StringLabelCtx()
         implicit val predefinedFuns: PredefinedFuns = mutable.Set()
         implicit val branchCtx: BranchCtx = BranchCtx()
@@ -118,14 +117,17 @@ object CodeGenerator {
 
         // Generate main
         implicit val regCtx: RegisterCtx = RegisterCtx()
+        implicit val varToMem: VarMemMap = mutable.Map()
+        val offset: Int = mapVarToMem(ast.main)
 
         val prologue = List(
           Align(4),
           Text,
           Global(GlobalLabel.main),
           DefLabel(GlobalLabel.main),
-          StorePair(FP, LR, MemPre(SP, Imm(-16))),
-          Move(FP, SP)
+          Push(FP, SP),
+          Move(FP, SP),
+          codegen.Sub(SP, SP, Imm(offset)) // Allocate stack space for local variables
         )
         val mainAsm = ast.main.toList.flatMap(generateFromStmt(_))
 
@@ -135,8 +137,41 @@ object CodeGenerator {
             .generateLiterals() ++ prologue ++ mainAsm ++ funAsm ++ predefinedAsm
     }
 
+    extension (semType: SemType) {
+        private def size: Int = (semType: @unchecked) match {
+            case BoolST | CharST                      => 1
+            case IntST                                => 4
+            case StringST | ArrayST(_) | PairST(_, _) => 8 // Pointer type
+        }
+    }
+
+    /* Traverses through a list of statements to asign memory space to variables
+       updated in varMemMap. Returns the 16 bytes aligned offset for the SP to
+       decrement by */
+    private def mapVarToMem(stmts: Stmts)(implicit varToMem: VarMemMap): Int = {
+        def memMapStmt(offset: Int, stmt: Stmt): Int = stmt match {
+            case VarDeclaration(varType, Id(name, _), _) => {
+                val newOffset: Int = offset + varType.size
+                varToMem(name) = MemImm(FP, Imm(-newOffset))
+                newOffset
+            }
+            case wacc.frontend.semantics.If(_, thenB, elseB) => {
+                val _offset = memMapStmts(offset, thenB)
+                memMapStmts(_offset, elseB)
+            }
+            case wacc.frontend.semantics.While(_, body) => memMapStmts(offset, body)
+            case wacc.frontend.semantics.Block(body)    => memMapStmts(offset, body)
+            case _                                      => offset
+        }
+
+        def memMapStmts(offset: Int, stmts: Stmts): Int =
+            stmts.foldLeft(offset)(memMapStmt)
+
+        val offset = memMapStmts(0, stmts)
+        (offset + (16 - 1)) & ~(16 - 1) // Round up to the nearest 16
+    }
+
     private def generateFromFun(fun: Fun)(implicit
-        varToMem: VarMemMap,
         strLabelCtx: StringLabelCtx,
         predefinedFuns: PredefinedFuns,
         branchCtx: BranchCtx
@@ -144,6 +179,8 @@ object CodeGenerator {
         val Fun(_, Id(name, _), params, body) = fun
 
         implicit val regCtx: RegisterCtx = RegisterCtx()
+        implicit val varToMem: VarMemMap = mutable.Map()
+        val offset = mapVarToMem(body)
 
         // First set up the regCtx
         params.foreach { case Parameter(_, Id(id, _)) =>
@@ -156,57 +193,14 @@ object CodeGenerator {
         }
 
         // TODO magic numbers
-        ListBuffer(StorePair(FP, LR, MemPre(SP, Imm(-16))), Move(FP, SP)) ++
+        ListBuffer(
+          Push(FP, LR),
+          Move(FP, SP),
+          codegen.Sub(SP, SP, Imm(offset))
+        ) ++
             body.foldLeft(ListBuffer[Instruction](DefLabel(LocalLabel(name))))(
               _ ++= generateFromStmt(_)
             )
-    }
-
-    private def getNextReg(
-        regCtx: RegisterCtx
-    )(implicit varToMem: VarMemMap): (Reg, ListBuffer[Instruction]) = {
-        regCtx.callerSavedGeneral match {
-            case r :: rs =>
-                regCtx.callerSavedArgs = rs
-                (r, ListBuffer())
-            case Nil =>
-                regCtx.calleeSaved match {
-                    case r :: rs =>
-                        regCtx.calleeSaved = rs
-                        (r, ListBuffer())
-                    case Nil => freeRegs(regCtx)
-                }
-        }
-    }
-
-    // Push all the registers in use (aside from arguments) to the stack
-    private def freeRegs(
-        regCtx: RegisterCtx
-    )(implicit varToMem: VarMemMap): (Reg, ListBuffer[Instruction]) = {
-
-        var instr: ListBuffer[Instruction] = ListBuffer()
-        var tempMem: stackMem = stackMem(curStackOffset)
-        var variableName: String = ""
-
-        for (r <- regCtx.callerSavedGeneral) {
-            instr += Store(r, MemPre(SP, Imm(-16)))
-            tempMem = stackMem(curStackOffset)
-            variableName = varToMem.collect { case (k, v) if v == r => k }.head
-            varToMem.update(variableName, tempMem.copy())
-            curStackOffset += 16
-            regCtx.callerSavedGeneral = regCtx.callerSavedGeneral :+ r
-        }
-
-        for (r <- regCtx.calleeSaved) {
-            instr += Store(r, MemPre(SP, Imm(-16)))
-            tempMem = stackMem(curStackOffset)
-            variableName = varToMem.collect { case (k, v) if v == r => k }.head
-            varToMem.update(variableName, tempMem.copy())
-            curStackOffset += 16
-            regCtx.calleeSaved = regCtx.calleeSaved :+ r
-        }
-
-        return (getNextReg(regCtx)._1, instr)
     }
 
     private def generateFromStmt(stmt: semantics.Stmt)(implicit
@@ -253,8 +247,7 @@ object CodeGenerator {
         varToMem: VarMemMap,
         regCtx: RegisterCtx
     ): ListBuffer[Instruction] = {
-        val (target, instr) = getNextReg(regCtx)
-        instr ++ generate(arg, target) ++ ListBuffer(Move(X0, target), lastInstr)
+        generate(arg, X9) ++ ListBuffer(Move(X0, X9), lastInstr)
     }
 
     private def generateFromExpr(expr: semantics.Expr, retReg: Reg)(implicit
@@ -270,14 +263,16 @@ object CodeGenerator {
         case semantics.StringL(v) => {
             val label = StrLabel(v)
             // Get the page bytes of the label and add the offset of the address
-            ListBuffer(AdressPage(retReg, label)) ++
-            codegen.Add(retReg, retReg, Lower12Bits(label))
+            ListBuffer(
+              AdressPage(retReg, label),
+              codegen.Add(retReg, retReg, Lower12Bits(label))
+            )
         }
         case semantics.NullPair(t)                     => ListBuffer()
         case semantics.Id(v, _type)                    => ListBuffer()
         case semantics.ArrayElem(ref, indecies, _type) => ListBuffer()
-        case expr: semantics.UnOpApp  => generateFromUnOpApp(expr, retReg)
-        case expr: semantics.BinOpApp => generateFromBinOpApp(expr, retReg)
+        case expr: semantics.UnOpApp                   => generateFromUnOpApp(expr, retReg)
+        case expr: semantics.BinOpApp                  => generateFromBinOpApp(expr, retReg)
     }
 
     private def generateFromLValue(lvalue: semantics.LValue, retReg: Reg)(implicit
@@ -340,12 +335,12 @@ object CodeGenerator {
         val argInstrs = generateFromExpr(unOp.arg, retReg)
 
         val unOpInstrs = unOp match {
-            case _:semantics.Not => ListBuffer(EOR(retReg, retReg, Imm(1)))
-            case _:semantics.Neg => ListBuffer(MoveNot(retReg, retReg))
+            case _: semantics.Not => ListBuffer(EOR(retReg, retReg, Imm(1)))
+            case _: semantics.Neg => ListBuffer(MoveNot(retReg, retReg))
             // Array size stored in the header of the pointer
-            case _:semantics.Len => ListBuffer(Load(retReg, MemImm(retReg)))
+            case _: semantics.Len => ListBuffer(Load(retReg, MemImm(retReg)))
             // No-op becuase chars and int are stores in the same way internally
-            case _:(semantics.Ord | semantics.Chr) => ListBuffer.empty
+            case _: (semantics.Ord | semantics.Chr) => ListBuffer.empty
         }
 
         argInstrs ++ unOpInstrs
