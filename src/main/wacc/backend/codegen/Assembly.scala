@@ -131,8 +131,60 @@ case class LoadPair(dst1: Reg, dst2: Reg, addr: MemOperand) extends Instruction 
     def repr(): String = s"ldp ${dst1.repr()}, ${dst2.repr()}, ${addr.repr()}"
 }
 
+object LoadPair {
+    def pop(src1: stackMem, src2: stackMem, reg1: Reg, reg2: Reg)(implicit stackOffset: StackOffset,
+                                            varToMem: VarMemMap,
+                                            regCtx: RegisterCtx) : Instruction = {
+                                                
+        val variableName1 = varToMem.collect { case (k, v) if v == src1 => k }
+        val variableName2 = varToMem.collect { case (k, v) if v == src2 => k }
+
+        if (!variableName1.isEmpty) {
+            varToMem.update(variableName1.head, reg1)
+            regCtx.calleeSaved = regCtx.calleeSaved.filterNot(_ == reg1)
+        }
+
+        stackOffset.offset -= 8
+
+        if (!variableName2.isEmpty) {
+            varToMem.update(variableName2.head, stackMem(stackOffset.offset))
+            regCtx.calleeSaved = regCtx.calleeSaved.filterNot(_ == reg2)
+        }
+
+        stackOffset.offset -= 8
+        return LoadPair(reg1, reg2, MemPost(SP, Imm(16)))
+    }
+}
+
 case class StorePair(src1: Reg, src2: Reg, addr: MemOperand) extends Instruction {
     def repr(): String = s"stp ${src1.repr()}, ${src2.repr()}, ${addr.repr()}"
+}
+
+object StorePair {
+    def push(src1: Reg, src2: Reg)(implicit stackOffset: StackOffset,
+                                            varToMem: VarMemMap,
+                                            regCtx: RegisterCtx) : (Instruction, (stackMem, stackMem)) = {
+        val variableName1 = varToMem.collect { case (k, v) if v == src1 => k }
+        val variableName2 = varToMem.collect { case (k, v) if v == src2 => k }
+
+        val stackMem1 = stackMem(stackOffset.offset)
+
+        if (!variableName1.isEmpty) {
+            varToMem.update(variableName1.head, stackMem1)
+            regCtx.calleeSaved = regCtx.calleeSaved :+ src1
+        }
+
+        stackOffset.offset += 8
+        val stackMem2 = stackMem(stackOffset.offset)
+
+        if (!variableName2.isEmpty) {
+            varToMem.update(variableName2.head, stackMem2)
+            regCtx.calleeSaved = regCtx.calleeSaved :+ src2
+        }
+
+        stackOffset.offset += 8
+        return (StorePair(src1, src2, MemPre(SP, Imm(-16))), (stackMem1, stackMem2))
+    }
 }
 
 case class Call(label: FunLabel) extends Instruction {

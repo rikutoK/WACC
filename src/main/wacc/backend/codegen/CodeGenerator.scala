@@ -6,6 +6,7 @@ import scala.collection.mutable.ListBuffer
 import wacc.frontend.{semantics}
 import wacc.frontend.semantics.*
 import wacc.backend.{codegen}
+import javax.xml.stream.events.ProcessingInstruction
 
 class RegisterCtx() {
     var callerSavedArgs = List[Reg](X0, X1, X2, X3, X4, X5, X6, X7)
@@ -43,6 +44,8 @@ class StringLabelCtx(val scope: String = "") extends mutable.Map[String, StrLabe
 }
 
 class BranchCtx(var counter: Int = 0)
+
+class StackOffset(var offset: Int = 0)
 
 sealed trait PredefinedFun {
     val name: String
@@ -101,17 +104,18 @@ case object PrintlnString extends PredefinedFun {
     val instructions: ListBuffer[Instruction] = ???
 }
 
-object CodeGenerator {
-    type VarMemMap = mutable.Map[String, Mem]
-    type PredefinedFuns = mutable.Set[PredefinedFun]
+type VarMemMap = mutable.Map[String, Mem]
 
-    var curStackOffset: Int = 0
+object CodeGenerator {
+    type PredefinedFuns = mutable.Set[PredefinedFun]
 
     def generateAssembly(ast: Program): List[Instruction] = {
         implicit val varToMem: VarMemMap = mutable.Map()
         implicit val strLabelCtx: StringLabelCtx = StringLabelCtx()
         implicit val predefinedFuns: PredefinedFuns = mutable.Set()
         implicit val branchCtx: BranchCtx = BranchCtx()
+
+        implicit val stackOffset: StackOffset = StackOffset(0)
 
         // Generate functions
         val funAsm = ast.fs.flatMap(generateFromFun)
@@ -139,7 +143,8 @@ object CodeGenerator {
         varToMem: VarMemMap,
         strLabelCtx: StringLabelCtx,
         predefinedFuns: PredefinedFuns,
-        branchCtx: BranchCtx
+        branchCtx: BranchCtx,
+        stackOffset: StackOffset
     ): ListBuffer[Instruction] = {
         val Fun(_, Id(name, _), params, body) = fun
 
@@ -162,51 +167,38 @@ object CodeGenerator {
             )
     }
 
-    private def getNextReg(
-        regCtx: RegisterCtx
-    )(implicit varToMem: VarMemMap): (Reg, ListBuffer[Instruction]) = {
+    private def getNextReg()(implicit varToMem: VarMemMap,
+        stackOffset: StackOffset,
+        regCtx: RegisterCtx): (Reg, ListBuffer[Instruction], ListBuffer[(Reg, stackMem)]) = {
         regCtx.callerSavedGeneral match {
             case r :: rs =>
                 regCtx.callerSavedArgs = rs
-                (r, ListBuffer())
+                (r, ListBuffer(), ListBuffer())
             case Nil =>
                 regCtx.calleeSaved match {
                     case r :: rs =>
                         regCtx.calleeSaved = rs
-                        (r, ListBuffer())
-                    case Nil => freeRegs(regCtx)
+                        (r, ListBuffer(), ListBuffer())
+                    case Nil => freeRegs()
                 }
         }
     }
 
     // Push all the registers in use (aside from arguments) to the stack
-    private def freeRegs(
-        regCtx: RegisterCtx
-    )(implicit varToMem: VarMemMap): (Reg, ListBuffer[Instruction]) = {
+    private def freeRegs()(implicit varToMem: VarMemMap,
+        stackOffset: StackOffset,
+        regCtx: RegisterCtx): (Reg, ListBuffer[Instruction], ListBuffer[(Reg, stackMem)]) = {
 
-        var instr: ListBuffer[Instruction] = ListBuffer()
-        var tempMem: stackMem = stackMem(curStackOffset)
-        var variableName: String = ""
+        val instrPre: ListBuffer[Instruction] = ListBuffer()
+        val instrPost: ListBuffer[(Reg, stackMem)] = ListBuffer()
 
-        for (r <- regCtx.callerSavedGeneral) {
-            instr += Store(r, MemPre(SP, Imm(-16)))
-            tempMem = stackMem(curStackOffset)
-            variableName = varToMem.collect { case (k, v) if v == r => k }.head
-            varToMem.update(variableName, tempMem.copy())
-            curStackOffset += 16
-            regCtx.callerSavedGeneral = regCtx.callerSavedGeneral :+ r
+        for (r <- RegisterCtx().calleeSaved) {
+            val (i: Instruction, (sm: stackMem, _)) = StorePair.push(r, XZR)
+            instrPre += i
+            instrPost += ((r, sm))
         }
 
-        for (r <- regCtx.calleeSaved) {
-            instr += Store(r, MemPre(SP, Imm(-16)))
-            tempMem = stackMem(curStackOffset)
-            variableName = varToMem.collect { case (k, v) if v == r => k }.head
-            varToMem.update(variableName, tempMem.copy())
-            curStackOffset += 16
-            regCtx.calleeSaved = regCtx.calleeSaved :+ r
-        }
-
-        return (getNextReg(regCtx)._1, instr)
+        return (getNextReg()._1, instrPre, instrPost)
     }
 
     private def generateFromStmt(stmt: semantics.Stmt)(implicit
@@ -214,7 +206,8 @@ object CodeGenerator {
         regCtx: RegisterCtx,
         strLabelCtx: StringLabelCtx,
         predefinedFuns: PredefinedFuns,
-        branchCtx: BranchCtx
+        branchCtx: BranchCtx,
+        stackOffset: StackOffset
     ): ListBuffer[Instruction] = stmt match {
         case stmt: semantics.Skip                         => ListBuffer()
         case semantics.VarDeclaration(_type, name, value) => ListBuffer()
@@ -251,10 +244,13 @@ object CodeGenerator {
         lastInstr: Instruction
     )(implicit
         varToMem: VarMemMap,
-        regCtx: RegisterCtx
+        regCtx: RegisterCtx,
+        stackOffset: StackOffset
     ): ListBuffer[Instruction] = {
-        val (target, instr) = getNextReg(regCtx)
-        instr ++ generate(arg, target) ++ ListBuffer(Move(X0, target), lastInstr)
+        val (target, instrpre, instrpost) = getNextReg()
+        instrpre ++ generate(arg, target) ++ {instrpost.reverse.toList.map((r, sm) => LoadPair.pop(sm, stackMem(-1), r, XZR))
+            } ++ ListBuffer(Move(X0, target), lastInstr)
+
     }
 
     private def generateFromExpr(expr: semantics.Expr, retReg: Reg)(implicit
