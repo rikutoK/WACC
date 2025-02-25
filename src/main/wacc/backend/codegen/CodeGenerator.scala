@@ -44,63 +44,6 @@ class StringLabelCtx(val scope: String = "") extends mutable.Map[String, StrLabe
 
 class BranchCtx(var counter: Int = 0)
 
-sealed trait PredefinedFun {
-    val name: String
-    protected val label: PredefinedLabel = PredefinedLabel(name)
-    private var isDeclared: Boolean = false
-    def label(implicit predefinedFuns: CodeGenerator.PredefinedFuns): PredefinedLabel = {
-        if (!isDeclared) {
-            isDeclared = true
-            predefinedFuns += this
-        }
-        label
-    }
-    val instructions: ListBuffer[Instruction]
-}
-
-case object ReadInt extends PredefinedFun {
-    val name = "readi"
-    val ctx = StringLabelCtx(name)
-    val specifierValue = "%d"
-    val specifierLabel = StrLabel(specifierValue)(ctx)
-
-    val instructions = ctx.generateLiterals() ++
-        ListBuffer(
-          DefLabel(label),
-          StorePair(X0, LR, MemPre(SP, Imm16(-16))),
-          Move(X1, SP),
-          Address(X0, specifierLabel),
-          Branch(GlobalLabel.scanf),
-          LoadPair(X0, LR, MemPost(SP, Imm16(16))),
-          codegen.Return
-        )
-}
-
-case object ReadChar extends PredefinedFun {
-    val name = "readc"
-    val instructions: ListBuffer[Instruction] = ???
-}
-
-case object PrintInt extends PredefinedFun {
-    val name = "printi"
-    val instructions: ListBuffer[Instruction] = ???
-}
-
-case object PrintlnInt extends PredefinedFun {
-    val name = "printlni"
-    val instructions: ListBuffer[Instruction] = ???
-}
-
-case object PrintString extends PredefinedFun {
-    val name = "prints"
-    val instructions: ListBuffer[Instruction] = ???
-}
-
-case object PrintlnString extends PredefinedFun {
-    val name = "printlns"
-    val instructions: ListBuffer[Instruction] = ???
-}
-
 object CodeGenerator {
     type VarMemMap = mutable.Map[String, Mem]
     type PredefinedFuns = mutable.Set[PredefinedFun]
@@ -222,7 +165,8 @@ object CodeGenerator {
             generateStmtFromSingleArg(expr, generateFromExpr, Branch(GlobalLabel.free))
         case semantics.Return(expr) =>
             generateStmtFromSingleArg(expr, generateFromExpr, codegen.Return)
-        case semantics.Exit(expr) => generateStmtFromSingleArg(expr, generateFromExpr, Branch(GlobalLabel.exit))
+        case semantics.Exit(expr) =>
+            generateStmtFromSingleArg(expr, generateFromExpr, Branch(GlobalLabel.exit))
         case semantics.Print(ln, expr) => {
             val fun: PredefinedFun = ((ln, expr.semType): @unchecked) match {
                 case (true, IntST)     => PrintlnInt
@@ -310,10 +254,10 @@ object CodeGenerator {
     ): ListBuffer[Instruction] = {
         def generate(binOpInstrs: ListBuffer[Instruction]): ListBuffer[Instruction] = {
             generateFromExpr(binOp.arg1, X9) ++
-            ListBuffer(Push(X9)) ++
-            generateFromExpr(binOp.arg2, X9) ++
-            ListBuffer(Move(X10, X9), Pop(X9)) ++
-            binOpInstrs
+                ListBuffer(Push(X9)) ++
+                generateFromExpr(binOp.arg2, X9) ++
+                ListBuffer(Move(X10, X9), Pop(X9)) ++
+                binOpInstrs
         }
 
         val binOpInstrs = binOp match {

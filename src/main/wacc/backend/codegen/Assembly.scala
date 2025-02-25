@@ -59,7 +59,7 @@ enum Extension extends Representable {
 // Shifted immediates
 case class ShiftedImm(imm: Imm16, shift: Shift, shiftBy: Imm16) extends Operand {
     // TODO some accept 12 bits whilst others accept 16
-    require{
+    require {
         val Imm16(v) = shiftBy
         v == 0 || v == 12 || v == 16
     }
@@ -72,10 +72,11 @@ enum Shift extends Representable {
 }
 
 // Instructions
-sealed trait Instruction extends Formattable {
+sealed trait Instruction(mnemonic: String = "") extends Formattable, Product {
     val tabs = 1 // default for most instructions
-    val mnemonic: String
-    val args: List[Representable]
+    lazy val args: List[Representable] = productIterator.collect { case r: Representable =>
+        r
+    }.toList
 
     def repr(): String = args match {
         case Nil => s"$mnemonic"
@@ -83,73 +84,47 @@ sealed trait Instruction extends Formattable {
     }
 }
 
-case object Data extends Instruction {
+case object Data extends Instruction(".data") {
     override val tabs = 0
-    val mnemonic: String = ".data"
-    val args = Nil
 }
 
-case object Text extends Instruction {
+case object Text extends Instruction(".text") {
     override val tabs = 0
-    val mnemonic: String = ".text"
-    val args = Nil
 }
 
-case class Global(label: GlobalLabel) extends Instruction {
+case class Global(label: GlobalLabel) extends Instruction(".global") {
     override val tabs = 0
-    val mnemonic: String = ".global"
-    val args = List(label)
 }
 
 // Convert int implicitely to a representable
 private implicit class IntRepresentable(val value: Int) extends Representable {
-  def repr(): String = value.toString
+    def repr(): String = value.toString
 }
 
-case class Word(length: Int) extends Instruction {
+case class Word(length: Int) extends Instruction(".word") {
     override val tabs = 0
-    val mnemonic: String = ".word"
-    val args = List(length)
 }
 
-case class Align(byte: Int) extends Instruction {
+case class Align(byte: Int) extends Instruction(".align") {
     override val tabs = 0
-    val mnemonic: String = ".align"
-    val args = List(byte)
 }
 
 // Convert String implicitely to a representable
 private implicit class StringRepresentable(val value: String) extends Representable {
-  def repr(): String = s"\"$value\""
+    def repr(): String = s"\"$value\""
 }
 
-case class StringData(data: String) extends Instruction {
-    val mnemonic: String = ".asciz"
-    val args = List(data)
-}
+case class StringData(data: String) extends Instruction(".asciz")
 
-case class Address(dst: Reg, label: Label) extends Instruction {
-    val mnemonic: String = "adr"
-    val args = List(dst, label)
-}
+case class Address(dst: Reg, label: Label) extends Instruction("adr")
 
-case class AdressPage(dst: Reg, label: Label) extends Instruction {
-    val mnemonic: String = "adrp"
-    val args = List(dst, label)
-}
+case class AdressPage(dst: Reg, label: Label) extends Instruction("adrp")
 
-case object Return extends Instruction {
-    val mnemonic: String = "ret"
-    val args = Nil
-}
-
+case object Return extends Instruction("ret")
 
 /* ----------------------------Move Instructions----------------------------- */
 
-case class Move(dst: Reg, src: Operand) extends Instruction {
-    val mnemonic: String = "mov"
-    val args = List(dst, src)
-}
+case class Move(dst: Reg, src: Operand) extends Instruction("mov")
 object Move {
     /* Move can only hold 16 bit immediates so shifts must be used for large values */
     def moveImmediate(imm: Int, dst: Reg): ListBuffer[Instruction] = {
@@ -167,45 +142,21 @@ object Move {
     }
 }
 
-case class MoveWithZero(dst: Reg, src: Operand)
-    extends Instruction {
-        val mnemonic: String = "movz"
-        val args = List(dst, src)
-}
+case class MoveWithZero(dst: Reg, src: Operand) extends Instruction("movz")
 
-case class MoveWithKeep(dst: Reg, src: Operand)
-    extends Instruction {
-        val mnemonic: String = "movk"
-        val args = List(dst, src)
-}
+case class MoveWithKeep(dst: Reg, src: Operand) extends Instruction("movk")
 
-case class MoveNot(dst: Reg, src: Reg) extends Instruction {
-    val mnemonic: String = "mvn"
-    val args = List(dst, src)
-}
-
+case class MoveNot(dst: Reg, src: Reg) extends Instruction("mvn")
 
 /* ------------------------Load & Store Instructions------------------------- */
 
-case class Store(dst: Reg, src: MemOperand) extends Instruction {
-    val mnemonic: String = "str"
-    val args = List(dst, src)
-}
+case class Store(dst: Reg, src: MemOperand) extends Instruction("str")
 
-case class Load(dst: Reg, src: MemOperand) extends Instruction {
-    val mnemonic: String = "ldr"
-    val args = List(dst, src)
-}
+case class Load(dst: Reg, src: MemOperand) extends Instruction("ldr")
 
-case class LoadPair(dst1: Reg, dst2: Reg, addr: MemOperand) extends Instruction {
-    val mnemonic: String = "ldp"
-    val args = List(dst1, dst2, addr)
-}
+case class LoadPair(dst1: Reg, dst2: Reg, addr: MemOperand) extends Instruction("ldp")
 
-case class StorePair(src1: Reg, src2: Reg, addr: MemOperand) extends Instruction {
-    val mnemonic: String = "stp"
-    val args = List(src1, src2, addr)
-}
+case class StorePair(src1: Reg, src2: Reg, addr: MemOperand) extends Instruction("stp")
 
 object Push {
     def apply(reg: Reg): StorePair = StorePair(reg, XZR, MemPre(SP, Imm16(16)))
@@ -220,10 +171,7 @@ object Pop {
 /* ---------------------------- Branch Instructions ------------------------- */
 
 // minuend - subbtrahend
-case class Cmp(minuend: Reg, subtrahend: Operand) extends Instruction {
-    val mnemonic: String = "cmp"
-    val args = List(minuend, subtrahend)
-}
+case class Cmp(minuend: Reg, subtrahend: Operand) extends Instruction("cmp")
 
 enum Cond {
     case EQ, NE, GT, GE, LT, LE, VS
@@ -236,21 +184,17 @@ case class Branch private (label: Branchable, condition: Option[Cond]) extends I
         case Some(c) => s"b.${c.repr()}"
         case None    => "b"
     }
-    val args = List(label)
+    override lazy val args = List(label)
 }
 object Branch {
     def apply(label: Branchable): Branch = Branch(label, None)
-    def apply(label: Branchable, condition: Cond): Branch = 
+    def apply(label: Branchable, condition: Cond): Branch =
         Branch(label, Some(condition))
 }
 
-
 /* ------------------------ Arithmetic Instructions ------------------------- */
 
-case class Add(dst: Reg, op1: Reg, op2: Operand) extends Instruction {
-    val mnemonic: String = "add"
-    val args = List(dst, op1, op2)
-}
+case class Add(dst: Reg, op1: Reg, op2: Operand) extends Instruction("add")
 object AddWithOverFlow {
     def apply(dst: Reg, op1: Reg, op2: Operand): ListBuffer[Instruction] = {
         ListBuffer(
@@ -260,10 +204,7 @@ object AddWithOverFlow {
     }
 }
 
-case class Sub(dst: Reg, op1: Reg, op2: Operand) extends Instruction {
-    val mnemonic: String = "sub"
-    val args = List(dst, op1, op2)
-}
+case class Sub(dst: Reg, op1: Reg, op2: Operand) extends Instruction("sub")
 object SubWithOverFlow {
     def apply(dst: Reg, op1: Reg, op2: Operand): ListBuffer[Instruction] = {
         ListBuffer(
@@ -274,24 +215,17 @@ object SubWithOverFlow {
 }
 
 // Sign extended multiply
-case class SMul(dst: Reg, op1: Reg, op2: Reg) extends Instruction {
-    val mnemonic: String = "smul"
-    val args = List(dst, op1, op2)
-}
+case class SMul(dst: Reg, op1: Reg, op2: Reg) extends Instruction("smul")
 object MulWithOverFlow {
     def apply(dst: Reg, op1: Reg, op2: Reg): ListBuffer[Instruction] = {
         ListBuffer(
-            SMul(dst, op1, op2),
-            Cmp(dst, ExtendedReg(dst, Extension.sxtw)) // TODO handle X and W reg
+          SMul(dst, op1, op2),
+          Cmp(dst, ExtendedReg(dst, Extension.sxtw)) // TODO handle X and W reg
         )
     }
 }
 
-case class EOR(dst: Reg, op1: Reg, op2: Operand) extends Instruction {
-    val mnemonic: String = "eor"
-    val args = List(dst, op1, op2)
-}
-
+case class EOR(dst: Reg, op1: Reg, op2: Operand) extends Instruction("eor")
 
 /* ------------------------- Memory Addressing Mode ------------------------- */
 
@@ -312,13 +246,11 @@ case class MemPost(r: Reg, v: Imm16) extends MemOperand {
     def repr(): String = s"[${r.repr()}], ${v.repr()}"
 }
 
-
 /* -------------------------------- Labels ---------------------------------- */
 
-case class DefLabel(label: Label) extends Instruction {
+case class DefLabel(label: Label) extends Instruction(s"${label.repr()}:") {
     override val tabs: Int = 0
     val mnemonic: String = s"${label.repr()}:"
-    val args = Nil
 }
 
 sealed trait Label extends MemOperand {
@@ -365,8 +297,6 @@ case class PredefinedLabel private (name: String) extends FunLabel
 object PredefinedLabel {
     def apply(name: String): PredefinedLabel = PredefinedLabel(s"_$name")
 }
-
-
 
 // argument - caller
 case object X0 extends Reg
