@@ -121,23 +121,32 @@ object CodeGenerator {
 
         implicit val regCtx: RegisterCtx = RegisterCtx()
         implicit val varToMem: VarMemMap = mutable.Map()
-        val offset = mapVarToMem(body)
+        val spOffset = mapVarToMem(body)
 
-        // First set up the regCtx
-        params.foreach { case Parameter(_, Id(id, _)) =>
-            regCtx.callerSavedArgs match {
-                case r :: rs =>
-                    varToMem(id) = r
-                    regCtx.callerSavedArgs = rs
-                case Nil => ???
-            }
+        // Allocate memory to the parameters
+        val (regParams, stackParams) = params.splitAt(RegisterCtx.allCallerSavedArgs.size)
+
+        regParams.zip(regCtx.callerSavedArgs).foreach { (param, reg) =>
+            val Parameter(_, Id(id, _)) = param
+            varToMem(id) = reg
         }
 
-        // TODO magic numbers
+        // 9th argument -> FP + 16, 10th -> FP + 20 etc.
+        var fpOffset = 16 // TODO magic numbers size of FP + LP
+        stackParams.foreach { param =>
+            val Parameter(semType, Id(id, _)) = param
+            val size = semType.size
+            fpOffset = (spOffset + (size - 1)) & ~(size - 1) // Byte allign
+            varToMem(id) = MemImm(FP, Imm16(spOffset))
+            fpOffset += size
+        }
+
+        regCtx.callerSavedArgs.drop(params.size)
+
         ListBuffer(
           Push(FP, LR),
           Move(FP, SP),
-          codegen.Sub(SP, SP, Imm16(offset)),
+          codegen.Sub(SP, SP, Imm16(spOffset)), // Byte allign SP
           DefLabel(LocalLabel(name))
         ) ++ generateFromStmts(body)
     }
