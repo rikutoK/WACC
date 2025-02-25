@@ -63,7 +63,7 @@ case class ShiftedImm(imm: Imm16, shift: Shift, shiftBy: Imm16) extends Operand 
         val Imm16(v) = shiftBy
         v == 0 || v == 12 || v == 16
     }
-    def repr(): String = s"${imm.repr()}, ${shift.repr()} ${imm.repr()}"
+    def repr(): String = s"${imm.repr()}, ${shift.repr()} ${shiftBy.repr()}"
 }
 
 enum Shift extends Representable {
@@ -72,7 +72,7 @@ enum Shift extends Representable {
 }
 
 // Instructions
-sealed trait Instruction(mnemonic: String = "") extends Formattable, Product {
+sealed trait Instruction(mnemonic: String) extends Formattable, Product {
     val tabs = 1 // default for most instructions
     lazy val args: List[Representable] = productIterator.collect { case r: Representable =>
         r
@@ -179,11 +179,8 @@ enum Cond {
     def repr(): String = this.toString().toLowerCase()
 }
 
-case class Branch private (label: Branchable, condition: Option[Cond]) extends Instruction {
-    val mnemonic = condition match {
-        case Some(c) => s"b.${c.repr()}"
-        case None    => "b"
-    }
+case class Branch private (label: Branchable, condition: Option[Cond])
+    extends Instruction(condition.map(c => s"b.${c.repr()}").getOrElse("b")) {
     override lazy val args = List(label)
 }
 object Branch {
@@ -250,7 +247,6 @@ case class MemPost(r: Reg, v: Imm16) extends MemOperand {
 
 case class DefLabel(label: Label) extends Instruction(s"${label.repr()}:") {
     override val tabs: Int = 0
-    val mnemonic: String = s"${label.repr()}:"
 }
 
 sealed trait Label extends MemOperand {
