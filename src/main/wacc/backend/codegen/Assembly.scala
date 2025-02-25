@@ -173,6 +173,8 @@ object Pop {
 // minuend - subbtrahend
 case class Cmp(minuend: Reg, subtrahend: Operand) extends Instruction("cmp")
 
+case class Cset(dst: Reg, cond: Cond) extends Instruction("cset")
+
 enum Cond {
     case EQ, NE, GT, GE, LT, LE, VS
 
@@ -245,8 +247,9 @@ object ModWithZeroErr {
           SDiv(dst, op1, op2),
           Pop(op2),
           SMul(dst, dst, op2),
-          Pop(op2)) ++
-          SubWithOverFlow(dst, dst, op2)
+          Pop(op2)
+        ) ++
+            SubWithOverFlow(dst, dst, op2)
     }
 }
 
