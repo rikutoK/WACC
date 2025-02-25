@@ -217,12 +217,44 @@ object MulWithOverFlow {
     def apply(dst: Reg, op1: Reg, op2: Reg): ListBuffer[Instruction] = {
         ListBuffer(
           SMul(dst, op1, op2),
-          Cmp(dst, ExtendedReg(dst, Extension.sxtw)) // TODO handle X and W reg
+          Cmp(dst, ExtendedReg(dst, Extension.sxtw)), // TODO handle X and W reg
+          Branch(???, Cond.NE) // TODO: Branch to overflow handler
         )
     }
 }
 
-case class EOR(dst: Reg, op1: Reg, op2: Operand) extends Instruction("eor")
+case class SDiv(dst: Reg, op1: Reg, op2: Reg) extends Instruction("sdiv")
+object DivWithZeroErr {
+    def apply(dst: Reg, op1: Reg, op2: Reg): ListBuffer[Instruction] = {
+        ListBuffer(
+          Cmp(op2, Imm16(0)),
+          Branch(???, Cond.EQ), // TODO: Branch to zero error handler
+          SDiv(dst, op1, op2)
+        )
+    }
+}
+
+object ModWithZeroErr {
+    // DOES NOT WORK IF OP1 = OP2
+    def apply(dst: Reg, op1: Reg, op2: Reg): ListBuffer[Instruction] = {
+        ListBuffer(
+          Cmp(op2, Imm16(0)),
+          Branch(???, Cond.EQ), // TODO: Branch to zero error handler
+          Push(op1),
+          Push(op2),
+          SDiv(dst, op1, op2),
+          Pop(op2),
+          SMul(dst, dst, op2),
+          Pop(op2)) ++
+          SubWithOverFlow(dst, dst, op2)
+    }
+}
+
+case class Eor(dst: Reg, op1: Reg, op2: Operand) extends Instruction("eor")
+
+case class Orr(dst: Reg, op1: Reg, op2: Operand) extends Instruction("orr")
+
+case class And(dst: Reg, op1: Reg, op2: Operand) extends Instruction("and")
 
 /* ------------------------- Memory Addressing Mode ------------------------- */
 

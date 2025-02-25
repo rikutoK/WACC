@@ -321,20 +321,39 @@ object CodeGenerator {
                 binOpInstrs
         }
 
+        
+        def cmpFlagsToRegVal(cond: Cond): ListBuffer[Instruction] = {
+            val passCmpBranch = BranchLabel()
+            val contBranch = BranchLabel()
+            ListBuffer(
+                Cmp(X9, X10),
+                Branch(passCmpBranch, cond),
+                Move(X9, Imm16(false)),
+                Branch(contBranch),
+                DefLabel(passCmpBranch),
+                Move (X9, Imm16(true)),
+                DefLabel(contBranch)
+                )
+        } 
+
+        
+        // X9 := arg1, X10 := arg2, res := X9
         val binOpInstrs = binOp match {
-            case semantics.Mul(arg1, arg2, _) => ListBuffer()
-            case semantics.Div(arg1, arg2, _) => ListBuffer()
-            case semantics.Mod(arg1, arg2, _) => ListBuffer()
-            case semantics.Add(arg1, arg2, _) => codegen.AddWithOverFlow(X9, X9, X10)
-            case semantics.Sub(arg1, arg2, _) => codegen.SubWithOverFlow(X9, X9, X10)
-            case semantics.Gt(arg1, arg2, _)  => ListBuffer()
-            case semantics.Geq(arg1, arg2, _) => ListBuffer()
-            case semantics.Lt(arg1, arg2, _)  => ListBuffer()
-            case semantics.Leq(arg1, arg2, _) => ListBuffer()
-            case semantics.Eq(arg1, arg2, _)  => ListBuffer()
-            case semantics.Neq(arg1, arg2, _) => ListBuffer()
-            case semantics.And(arg1, arg2, _) => ListBuffer()
-            case semantics.Or(arg1, arg2, _)  => ListBuffer()
+
+            case semantics.Mul(arg1, arg2, _) => MulWithOverFlow(X9, X9, X10)
+            case semantics.Div(arg1, arg2, _) => DivWithZeroErr(X9, X9, X10)
+            case semantics.Mod(arg1, arg2, _) => ModWithZeroErr(X9, X9, X10)
+            case semantics.Add(arg1, arg2, _) => AddWithOverFlow(X9, X9, X10)
+            case semantics.Sub(arg1, arg2, _) => SubWithOverFlow(X9, X9, X10)
+
+            case semantics.Gt(arg1, arg2, _)  => cmpFlagsToRegVal(Cond.GT)
+            case semantics.Geq(arg1, arg2, _) => cmpFlagsToRegVal(Cond.GE)
+            case semantics.Lt(arg1, arg2, _)  => cmpFlagsToRegVal(Cond.LT)
+            case semantics.Leq(arg1, arg2, _) => cmpFlagsToRegVal(Cond.LE)
+            case semantics.Eq(arg1, arg2, _)  => cmpFlagsToRegVal(Cond.EQ)
+            case semantics.Neq(arg1, arg2, _) => cmpFlagsToRegVal(Cond.NE)
+            case semantics.And(arg1, arg2, _) => ListBuffer(codegen.And(X9, X9, X10))
+            case semantics.Or(arg1, arg2, _)  => ListBuffer(codegen.Orr(X9, X9, X10))
         }
 
         generate(binOpInstrs)
@@ -350,7 +369,7 @@ object CodeGenerator {
         val argInstrs = generateFromExpr(unOp.arg, retReg)
 
         val unOpInstrs = unOp match {
-            case _: semantics.Not => ListBuffer(EOR(retReg, retReg, Imm16(true)))
+            case _: semantics.Not => ListBuffer(Eor(retReg, retReg, Imm16(true)))
             case _: semantics.Neg => ListBuffer(MoveNot(retReg, retReg))
             // Array size stored in the header of the pointer
             case _: semantics.Len => ListBuffer(Load(retReg, MemImm(retReg)))
