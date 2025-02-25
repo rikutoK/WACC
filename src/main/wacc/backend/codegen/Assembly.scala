@@ -1,4 +1,6 @@
 package wacc.backend.codegen
+
+import scala.collection.mutable.ListBuffer
 /*
 
  * enum class for registers
@@ -10,142 +12,337 @@ package wacc.backend.codegen
  * instr class with corresponding arguments
 
  */
-sealed trait Formattable {
-    def format(): String
+
+// string representation of an object
+sealed trait Representable {
+    def repr(): String
 }
 
-sealed trait Argument extends Formattable
-sealed trait MemOperand extends Argument
-
-sealed trait Calculation extends Argument
-case class Immediate(v: Int) extends Argument {
-    def format(): String = s"#$v"
+// gives the repr() padding and newlines.
+sealed trait Formattable extends Representable {
+    val tabs: Int
+    def format(): String = ("\t" * tabs) + repr() + "\n"
 }
 
-sealed trait Instruction extends Formattable
+// Memory access modes pre-index, post-index and offset
+sealed trait MemOperand extends Representable
 
-case object Return extends Instruction {
-    def format(): String = "ret"
-}
-case object Skip extends Instruction {
-    def format(): String = ""
-}
+// Register, immediates, extended registers, shifted immediates and lower 12 btis of the labels
+sealed trait Operand extends Representable
 
-case class Exit(arg: Argument) extends Instruction {
-    def format(): String = s"    mov w0, ${arg.format()}\n    bl exit"
-}
+// Either register or stack address i.e. [FP, #-16]
+sealed trait Mem extends Representable
 
-case class Add(src: Reg, dest: Option[Reg], immediate: Argument) extends Instruction {
-    def format(): String = ""
+sealed trait Reg extends Mem with Operand {
+    def repr(): String = this.toString().toLowerCase()
 }
 
-case class Label(name: String) extends Instruction {
-    def format(): String = ""
+case class Imm16(imm: Int) extends Operand {
+    require(0 <= imm && imm < (1 << 16), "Invalid 16 bit immediate")
+    def repr(): String = s"#$imm"
+}
+object Imm16 {
+    def apply(b: Boolean): Imm16 = Imm16(if (b) 1 else 0)
+    def apply(c: Character): Imm16 = Imm16(c.toInt)
 }
 
-case class Imm(v: Int) extends Argument {
-    def format(): String = s"#${v}"
+// Sign extended registers
+case class ExtendedReg(reg: Reg, ext: Extension) extends Operand {
+    def repr(): String = s"${reg.repr()}, ${ext.repr()}"
 }
 
-case class MemImm(r: Reg, v: Imm) extends MemOperand {
-    def format(): String = s"[${r}, ${v}]"
+enum Extension extends Representable {
+    case sxtw, uxtw
+    def repr(): String = this.toString()
 }
 
-case class MemPre(r: Reg, v: Imm) extends MemOperand {
-    def format(): String = s"[${r}, ${v}]!"
+// Shifted immediates
+case class ShiftedImm(imm: Imm16, shift: Shift, shiftBy: Imm16) extends Operand {
+    // TODO some accept 12 bits whilst others accept 16
+    require {
+        val Imm16(v) = shiftBy
+        v == 0 || v == 12 || v == 16
+    }
+    def repr(): String = s"${imm.repr()}, ${shift.repr()} ${shiftBy.repr()}"
 }
 
-case class MemPost(r: Reg, v: Imm) extends MemOperand {
-    def format(): String = s"[${r}], ${v}"
+enum Shift extends Representable {
+    case LSL
+    def repr(): String = this.toString()
 }
 
-// from lecture vid
-enum Reg extends Argument {
-    // argument - caller
-    case X0 extends Reg
-    case X1 extends Reg
-    case X2 extends Reg
-    case X3 extends Reg
-    case X4 extends Reg
-    case X5 extends Reg
-    case X6 extends Reg
-    case X7 extends Reg
+// Instructions
+sealed trait Instruction(mnemonic: String) extends Formattable, Product {
+    val tabs = 1 // default for most instructions
+    lazy val args: List[Representable] = productIterator.collect { case r: Representable =>
+        r
+    }.toList
 
-    // indirect result - caller
-    case X8 extends Reg // xr
-
-    // general purpose - caller
-    case X9 extends Reg
-    case X10 extends Reg
-    case X11 extends Reg
-    case X12 extends Reg
-    case X13 extends Reg
-    case X14 extends Reg
-    case X15 extends Reg
-
-    // "inter-procedural scratch" - special
-    case X16 extends Reg // ip0
-    case X17 extends Reg // ip1
-
-    // platform register - special
-    case X18 extends Reg // pr
-
-    // general purpose - callee
-    case X19 extends Reg
-    case X20 extends Reg
-    case X21 extends Reg
-    case X22 extends Reg
-    case X23 extends Reg
-    case X24 extends Reg
-    case X25 extends Reg
-    case X26 extends Reg
-    case X27 extends Reg
-    case X28 extends Reg
-
-    // frame/base pointer - special
-    case FP extends Reg
-
-    // link register - special
-    case LR extends Reg
-
-    // stack pointer - special
-    case SP extends Reg
-
-    // zero register
-    case XZR extends Reg
-
-    def format(): String = this match
-        case FP  => "FP"
-        case X0  => "X0"
-        case X1  => "X1"
-        case X2  => "X2"
-        case X3  => "X3"
-        case X4  => "X4"
-        case X5  => "X5"
-        case X6  => "X6"
-        case X7  => "X7"
-        case X8  => "X8"
-        case X9  => "X9"
-        case X10 => "X10"
-        case X11 => "X11"
-        case X12 => "X12"
-        case X13 => "X13"
-        case X14 => "X14"
-        case X15 => "X15"
-        case X16 => "X16"
-        case X17 => "X17"
-        case X18 => "X18"
-        case X19 => "X19"
-        case X20 => "X20"
-        case X21 => "X21"
-        case X22 => "X22"
-        case X23 => "X23"
-        case X24 => "X24"
-        case X25 => "X25"
-        case X26 => "X26"
-        case X27 => "X27"
-        case X28 => "X28"
-        case LR  => "LR"
-        case SP  => "SP"
-        case XZR => "XZR"
+    def repr(): String = args match {
+        case Nil => s"$mnemonic"
+        case _   => s"$mnemonic ${args.map(_.repr()).mkString(", ")}"
+    }
 }
+
+case object Data extends Instruction(".data") {
+    override val tabs = 0
+}
+
+case object Text extends Instruction(".text") {
+    override val tabs = 0
+}
+
+case class Global(label: GlobalLabel) extends Instruction(".global") {
+    override val tabs = 0
+}
+
+// Convert int implicitely to a representable
+private implicit class IntRepresentable(val value: Int) extends Representable {
+    def repr(): String = value.toString
+}
+
+case class Word(length: Int) extends Instruction(".word") {
+    override val tabs = 0
+}
+
+case class Align(byte: Int) extends Instruction(".align") {
+    override val tabs = 0
+}
+
+// Convert String implicitely to a representable
+private implicit class StringRepresentable(val value: String) extends Representable {
+    def repr(): String = s"\"$value\""
+}
+
+case class StringData(data: String) extends Instruction(".asciz")
+
+case class Address(dst: Reg, label: Label) extends Instruction("adr")
+
+case class AdressPage(dst: Reg, label: Label) extends Instruction("adrp")
+
+case object Return extends Instruction("ret")
+
+/* ----------------------------Move Instructions----------------------------- */
+
+case class Move(dst: Reg, src: Operand) extends Instruction("mov")
+object Move {
+    /* Move can only hold 16 bit immediates so shifts must be used for large values */
+    def moveImmediate(imm: Int, dst: Reg): ListBuffer[Instruction] = {
+        val upperMask = 0xffff0000
+        val lowerMask = 0x0000ffff
+
+        if ((imm & upperMask) == 0) {
+            ListBuffer(Move(dst, Imm16(imm & lowerMask)))
+        } else {
+            ListBuffer(
+              MoveWithZero(dst, ShiftedImm(Imm16((imm & upperMask) >> 16), Shift.LSL, Imm16(16))),
+              MoveWithKeep(dst, Imm16(imm & lowerMask))
+            )
+        }
+    }
+}
+
+case class MoveWithZero(dst: Reg, src: Operand) extends Instruction("movz")
+
+case class MoveWithKeep(dst: Reg, src: Operand) extends Instruction("movk")
+
+case class MoveNot(dst: Reg, src: Reg) extends Instruction("mvn")
+
+/* ------------------------Load & Store Instructions------------------------- */
+
+case class Store(dst: Reg, src: MemOperand) extends Instruction("str")
+
+case class Load(dst: Reg, src: MemOperand) extends Instruction("ldr")
+
+case class LoadPair(dst1: Reg, dst2: Reg, addr: MemOperand) extends Instruction("ldp")
+
+case class StorePair(src1: Reg, src2: Reg, addr: MemOperand) extends Instruction("stp")
+
+object Push {
+    def apply(reg: Reg): StorePair = StorePair(reg, XZR, MemPre(SP, Imm16(16)))
+    def apply(reg1: Reg, reg2: Reg): StorePair = StorePair(reg1, reg2, MemPre(SP, Imm16(16)))
+}
+
+object Pop {
+    def apply(reg: Reg): LoadPair = LoadPair(reg, XZR, MemPost(SP, Imm16(16)))
+    def apply(reg1: Reg, reg2: Reg): LoadPair = LoadPair(reg1, reg2, MemPost(SP, Imm16(16)))
+}
+
+/* ---------------------------- Branch Instructions ------------------------- */
+
+// minuend - subbtrahend
+case class Cmp(minuend: Reg, subtrahend: Operand) extends Instruction("cmp")
+
+enum Cond {
+    case EQ, NE, GT, GE, LT, LE, VS
+
+    def repr(): String = this.toString().toLowerCase()
+}
+
+case class Branch private (label: Branchable, condition: Option[Cond])
+    extends Instruction(condition.map(c => s"b.${c.repr()}").getOrElse("b")) {
+    override lazy val args = List(label)
+}
+object Branch {
+    def apply(label: Branchable): Branch = Branch(label, None)
+    def apply(label: Branchable, condition: Cond): Branch =
+        Branch(label, Some(condition))
+}
+
+/* ------------------------ Arithmetic Instructions ------------------------- */
+
+case class Add(dst: Reg, op1: Reg, op2: Operand) extends Instruction("add")
+object AddWithOverFlow {
+    def apply(dst: Reg, op1: Reg, op2: Operand): ListBuffer[Instruction] = {
+        ListBuffer(
+          Add(dst, op1, op2),
+          Branch(???, Cond.VS) // TODO: Branch to overflow handler
+        )
+    }
+}
+
+case class Sub(dst: Reg, op1: Reg, op2: Operand) extends Instruction("sub")
+object SubWithOverFlow {
+    def apply(dst: Reg, op1: Reg, op2: Operand): ListBuffer[Instruction] = {
+        ListBuffer(
+          Sub(dst, op1, op2),
+          Branch(???, Cond.VS) // TODO: Branch to overflow handler
+        )
+    }
+}
+
+// Sign extended multiply
+case class SMul(dst: Reg, op1: Reg, op2: Reg) extends Instruction("smul")
+object MulWithOverFlow {
+    def apply(dst: Reg, op1: Reg, op2: Reg): ListBuffer[Instruction] = {
+        ListBuffer(
+          SMul(dst, op1, op2),
+          Cmp(dst, ExtendedReg(dst, Extension.sxtw)) // TODO handle X and W reg
+        )
+    }
+}
+
+case class EOR(dst: Reg, op1: Reg, op2: Operand) extends Instruction("eor")
+
+/* ------------------------- Memory Addressing Mode ------------------------- */
+
+case class MemImm private (r: Reg, v: Option[Imm16]) extends MemOperand with Mem {
+    def repr(): String =
+        s"[${r.repr()}${v.map(s => s", ${s.repr()}").getOrElse("")}]"
+}
+object MemImm {
+    def apply(r: Reg, v: Imm16): MemImm = MemImm(r, Some(v))
+    def apply(r: Reg): MemImm = MemImm(r, None)
+}
+
+case class MemPre(r: Reg, v: Imm16) extends MemOperand {
+    def repr(): String = s"[${r.repr()}, ${v.repr()}]!"
+}
+
+case class MemPost(r: Reg, v: Imm16) extends MemOperand {
+    def repr(): String = s"[${r.repr()}], ${v.repr()}"
+}
+
+/* -------------------------------- Labels ---------------------------------- */
+
+case class DefLabel(label: Label) extends Instruction(s"${label.repr()}:") {
+    override val tabs: Int = 0
+}
+
+sealed trait Label extends MemOperand {
+    val name: String
+    override def repr(): String = name
+}
+
+case class Lower12Bits(label: Label) extends Operand {
+    def repr(): String = s":lo12:${label.repr()}"
+}
+
+sealed trait Branchable extends Label
+sealed trait FunLabel extends Branchable
+
+case class BranchLabel private (name: String) extends Branchable
+object BranchLabel {
+    def apply()(implicit ctx: BranchCtx): BranchLabel = {
+        val label = BranchLabel(s".L${ctx.counter}")
+        ctx.counter += 1
+        label
+    }
+}
+
+case class LocalLabel private (name: String) extends FunLabel
+object LocalLabel {
+    def apply(name: String): LocalLabel = LocalLabel(s"wacc_$name")
+}
+
+case class StrLabel private (name: String) extends Label
+object StrLabel {
+    def apply(literal: String)(implicit ctx: StringLabelCtx): StrLabel =
+        ctx.getOrElseUpdate(literal, new StrLabel(s".L._${ctx.scope}_str${ctx.size}"))
+}
+
+case class GlobalLabel(name: String) extends FunLabel
+object GlobalLabel {
+    val main = GlobalLabel("main")
+    val scanf = GlobalLabel("scanf")
+    val free = GlobalLabel("free")
+    val exit = GlobalLabel("exit")
+}
+
+case class PredefinedLabel private (name: String) extends FunLabel
+object PredefinedLabel {
+    def apply(name: String): PredefinedLabel = PredefinedLabel(s"_$name")
+}
+
+// argument - caller
+case object X0 extends Reg
+case object X1 extends Reg
+case object X2 extends Reg
+case object X3 extends Reg
+case object X4 extends Reg
+case object X5 extends Reg
+case object X6 extends Reg
+case object X7 extends Reg
+
+// indirect result - caller
+case object X8 extends Reg // xr
+
+// general purpose - caller
+case object X9 extends Reg
+case object X10 extends Reg
+case object X11 extends Reg
+case object X12 extends Reg
+case object X13 extends Reg
+case object X14 extends Reg
+case object X15 extends Reg
+
+// "inter-procedural scratch" - special
+case object X16 extends Reg // ip0
+case object X17 extends Reg // ip1
+
+// platform register - special
+case object X18 extends Reg // pr
+
+// general purpose - callee
+case object X19 extends Reg
+case object X20 extends Reg
+case object X21 extends Reg
+case object X22 extends Reg
+case object X23 extends Reg
+case object X24 extends Reg
+case object X25 extends Reg
+case object X26 extends Reg
+case object X27 extends Reg
+case object X28 extends Reg
+
+// frame/base pointer - special
+case object FP extends Reg
+
+// link register - special
+case object LR extends Reg
+
+// stack pointer - special
+case object SP extends Reg
+
+// zero register
+case object XZR extends Reg

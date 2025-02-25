@@ -29,9 +29,14 @@ sealed trait Expr extends RValue, TypeInfo, Position
 
 type Stmts = NonEmptyList[Stmt]
 
-sealed trait UnOpApp extends Expr
+sealed trait UnOpApp extends Expr {
+    val arg: Expr
+}
 
-sealed trait BinOpApp extends Expr
+sealed trait BinOpApp extends Expr {
+    val arg1: Expr
+    val arg2: Expr
+}
 
 // Program
 case class Program(fs: List[Fun], main: Stmts)(val pos: (Int, Int))
