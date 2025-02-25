@@ -153,10 +153,7 @@ object CodeGenerator {
     ): ListBuffer[Instruction] = stmt match {
         case stmt: semantics.Skip                         => ListBuffer.empty
         case semantics.VarDeclaration(_type, name, value) => varDecStmtGenerate(_type, name, value)
-        case semantics.Assign(target, value)              => generateFromRValue(value, X9) ++
-                                                            ListBuffer(Push(X9)) ++
-                                                            generateFromLValue(target, X9) ++
-                                                            ListBuffer(Move(X10, X9), Pop(X9), Store(X9, MemImm(X10)))
+        case semantics.Assign(target, value)              => assignStmtGenerate(target, value)
         case semantics.Read(target) =>
             (target.semType: @unchecked) match {
                 case IntST =>
@@ -198,6 +195,29 @@ object CodeGenerator {
             case x: Reg => ListBuffer(Move(X9, x))
             case x: MemOperand => ListBuffer(Store(X9, x))
         })
+    }
+
+    private def assignStmtGenerate(target: LValue, value: RValue)(implicit
+        varToMem: VarMemMap,
+        regCtx: RegisterCtx,
+        strLabelCtx: StringLabelCtx,
+        predefinedFuns: PredefinedFuns,
+        branchCtx: BranchCtx
+    ): ListBuffer[Instruction] = {
+
+        val finalInstr = target match {
+            case Id(v, _) => varToMem(v) match {
+                case x: Reg => ListBuffer(Move(x, X9))
+                case _ => ListBuffer(Push(X9)) ++
+                            generateFromLValue(target, X9) ++
+                            ListBuffer(Move(X10, X9), Pop(X9), Store(X9, MemImm(X10)))
+            }
+            case _ => ListBuffer(Push(X9)) ++
+                        generateFromLValue(target, X9) ++
+                        ListBuffer(Move(X10, X9), Pop(X9), Store(X9, MemImm(X10)))
+        }
+
+        return generateFromRValue(value, X9) ++ finalInstr
     }
 
     private def ifStmtGenerate(cond: Expr, thenB: Stmts, elseB: Stmts)(implicit
