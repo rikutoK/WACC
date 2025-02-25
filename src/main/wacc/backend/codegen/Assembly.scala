@@ -224,6 +224,10 @@ object MulWithOverFlow {
 
 case class EOR(dst: Reg, op1: Reg, op2: Operand) extends Instruction("eor")
 
+case class ORR(dst: Reg, op1: Reg, op2: Operand) extends Instruction("orr")
+
+case class AND(dst: Reg, op1: Reg, op2: Operand) extends Instruction("and")
+
 /* ------------------------- Memory Addressing Mode ------------------------- */
 
 case class MemImm private (r: Reg, v: Option[Imm16]) extends MemOperand with Mem {
