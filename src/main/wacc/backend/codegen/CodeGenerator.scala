@@ -67,11 +67,11 @@ case object ReadInt extends PredefinedFun {
     val instructions = ctx.generateLiterals() ++
         ListBuffer(
           DefLabel(label),
-          StorePair(X0, LR, MemPre(SP, Imm(-16))),
+          StorePair(X0, LR, MemPre(SP, Imm16(-16))),
           Move(X1, SP),
           Address(X0, specifierLabel),
-          Call(GlobalLabel.scanf),
-          LoadPair(X0, LR, MemPost(SP, Imm(16))),
+          Branch(GlobalLabel.scanf),
+          LoadPair(X0, LR, MemPost(SP, Imm16(16))),
           codegen.Return
         )
 }
@@ -105,8 +105,6 @@ object CodeGenerator {
     type VarMemMap = mutable.Map[String, Mem]
     type PredefinedFuns = mutable.Set[PredefinedFun]
 
-    var curStackOffset: Int = 0
-
     def generateAssembly(ast: Program): List[Instruction] = {
         implicit val strLabelCtx: StringLabelCtx = StringLabelCtx()
         implicit val predefinedFuns: PredefinedFuns = mutable.Set()
@@ -127,7 +125,7 @@ object CodeGenerator {
           DefLabel(GlobalLabel.main),
           Push(FP, SP),
           Move(FP, SP),
-          codegen.Sub(SP, SP, Imm(offset)) // Allocate stack space for local variables
+          codegen.Sub(SP, SP, Imm16(offset)) // Allocate stack space for local variables
         )
         val mainAsm = ast.main.toList.flatMap(generateFromStmt(_))
 
@@ -152,7 +150,7 @@ object CodeGenerator {
         def memMapStmt(offset: Int, stmt: Stmt): Int = stmt match {
             case VarDeclaration(varType, Id(name, _), _) => {
                 val newOffset: Int = offset + varType.size
-                varToMem(name) = MemImm(FP, Imm(-newOffset))
+                varToMem(name) = MemImm(FP, Imm16(-newOffset))
                 newOffset
             }
             case wacc.frontend.semantics.If(_, thenB, elseB) => {
@@ -196,7 +194,7 @@ object CodeGenerator {
         ListBuffer(
           Push(FP, LR),
           Move(FP, SP),
-          codegen.Sub(SP, SP, Imm(offset))
+          codegen.Sub(SP, SP, Imm16(offset))
         ) ++
             body.foldLeft(ListBuffer[Instruction](DefLabel(LocalLabel(name))))(
               _ ++= generateFromStmt(_)
@@ -216,15 +214,15 @@ object CodeGenerator {
         case semantics.Read(target) =>
             (target.semType: @unchecked) match {
                 case IntST =>
-                    generateStmtFromSingleArg(target, generateFromLValue, Call(ReadInt.label))
+                    generateStmtFromSingleArg(target, generateFromLValue, Branch(ReadInt.label))
                 case CharST =>
-                    generateStmtFromSingleArg(target, generateFromLValue, Call(ReadChar.label))
+                    generateStmtFromSingleArg(target, generateFromLValue, Branch(ReadChar.label))
             }
         case semantics.Free(expr) =>
-            generateStmtFromSingleArg(expr, generateFromExpr, Call(GlobalLabel.free))
+            generateStmtFromSingleArg(expr, generateFromExpr, Branch(GlobalLabel.free))
         case semantics.Return(expr) =>
             generateStmtFromSingleArg(expr, generateFromExpr, codegen.Return)
-        case semantics.Exit(expr) => generateStmtFromSingleArg(expr, generateFromExpr, codegen.Exit)
+        case semantics.Exit(expr) => generateStmtFromSingleArg(expr, generateFromExpr, Branch(GlobalLabel.exit))
         case semantics.Print(ln, expr) => {
             val fun: PredefinedFun = ((ln, expr.semType): @unchecked) match {
                 case (true, IntST)     => PrintlnInt
@@ -232,7 +230,7 @@ object CodeGenerator {
                 case (true, StringST)  => PrintlnString
                 case (false, StringST) => PrintString
             }
-            generateStmtFromSingleArg(expr, generateFromExpr, Call(fun.label))
+            generateStmtFromSingleArg(expr, generateFromExpr, Branch(fun.label))
         }
         case semantics.If(cond, thenB, elseB) => ListBuffer()
         case semantics.While(cond, body)      => ListBuffer()
@@ -258,8 +256,8 @@ object CodeGenerator {
         branchCtx: BranchCtx
     ): ListBuffer[Instruction] = expr match {
         case semantics.IntL(i)  => Move.moveImmediate(i, retReg)
-        case semantics.BoolL(b) => ListBuffer(Move(retReg, Imm(b)))
-        case semantics.CharL(c) => ListBuffer(Move(retReg, Imm(c)))
+        case semantics.BoolL(b) => ListBuffer(Move(retReg, Imm16(b)))
+        case semantics.CharL(c) => ListBuffer(Move(retReg, Imm16(c)))
         case semantics.StringL(v) => {
             val label = StrLabel(v)
             // Get the page bytes of the label and add the offset of the address
@@ -309,20 +307,32 @@ object CodeGenerator {
         strLabelCtx: StringLabelCtx,
         predefinedFuns: PredefinedFuns,
         branchCtx: BranchCtx
-    ): ListBuffer[Instruction] = binOp match {
-        case semantics.Mul(arg1, arg2, _type) => ListBuffer()
-        case semantics.Div(arg1, arg2, _type) => ListBuffer()
-        case semantics.Mod(arg1, arg2, _type) => ListBuffer()
-        case semantics.Add(arg1, arg2, _type) => ListBuffer()
-        case semantics.Sub(arg1, arg2, _type) => ListBuffer()
-        case semantics.Gt(arg1, arg2, _type)  => ListBuffer()
-        case semantics.Geq(arg1, arg2, _type) => ListBuffer()
-        case semantics.Lt(arg1, arg2, _type)  => ListBuffer()
-        case semantics.Leq(arg1, arg2, _type) => ListBuffer()
-        case semantics.Eq(arg1, arg2, _type)  => ListBuffer()
-        case semantics.Neq(arg1, arg2, _type) => ListBuffer()
-        case semantics.And(arg1, arg2, _type) => ListBuffer()
-        case semantics.Or(arg1, arg2, _type)  => ListBuffer()
+    ): ListBuffer[Instruction] = {
+        def generate(binOpInstrs: ListBuffer[Instruction]): ListBuffer[Instruction] = {
+            generateFromExpr(binOp.arg1, X9) ++
+            ListBuffer(Push(X9)) ++
+            generateFromExpr(binOp.arg2, X9) ++
+            ListBuffer(Move(X10, X9), Pop(X9)) ++
+            binOpInstrs
+        }
+
+        val binOpInstrs = binOp match {
+            case semantics.Mul(arg1, arg2, _) => ListBuffer()
+            case semantics.Div(arg1, arg2, _) => ListBuffer()
+            case semantics.Mod(arg1, arg2, _) => ListBuffer()
+            case semantics.Add(arg1, arg2, _) => codegen.AddWithOverFlow(X9, X9, X10)
+            case semantics.Sub(arg1, arg2, _) => codegen.SubWithOverFlow(X9, X9, X10)
+            case semantics.Gt(arg1, arg2, _)  => ListBuffer()
+            case semantics.Geq(arg1, arg2, _) => ListBuffer()
+            case semantics.Lt(arg1, arg2, _)  => ListBuffer()
+            case semantics.Leq(arg1, arg2, _) => ListBuffer()
+            case semantics.Eq(arg1, arg2, _)  => ListBuffer()
+            case semantics.Neq(arg1, arg2, _) => ListBuffer()
+            case semantics.And(arg1, arg2, _) => ListBuffer()
+            case semantics.Or(arg1, arg2, _)  => ListBuffer()
+        }
+
+        generate(binOpInstrs)
     }
 
     private def generateFromUnOpApp(unOp: semantics.UnOpApp, retReg: Reg)(implicit
@@ -335,7 +345,7 @@ object CodeGenerator {
         val argInstrs = generateFromExpr(unOp.arg, retReg)
 
         val unOpInstrs = unOp match {
-            case _: semantics.Not => ListBuffer(EOR(retReg, retReg, Imm(1)))
+            case _: semantics.Not => ListBuffer(EOR(retReg, retReg, Imm16(true)))
             case _: semantics.Neg => ListBuffer(MoveNot(retReg, retReg))
             // Array size stored in the header of the pointer
             case _: semantics.Len => ListBuffer(Load(retReg, MemImm(retReg)))
