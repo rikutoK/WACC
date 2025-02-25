@@ -285,11 +285,82 @@ object CodeGenerator {
         predefinedFuns: PredefinedFuns,
         branchCtx: BranchCtx
     ): ListBuffer[Instruction] = lvalue match {
-        case semantics.ArrayElem(ref, indecies, _type) => ListBuffer()
-        case semantics.FstPairElem(arg, _type)         => ListBuffer()
-        case semantics.Id(arg, _type)                  => ListBuffer()
-        case semantics.SndPairElem(arg, _type)         => ListBuffer()
+        case semantics.ArrayElem(ref, indicies, _type) => arrayElemGenerate(ref, indicies, _type, 0, retReg)
+        case semantics.FstPairElem(arg, _type)         => pairElemGenerate(arg, true, retReg)
+        case semantics.Id(arg, _)                      => idGenerate(arg, retReg, 0)
+        case semantics.SndPairElem(arg, _type)         => pairElemGenerate(arg, false, retReg)
     }
+
+    private def addOffsetToMemImm(x: MemImm, offset: Int) : MemOperand = {
+        if (offset == 0) { return x }
+        MemPre(x.getReg(), Imm16(offset))
+    }
+
+    private def idGenerate(arg: String, retReg: Reg, offset: Int)(implicit
+        varToMem: VarMemMap
+    ): ListBuffer[Instruction] = {
+        val location = varToMem(arg)
+
+        
+        ListBuffer(location match {
+            case x: MemImm => Load(retReg, addOffsetToMemImm(x, offset))
+            // shouldn't ever reach Reg case because we handle it in assignment anyway
+            case x: Reg => Move(retReg, x)
+        })
+    }
+
+    private def arrayElemGenerate(ref: Id, indicies: List[Expr], _type: SemType, pairOffset: Int, retReg: Reg)(implicit
+        varToMem: VarMemMap,
+        regCtx: RegisterCtx,
+        strLabelCtx: StringLabelCtx,
+        predefinedFuns: PredefinedFuns,
+        branchCtx: BranchCtx
+    ): ListBuffer[Instruction] = {
+
+        val location = varToMem(ref.v)
+
+        val arrBasePointer = location match {
+            case x: MemImm => x
+            // Reg case will never happen since arrays only in memory
+            case x: Reg => MemImm(XZR)
+        }
+
+        // (IntST.size + (_type.size * (head - 1)) + pairOffset)
+
+        def offsetInstr(head: Expr, offset: Int) = generateFromExpr(head, X10)
+                ++ ListBuffer(codegen.Sub(X10, X10, Imm16(1)), Move(X11, Imm16(_type.size)))
+                ++ codegen.MulWithOverFlow(X10, X10, X11) ++ ListBuffer(codegen.Add(X10, X10, Imm16(offset + IntST.size)))
+
+        indicies match {
+            case Nil => ListBuffer(Load(X9, arrBasePointer)) // only reached if calling with no indicies
+            case head :: Nil => offsetInstr(head, pairOffset)
+                ++ ListBuffer(Load(X9, arrBasePointer), Load(retReg, MemImm(X9, X10)))
+            case head :: next => offsetInstr(head, 0)
+                ++ ListBuffer(Load(X9, MemImm(X9, X10)))
+                ++ arrayElemGenerate(ref, next, _type, pairOffset, retReg)
+        }
+    }
+
+    private def pairElemGenerate(arg: LValue, isFst: Boolean, retReg: Reg)(implicit
+        varToMem: VarMemMap,
+        regCtx: RegisterCtx,
+        strLabelCtx: StringLabelCtx,
+        predefinedFuns: PredefinedFuns,
+        branchCtx: BranchCtx
+    ): ListBuffer[Instruction] = {
+
+        val offset = if (isFst) { 0 } else { 8 }
+
+        val instr = ListBuffer(Load(X9, MemImm(X9, Imm16(offset))))
+
+        arg match {
+            case Id(arg, _) => idGenerate(arg, retReg, offset)
+            case ArrayElem(ref, is, _type) => arrayElemGenerate(ref, is, _type, offset, retReg)
+            case FstPairElem(v, _type) => pairElemGenerate(v, true, retReg) ++ instr
+            case SndPairElem(v, _type) => pairElemGenerate(v, false, retReg) ++ instr
+        }
+    }
+
 
     private def generateFromRValue(rvalue: semantics.RValue, retReg: Reg)(implicit
         varToMem: VarMemMap,

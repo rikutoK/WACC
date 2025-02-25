@@ -258,12 +258,18 @@ case class And(dst: Reg, op1: Reg, op2: Operand) extends Instruction("and")
 
 /* ------------------------- Memory Addressing Mode ------------------------- */
 
-case class MemImm private (r: Reg, v: Option[Imm16]) extends MemOperand with Mem {
-    def repr(): String =
-        s"[${r.repr()}${v.map(s => s", ${s.repr()}").getOrElse("")}]"
+case class MemImm private (r: Reg, v: Option[Either[Imm16, Reg]]) extends MemOperand with Mem {
+    def repr(): String = v match {
+        case Some(Left(regOffset)) => s"[${r.repr()}, ${regOffset.repr()}]"
+        case Some(Right(immOffset)) => s"[${r.repr()}, ${immOffset.repr()}]"
+        case None => s"[${r.repr()}]"
+    }
+
+    def getReg(): Reg = r
 }
 object MemImm {
-    def apply(r: Reg, v: Imm16): MemImm = MemImm(r, Some(v))
+    def apply(r: Reg, v: Imm16): MemImm = MemImm(r, Some(Left(v)))
+    def apply(r1: Reg, r2: Reg): MemImm = MemImm(r1, Some(Right(r2)))
     def apply(r: Reg): MemImm = MemImm(r, None)
 }
 
