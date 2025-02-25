@@ -237,15 +237,17 @@ object DivWithZeroErr {
 object ModWithZeroErr {
     def apply(dst: Reg, op1: Reg, op2: Reg): ListBuffer[Instruction] = {
         ListBuffer(
-          // TODO
-        )
+          Cmp(op2, Imm16(0)),
+          Branch(???, Cond.EQ), // TODO: Branch to zero error handler
+          Push(op1),
+          Push(op2),
+          SDiv(dst, op1, op2),
+          Pop(op2),
+          SMul(dst, dst, op2),
+          Pop(op2)) ++
+          SubWithOverFlow(dst, dst, op2)
     }
 }
-
-// cmp w9, #0
-// 	b.eq _errDivZero
-// 	mov w8, #2
-// 	sdiv w0, w8, w9
 
 case class Eor(dst: Reg, op1: Reg, op2: Operand) extends Instruction("eor")
 
