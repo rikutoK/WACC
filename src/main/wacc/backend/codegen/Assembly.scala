@@ -150,7 +150,7 @@ case class MoveNot(dst: Reg, src: Reg) extends Instruction("mvn")
 
 /* ------------------------Load & Store Instructions------------------------- */
 
-case class Store(dst: Reg, src: MemOperand) extends Instruction("str")
+case class Store(src: Reg, dst: MemOperand) extends Instruction("str")
 
 case class Load(dst: Reg, src: MemOperand) extends Instruction("ldr")
 
