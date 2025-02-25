@@ -235,12 +235,11 @@ object CodeGenerator {
         branchCtx: BranchCtx
     ) : ListBuffer[Instruction] = {
         val whileBranch = BranchLabel()
-        val endWhileBranch = BranchLabel()
+        val condBranch = BranchLabel()
 
-        val checkEndWhileCondition = generateFromExpr(cond, X9) ++ ListBuffer(Cmp(XZR, X9), Branch(endWhileBranch, Cond.EQ))
-
-        return checkEndWhileCondition ++ ListBuffer(DefLabel(whileBranch)) ++ generateFromStmts(body)
-            ++ checkEndWhileCondition ++ ListBuffer(Branch(whileBranch), DefLabel(endWhileBranch))
+        ListBuffer(Branch(condBranch), DefLabel(whileBranch)) ++ generateFromStmts(body)
+            ++ ListBuffer(DefLabel(condBranch)) ++ generateFromExpr(cond, X9)
+            ++ ListBuffer(Cmp(XZR, X9), Branch(whileBranch, Cond.NE))
     }
 
     private def generateStmtFromSingleArg[T](
