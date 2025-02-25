@@ -235,6 +235,7 @@ object DivWithZeroErr {
 }
 
 object ModWithZeroErr {
+    // DOES NOT WORK IF OP1 = OP2
     def apply(dst: Reg, op1: Reg, op2: Reg): ListBuffer[Instruction] = {
         ListBuffer(
           Cmp(op2, Imm16(0)),
