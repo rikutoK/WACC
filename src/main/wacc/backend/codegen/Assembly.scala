@@ -23,6 +23,7 @@ sealed trait Operand extends Representable
 sealed trait Mem extends Representable
 
 sealed trait Reg extends Mem with Operand {
+    val size: Int
     def repr(): String = this.toString().toLowerCase()
 }
 
@@ -53,6 +54,11 @@ case class ShiftedImm(imm: Imm16, shift: Shift, shiftBy: Imm16) extends Operand 
         v == 0 || v == 12 || v == 16
     }
     def repr(): String = s"${imm.repr()}, ${shift.repr()} ${shiftBy.repr()}"
+}
+
+case class ShiftedReg(reg: Reg, shift: Shift, shiftBy: Imm16) extends Operand {
+    // TODO require shift to be the same size as reg size
+    def repr(): String = s"${reg.repr()}, ${shift.repr()} ${shiftBy.repr()}"
 }
 
 enum Shift extends Representable {
@@ -139,13 +145,15 @@ case class MoveNot(dst: Reg, src: Reg) extends Instruction("mvn")
 
 /* ------------------------Load & Store Instructions------------------------- */
 
-case class Store(src: Reg, dst: MemOperand) extends Instruction("str")
-
 case class Load(dst: Reg, src: MemOperand) extends Instruction("ldr")
 
 case class LoadUnscaled(dst: Reg, src: MemOperand) extends Instruction("ldur")
 
 case class LoadPair(dst1: Reg, dst2: Reg, addr: MemOperand) extends Instruction("ldp")
+
+case class Store(src: Reg, dst: MemOperand) extends Instruction("str")
+
+case class StoreUnsigned(dst: Reg, src: MemOperand) extends Instruction("stur")
 
 case class StorePair(src1: Reg, src2: Reg, addr: MemOperand) extends Instruction("stp")
 
@@ -167,6 +175,8 @@ case class Cmp(minuend: Reg, subtrahend: Operand) extends Instruction("cmp")
 case class CmpBranchZero(reg: Reg, label: Label) extends Instruction("cbz")
 
 case class Cset(dst: Reg, cond: Cond) extends Instruction("cset")
+
+case class CondSelect(dst: Reg, regTrue: Reg, regFalse: Reg, cond: Cond) extends Instruction("csel")
 
 enum Cond {
     case EQ, NE, GT, GE, LT, LE, VS
@@ -266,21 +276,23 @@ case class And(dst: Reg, op1: Reg, op2: Operand) extends Instruction("and")
 
 /* ------------------------- Memory Addressing Mode ------------------------- */
 
-case class MemImm private (r: Reg, v: Option[Imm16]) extends MemOperand with Mem {
-    def repr(): String =
-        s"[${r.repr()}${v.map(s => s", ${s.repr()}").getOrElse("")}]"
+case class MemRead private (reg: Reg, offset: Option[Operand]) extends MemOperand with Mem {
+    def repr(): String = offset match {
+        case Some(operand) => s"[${reg.repr()}, ${operand.repr()}]"
+        case None          => s"[${reg.repr()}]"
+    }
 }
-object MemImm {
-    def apply(r: Reg, v: Imm16): MemImm = MemImm(r, Some(v))
-    def apply(r: Reg): MemImm = MemImm(r, None)
-}
-
-case class MemPre(r: Reg, v: Imm16) extends MemOperand {
-    def repr(): String = s"[${r.repr()}, ${v.repr()}]!"
+object MemRead {
+    def apply(reg: Reg, offset: Operand): MemRead = MemRead(reg, Some(offset))
+    def apply(reg: Reg): MemRead = MemRead(reg, None)
 }
 
-case class MemPost(r: Reg, v: Imm16) extends MemOperand {
-    def repr(): String = s"[${r.repr()}], ${v.repr()}"
+case class MemPre(reg: Reg, offset: Imm16) extends MemOperand {
+    def repr(): String = s"[${reg.repr()}, ${offset.repr()}]!"
+}
+
+case class MemPost(reg: Reg, offset: Imm16) extends MemOperand {
+    def repr(): String = s"[${reg.repr()}], ${offset.repr()}"
 }
 
 /* -------------------------------- Labels ---------------------------------- */
@@ -338,57 +350,104 @@ object PredefinedLabel {
     def apply(name: String): PredefinedLabel = PredefinedLabel(s"_$name")
 }
 
+sealed trait Reg64 extends Reg {
+    val size = 8
+}
+
 // argument - caller
-case object W0 extends Reg
-case object W1 extends Reg
-case object X0 extends Reg
-case object X1 extends Reg
-case object X2 extends Reg
-case object X3 extends Reg
-case object X4 extends Reg
-case object X5 extends Reg
-case object X6 extends Reg
-case object X7 extends Reg
+case object X0 extends Reg64
+case object X1 extends Reg64
+case object X2 extends Reg64
+case object X3 extends Reg64
+case object X4 extends Reg64
+case object X5 extends Reg64
+case object X6 extends Reg64
+case object X7 extends Reg64
 
 // indirect result - caller
-case object X8 extends Reg // xr
+case object X8 extends Reg64 // xr
 
 // general purpose - caller
-case object X9 extends Reg
-case object X10 extends Reg
-case object X11 extends Reg
-case object X12 extends Reg
-case object X13 extends Reg
-case object X14 extends Reg
-case object X15 extends Reg
+case object X9 extends Reg64
+case object X10 extends Reg64
+case object X11 extends Reg64
+case object X12 extends Reg64
+case object X13 extends Reg64
+case object X14 extends Reg64
+case object X15 extends Reg64
 
 // "inter-procedural scratch" - special
-case object X16 extends Reg // ip0
-case object X17 extends Reg // ip1
+case object X16 extends Reg64 // ip0
+case object X17 extends Reg64 // ip1
 
 // platform register - special
-case object X18 extends Reg // pr
+case object X18 extends Reg64 // pr
 
 // general purpose - callee
-case object X19 extends Reg
-case object X20 extends Reg
-case object X21 extends Reg
-case object X22 extends Reg
-case object X23 extends Reg
-case object X24 extends Reg
-case object X25 extends Reg
-case object X26 extends Reg
-case object X27 extends Reg
-case object X28 extends Reg
+case object X19 extends Reg64
+case object X20 extends Reg64
+case object X21 extends Reg64
+case object X22 extends Reg64
+case object X23 extends Reg64
+case object X24 extends Reg64
+case object X25 extends Reg64
+case object X26 extends Reg64
+case object X27 extends Reg64
+case object X28 extends Reg64
 
 // frame/base pointer - special
-case object FP extends Reg
+case object FP extends Reg64
 
 // link register - special
-case object LR extends Reg
+case object LR extends Reg64
 
 // stack pointer - special
-case object SP extends Reg
+case object SP extends Reg64
 
 // zero register
-case object XZR extends Reg
+case object XZR extends Reg64
+
+sealed trait Reg32 extends Reg {
+    val size = 4
+}
+
+// argument - caller
+case object W0 extends Reg32
+case object W1 extends Reg32
+case object W2 extends Reg32
+case object W3 extends Reg32
+case object W4 extends Reg32
+case object W5 extends Reg32
+case object W6 extends Reg32
+case object W7 extends Reg32
+
+// indirect result - caller
+case object W8 extends Reg32 // xr
+
+// general purpose - caller
+case object W9 extends Reg32
+case object W10 extends Reg32
+case object W11 extends Reg32
+case object W12 extends Reg32
+case object W13 extends Reg32
+case object W14 extends Reg32
+case object W15 extends Reg32
+
+// "inter-procedural scratch" - special
+case object W16 extends Reg32 // ip0
+case object W17 extends Reg32 // ip1
+
+// platform register - special
+case object W18 extends Reg32 // pr
+
+// general purpose - callee
+case object W19 extends Reg32
+case object W20 extends Reg32
+case object W21 extends Reg32
+case object W22 extends Reg32
+case object W23 extends Reg32
+case object W24 extends Reg32
+case object W25 extends Reg32
+case object W26 extends Reg32
+case object W27 extends Reg32
+case object W28 extends Reg32

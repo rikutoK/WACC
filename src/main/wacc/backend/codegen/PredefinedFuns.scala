@@ -67,7 +67,7 @@ case object PrintString extends PredefinedFun {
           DefLabel(label),
           StorePair(LR, XZR, MemPre(SP, Imm16(-16))),
           Move(X2, X0),
-          LoadUnscaled(W1, MemImm(X0, Imm16(-4))),
+          LoadUnscaled(W1, MemRead(X0, Imm16(-4))),
           Address(X0, specifierLabel),
           Call(GlobalLabel.scanf),
           Move(X0, Imm16(0)),
