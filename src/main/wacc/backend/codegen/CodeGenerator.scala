@@ -61,7 +61,7 @@ object CodeGenerator {
         implicit val varToMem: VarMemMap = mutable.Map()
         val offset: Int = mapVarToMem(ast.main)
 
-        val prologue = List(
+        val prologue = ListBuffer(
           Text,
           Global(GlobalLabel.main),
           DefLabel(GlobalLabel.main),
@@ -70,7 +70,7 @@ object CodeGenerator {
           codegen.Sub(SP, SP, Imm16(offset)) // Allocate stack space for local variables
         )
 
-        val epilogue = List(
+        val epilogue = ListBuffer(
           Move(X0, Imm16(0)),
           Pop(FP, LR),
           codegen.Return
@@ -79,8 +79,8 @@ object CodeGenerator {
 
         // Assemble everything together
         val predefinedAsm = predefinedFuns.map(_.instructions).flatten
-        List(Data) ++ strLabelCtx
-            .generateLiterals() ++ prologue ++ mainAsm ++ funAsm ++ predefinedAsm ++ epilogue
+        (ListBuffer(Data) ++ strLabelCtx
+            .generateLiterals() ++ prologue ++ mainAsm ++ funAsm ++ predefinedAsm ++ epilogue).toList
     }
 
     extension (semType: SemType) {
