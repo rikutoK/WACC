@@ -130,7 +130,7 @@ object Move {
             ListBuffer(Move(dst, Imm16(imm & lowerMask)))
         } else {
             ListBuffer(
-              MoveWithZero(dst, ShiftedImm(Imm16((imm & upperMask) >> 16), Shift.LSL, Imm16(16))),
+              MoveWithZero(dst, ShiftedImm(Imm16((imm >> 16) & lowerMask), Shift.LSL, Imm16(16))),
               MoveWithKeep(dst, Imm16(imm & lowerMask))
             )
         }
