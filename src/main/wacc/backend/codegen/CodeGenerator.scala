@@ -157,7 +157,7 @@ object CodeGenerator {
         strLabelCtx: StringLabelCtx,
         predefinedFuns: PredefinedFuns,
         branchCtx: BranchCtx
-    ) : ListBuffer[Instruction] = stmts.foldLeft(ListBuffer())(_ ++ generateFromStmt(_))
+    ): ListBuffer[Instruction] = stmts.foldLeft(ListBuffer())(_ ++ generateFromStmt(_))
 
     private def generateFromStmt(stmt: semantics.Stmt)(implicit
         varToMem: VarMemMap,
@@ -172,24 +172,26 @@ object CodeGenerator {
         case semantics.Read(target) =>
             (target.semType: @unchecked) match {
                 case IntST =>
-                    generateStmtFromSingleArg(target, generateFromLValue, Branch(ReadInt.label))
+                    generateStmtFromSingleArg(target, generateFromLValue, Call(ReadInt.label))
                 case CharST =>
-                    generateStmtFromSingleArg(target, generateFromLValue, Branch(ReadChar.label))
+                    generateStmtFromSingleArg(target, generateFromLValue, Call(ReadChar.label))
             }
         case semantics.Free(expr) =>
-            generateStmtFromSingleArg(expr, generateFromExpr, Branch(GlobalLabel.free))
+            generateStmtFromSingleArg(expr, generateFromExpr, Call(GlobalLabel.free))
         case semantics.Return(expr) =>
             generateStmtFromSingleArg(expr, generateFromExpr, codegen.Return)
         case semantics.Exit(expr) =>
-            generateStmtFromSingleArg(expr, generateFromExpr, Branch(GlobalLabel.exit))
+            generateStmtFromSingleArg(expr, generateFromExpr, Call(GlobalLabel.exit))
         case semantics.Print(ln, expr) => {
-            val fun: PredefinedFun = ((ln, expr.semType): @unchecked) match {
-                case (true, IntST)     => PrintlnInt
-                case (false, IntST)    => PrintInt
-                case (true, StringST)  => PrintlnString
-                case (false, StringST) => PrintString
+            val fun: PredefinedFun = (expr.semType: @unchecked) match {
+                case IntST    => PrintInt
+                case CharST   => PrintChar
+                case StringST => PrintString
+                case _:PairST   => PrintPointer
+                case _:ArrayST  => PrintPointer
             }
-            generateStmtFromSingleArg(expr, generateFromExpr, Branch(fun.label))
+            generateStmtFromSingleArg(expr, generateFromExpr, Call(fun.label))
+                ++ (if (ln) ListBuffer(Call(Println.label)) else ListBuffer())
         }
         case semantics.If(cond, thenB, elseB) => ifStmtGenerate(cond, thenB, elseB)
         case semantics.While(cond, body)      => whileStmtGenerate(cond, body)
@@ -211,10 +213,11 @@ object CodeGenerator {
         }
 
         val finalInstr = target match {
-            case Id(v, _) => varToMem(v) match {
-                case x: Reg => ListBuffer(Move(x, X9))
-                case _ => storeToMemory(target)
-            }
+            case Id(v, _) =>
+                varToMem(v) match {
+                    case x: Reg => ListBuffer(Move(x, X9))
+                    case _      => storeToMemory(target)
+                }
             case _ => storeToMemory(target)
         }
 
@@ -227,7 +230,7 @@ object CodeGenerator {
         strLabelCtx: StringLabelCtx,
         predefinedFuns: PredefinedFuns,
         branchCtx: BranchCtx
-    ) : ListBuffer[Instruction] = {
+    ): ListBuffer[Instruction] = {
         val elseBranch = BranchLabel()
         val contBranch = BranchLabel()
 
@@ -242,7 +245,7 @@ object CodeGenerator {
         strLabelCtx: StringLabelCtx,
         predefinedFuns: PredefinedFuns,
         branchCtx: BranchCtx
-    ) : ListBuffer[Instruction] = {
+    ): ListBuffer[Instruction] = {
         val whileBranch = BranchLabel()
         val condBranch = BranchLabel()
 
@@ -330,22 +333,20 @@ object CodeGenerator {
                 binOpInstrs
         }
 
-        
         def cmpFlagsToRegVal(cond: Cond): ListBuffer[Instruction] = {
             val passCmpBranch = BranchLabel()
             val contBranch = BranchLabel()
             ListBuffer(
-                Cmp(X9, X10),
-                Branch(passCmpBranch, cond),
-                Move(X9, Imm16(false)),
-                Branch(contBranch),
-                DefLabel(passCmpBranch),
-                Move (X9, Imm16(true)),
-                DefLabel(contBranch)
-                )
-        } 
+              Cmp(X9, X10),
+              Branch(passCmpBranch, cond),
+              Move(X9, Imm16(false)),
+              Branch(contBranch),
+              DefLabel(passCmpBranch),
+              Move(X9, Imm16(true)),
+              DefLabel(contBranch)
+            )
+        }
 
-        
         // X9 := arg1, X10 := arg2, res := X9
         val binOpInstrs = binOp match {
 

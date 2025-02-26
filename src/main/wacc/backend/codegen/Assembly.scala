@@ -1,17 +1,6 @@
 package wacc.backend.codegen
 
 import scala.collection.mutable.ListBuffer
-/*
-
- * enum class for registers
- * some argument class
-    - register
-    - immediate value
-    - calculation ([sp - #16]!)
- * label class containing list of instr
- * instr class with corresponding arguments
-
- */
 
 // string representation of an object
 sealed trait Representable {
@@ -154,6 +143,8 @@ case class Store(src: Reg, dst: MemOperand) extends Instruction("str")
 
 case class Load(dst: Reg, src: MemOperand) extends Instruction("ldr")
 
+case class LoadUnscaled(dst: Reg, src: MemOperand) extends Instruction("ldur")
+
 case class LoadPair(dst1: Reg, dst2: Reg, addr: MemOperand) extends Instruction("ldp")
 
 case class StorePair(src1: Reg, src2: Reg, addr: MemOperand) extends Instruction("stp")
@@ -173,6 +164,8 @@ object Pop {
 // minuend - subbtrahend
 case class Cmp(minuend: Reg, subtrahend: Operand) extends Instruction("cmp")
 
+case class CmpBranchZero(reg: Reg, label: Label) extends Instruction("cbz")
+
 enum Cond {
     case EQ, NE, GT, GE, LT, LE, VS
 
@@ -188,6 +181,8 @@ object Branch {
     def apply(label: Branchable, condition: Cond): Branch =
         Branch(label, Some(condition))
 }
+
+case class Call(function: FunLabel) extends Instruction("bl")
 
 /* ------------------------ Arithmetic Instructions ------------------------- */
 
@@ -245,8 +240,9 @@ object ModWithZeroErr {
           SDiv(dst, op1, op2),
           Pop(op2),
           SMul(dst, dst, op2),
-          Pop(op2)) ++
-          SubWithOverFlow(dst, dst, op2)
+          Pop(op2)
+        ) ++
+            SubWithOverFlow(dst, dst, op2)
     }
 }
 
@@ -317,6 +313,10 @@ case class GlobalLabel(name: String) extends FunLabel
 object GlobalLabel {
     val main = GlobalLabel("main")
     val scanf = GlobalLabel("scanf")
+    val printf = GlobalLabel("printf")
+    val puts = GlobalLabel("puts")
+    val fflush = GlobalLabel("fflush")
+    val malloc = GlobalLabel("malloc")
     val free = GlobalLabel("free")
     val exit = GlobalLabel("exit")
 }
@@ -327,6 +327,8 @@ object PredefinedLabel {
 }
 
 // argument - caller
+case object W0 extends Reg
+case object W1 extends Reg
 case object X0 extends Reg
 case object X1 extends Reg
 case object X2 extends Reg
