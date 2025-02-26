@@ -313,7 +313,7 @@ object CodeGenerator {
         def arrayElemGenerate(arrayElem: ArrayElem): ListBuffer[Instruction] = {
             // Handle the case where base pointer is stored in register
             val arrBaseInstr = varToMem(arrayElem.ref.v) match {
-                case reg: Reg       => Move(X9, reg)
+                case reg: Reg     => Move(X9, reg)
                 case mem: MemRead => LoadUnscaled(X9, mem)
             }
 
