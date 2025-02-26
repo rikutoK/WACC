@@ -166,6 +166,8 @@ case class Cmp(minuend: Reg, subtrahend: Operand) extends Instruction("cmp")
 
 case class CmpBranchZero(reg: Reg, label: Label) extends Instruction("cbz")
 
+case class Cset(dst: Reg, cond: Cond) extends Instruction("cset")
+
 enum Cond {
     case EQ, NE, GT, GE, LT, LE, VS
 
@@ -188,8 +190,8 @@ case class Call(function: FunLabel) extends Instruction("bl")
 
 case class Add(dst: Reg, op1: Reg, op2: Operand) extends Instruction("add")
 object AddWithOverFlow {
-    def apply(dst: Reg, op1: Reg, op2: Operand)(implicit
-        predefinedFuns: CodeGenerator.PredefinedFuns
+    def apply(dst: Reg, op1: Reg, op2: Operand)(using
+        CodeGenerator.PredefinedFuns
     ): ListBuffer[Instruction] = {
         ListBuffer(
           Add(dst, op1, op2),
@@ -200,8 +202,8 @@ object AddWithOverFlow {
 
 case class Sub(dst: Reg, op1: Reg, op2: Operand) extends Instruction("sub")
 object SubWithOverFlow {
-    def apply(dst: Reg, op1: Reg, op2: Operand)(implicit
-        predefinedFuns: CodeGenerator.PredefinedFuns
+    def apply(dst: Reg, op1: Reg, op2: Operand)(using
+        CodeGenerator.PredefinedFuns
     ): ListBuffer[Instruction] = {
         ListBuffer(
           Sub(dst, op1, op2),
@@ -213,8 +215,8 @@ object SubWithOverFlow {
 // Sign extended multiply
 case class SMul(dst: Reg, op1: Reg, op2: Reg) extends Instruction("smul")
 object MulWithOverFlow {
-    def apply(dst: Reg, op1: Reg, op2: Reg)(implicit
-        predefinedFuns: CodeGenerator.PredefinedFuns
+    def apply(dst: Reg, op1: Reg, op2: Reg)(using
+        CodeGenerator.PredefinedFuns
     ): ListBuffer[Instruction] = {
         ListBuffer(
           SMul(dst, op1, op2),
@@ -226,8 +228,8 @@ object MulWithOverFlow {
 
 case class SDiv(dst: Reg, op1: Reg, op2: Reg) extends Instruction("sdiv")
 object DivWithZeroErr {
-    def apply(dst: Reg, op1: Reg, op2: Reg)(implicit
-        predefinedFuns: CodeGenerator.PredefinedFuns
+    def apply(dst: Reg, op1: Reg, op2: Reg)(using
+        CodeGenerator.PredefinedFuns
     ): ListBuffer[Instruction] = {
         ListBuffer(
           Cmp(op2, Imm16(0)),
@@ -239,8 +241,8 @@ object DivWithZeroErr {
 
 object ModWithZeroErr {
     // DOES NOT WORK IF OP1 = OP2
-    def apply(dst: Reg, op1: Reg, op2: Reg)(implicit
-        predefinedFuns: CodeGenerator.PredefinedFuns
+    def apply(dst: Reg, op1: Reg, op2: Reg)(using
+        CodeGenerator.PredefinedFuns
     ): ListBuffer[Instruction] = {
         ListBuffer(
           Cmp(op2, Imm16(0)),
