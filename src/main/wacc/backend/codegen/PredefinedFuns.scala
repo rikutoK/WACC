@@ -6,65 +6,139 @@ sealed trait PredefinedFun {
     val name: String
     protected val label: PredefinedLabel = PredefinedLabel(name)
     private var isDeclared: Boolean = false
-    def label(implicit predefinedFuns: CodeGenerator.PredefinedFuns): PredefinedLabel = {
+    def label(using predefinedFuns: CodeGenerator.PredefinedFuns): PredefinedLabel = {
         if (!isDeclared) {
             isDeclared = true
             predefinedFuns += this
         }
         label
     }
-    val instructions: ListBuffer[Instruction]
+    def instructions(using CodeGenerator.PredefinedFuns): ListBuffer[Instruction]
 }
 
-case object ReadInt extends PredefinedFun {
-    val name = "readi"
+sealed abstract class PredefinedRead(val name: String, specifier: String) extends PredefinedFun {
     val ctx = StringLabelCtx(name)
-    val specifierValue = "%d"
-    val specifierLabel = StrLabel(specifierValue)(ctx)
+    val specifierLabel = StrLabel(specifier)(ctx)
 
-    val instructions = ctx.generateLiterals() ++
-        ListBuffer(
+    def instructions(using CodeGenerator.PredefinedFuns) =
+        ctx.generateLiterals() ++ ListBuffer(
           DefLabel(label),
           StorePair(X0, LR, MemPre(SP, Imm16(-16))),
           Move(X1, SP),
           Address(X0, specifierLabel),
-          Branch(GlobalLabel.scanf),
+          Call(GlobalLabel.scanf),
           LoadPair(X0, LR, MemPost(SP, Imm16(16))),
           Return
         )
 }
 
-case object ReadChar extends PredefinedFun {
-    val name = "readc"
-    val instructions: ListBuffer[Instruction] = ???
-}
+case object ReadInt extends PredefinedRead("readi", "%d")
+case object ReadChar extends PredefinedRead("readc", " %c")
 
-case object PrintInt extends PredefinedFun {
-    val name = "printi"
-    val instructions: ListBuffer[Instruction] = ???
-}
+sealed abstract class PredefinedPrint(val name: String, specifier: String) extends PredefinedFun {
+    val ctx = StringLabelCtx(name)
+    val specifierLabel = StrLabel(specifier)(ctx)
 
-case object PrintlnInt extends PredefinedFun {
-    val name = "printlni"
-    val instructions: ListBuffer[Instruction] = ???
+    def instructions(using CodeGenerator.PredefinedFuns) =
+        ctx.generateLiterals() ++ ListBuffer(
+          DefLabel(label),
+          StorePair(LR, XZR, MemPre(SP, Imm16(-16))),
+          Move(X1, X0),
+          Address(X0, specifierLabel),
+          Call(GlobalLabel.printf),
+          Move(X0, Imm16(0)),
+          Call(GlobalLabel.fflush),
+          LoadPair(LR, XZR, MemPost(SP, Imm16(16))),
+          Return
+        )
 }
+case object PrintInt extends PredefinedPrint("printi", "%d")
+case object PrintChar extends PredefinedPrint("printc", "%c")
+case object PrintPointer extends PredefinedPrint("printp", "%p")
 
 case object PrintString extends PredefinedFun {
     val name = "prints"
-    val instructions: ListBuffer[Instruction] = ???
+    val ctx = StringLabelCtx(name)
+    val specifier = "%*.s"
+    val specifierLabel = StrLabel(specifier)(ctx)
+
+    def instructions(using CodeGenerator.PredefinedFuns) =
+        ctx.generateLiterals() ++ ListBuffer(
+          DefLabel(label),
+          StorePair(LR, XZR, MemPre(SP, Imm16(-16))),
+          Move(X2, X0),
+          LoadUnscaled(W1, MemImm(X0, Imm16(-4))),
+          Address(X0, specifierLabel),
+          Call(GlobalLabel.scanf),
+          Move(X0, Imm16(0)),
+          Call(GlobalLabel.fflush),
+          LoadPair(LR, XZR, MemPost(SP, Imm16(16))),
+          Return
+        )
 }
 
-case object PrintlnString extends PredefinedFun {
-    val name = "printlns"
-    val instructions: ListBuffer[Instruction] = ???
+case object Println extends PredefinedFun {
+    val name = "println"
+    val ctx = StringLabelCtx(name)
+    val strValue = ""
+    val strLabel = StrLabel(strValue)(ctx)
+
+    def instructions(using CodeGenerator.PredefinedFuns) =
+        ctx.generateLiterals() ++ ListBuffer(
+          DefLabel(label),
+          StorePair(LR, XZR, MemPre(SP, Imm16(-16))),
+          Move(X1, SP),
+          Address(X0, strLabel),
+          Call(GlobalLabel.puts),
+          Move(X0, Imm16(0)),
+          Call(GlobalLabel.fflush),
+          LoadPair(LR, XZR, MemPost(SP, Imm16(16))),
+          Return
+        )
 }
 
 case object Malloc extends PredefinedFun {
     val name = "malloc"
-    val instructions: ListBuffer[Instruction] = ???
+    def instructions(using CodeGenerator.PredefinedFuns) = ListBuffer(
+      DefLabel(label),
+      StorePair(LR, XZR, MemPre(SP, Imm16(-16))),
+      Call(GlobalLabel.malloc),
+      CmpBranchZero(X0, OutOfMemoryError.label),
+      LoadPair(LR, XZR, MemPost(SP, Imm16(16))),
+      Return
+    )
 }
 
-case object OutOfMemoryError extends PredefinedFun {
-    val name = "outOfMemoryError"
-    val instructions: ListBuffer[Instruction] = ???
+case object FreePair extends PredefinedFun {
+    val name = "freepair"
+    def instructions(using CodeGenerator.PredefinedFuns) = ListBuffer(
+      DefLabel(label),
+      StorePair(LR, XZR, MemPre(SP, Imm16(-16))),
+      CmpBranchZero(X0, NullError.label),
+      Call(GlobalLabel.free),
+      LoadPair(LR, XZR, MemPost(SP, Imm16(16))),
+      Return
+    )
 }
+
+sealed abstract class PredefinedError(val name: String, msg: String) extends PredefinedFun {
+    val ctx = StringLabelCtx(name)
+    val msgLabel = StrLabel(s"fatal error: $msg\n")(ctx)
+
+    def instructions(using CodeGenerator.PredefinedFuns) =
+        ctx.generateLiterals() ++ ListBuffer(
+          DefLabel(label),
+          Address(X0, msgLabel),
+          Call(PrintString.label),
+          Move(X0, Imm16(-1)),
+          Call(GlobalLabel.exit)
+        )
+}
+
+case object OutOfMemoryError extends PredefinedError("outOfMemoryError", "out of memory")
+case object OutOfBoundsError extends PredefinedError("outOfBoundsError", "out of bounds")
+case object NullError extends PredefinedError("nullError", "null pair dereferenced or freed")
+case object OverflowError
+    extends PredefinedError("overflowError", "integer overflow or underflow occurred")
+case object ZeroDivisionError
+    extends PredefinedError("zeroDivisionError", "division or modulo by zero")

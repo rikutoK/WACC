@@ -172,24 +172,26 @@ object CodeGenerator {
         case semantics.Read(target) =>
             (target.semType: @unchecked) match {
                 case IntST =>
-                    generateStmtFromSingleArg(target, generateFromLValue, Branch(ReadInt.label))
+                    generateStmtFromSingleArg(target, generateFromLValue, Call(ReadInt.label))
                 case CharST =>
-                    generateStmtFromSingleArg(target, generateFromLValue, Branch(ReadChar.label))
+                    generateStmtFromSingleArg(target, generateFromLValue, Call(ReadChar.label))
             }
         case semantics.Free(expr) =>
-            generateStmtFromSingleArg(expr, generateFromExpr, Branch(GlobalLabel.free))
+            generateStmtFromSingleArg(expr, generateFromExpr, Call(GlobalLabel.free))
         case semantics.Return(expr) =>
             generateStmtFromSingleArg(expr, generateFromExpr, codegen.Return)
         case semantics.Exit(expr) =>
-            generateStmtFromSingleArg(expr, generateFromExpr, Branch(GlobalLabel.exit))
+            generateStmtFromSingleArg(expr, generateFromExpr, Call(GlobalLabel.exit))
         case semantics.Print(ln, expr) => {
-            val fun: PredefinedFun = ((ln, expr.semType): @unchecked) match {
-                case (true, IntST)     => PrintlnInt
-                case (false, IntST)    => PrintInt
-                case (true, StringST)  => PrintlnString
-                case (false, StringST) => PrintString
+            val fun: PredefinedFun = (expr.semType: @unchecked) match {
+                case IntST      => PrintInt
+                case CharST     => PrintChar
+                case StringST   => PrintString
+                case _: PairST  => PrintPointer
+                case _: ArrayST => PrintPointer
             }
-            generateStmtFromSingleArg(expr, generateFromExpr, Branch(fun.label))
+            generateStmtFromSingleArg(expr, generateFromExpr, Call(fun.label))
+                ++ (if (ln) ListBuffer(Call(Println.label)) else ListBuffer())
         }
         case semantics.If(cond, thenB, elseB) => ifStmtGenerate(cond, thenB, elseB)
         case semantics.While(cond, body)      => whileStmtGenerate(cond, body)
