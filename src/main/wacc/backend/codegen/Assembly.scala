@@ -276,15 +276,15 @@ case class And(dst: Reg, op1: Reg, op2: Operand) extends Instruction("and")
 
 /* ------------------------- Memory Addressing Mode ------------------------- */
 
-case class MemOffset private (reg: Reg, offset: Option[Operand]) extends MemOperand with Mem {
+case class MemRead private (reg: Reg, offset: Option[Operand]) extends MemOperand with Mem {
     def repr(): String = offset match {
         case Some(operand) => s"[${reg.repr()}, ${operand.repr()}]"
         case None          => s"[${reg.repr()}]"
     }
 }
-object MemOffset {
-    def apply(reg: Reg, offset: Operand): MemOffset = MemOffset(reg, Some(offset))
-    def apply(reg: Reg): MemOffset = MemOffset(reg, None)
+object MemRead {
+    def apply(reg: Reg, offset: Operand): MemRead = MemRead(reg, Some(offset))
+    def apply(reg: Reg): MemRead = MemRead(reg, None)
 }
 
 case class MemPre(reg: Reg, offset: Imm16) extends MemOperand {

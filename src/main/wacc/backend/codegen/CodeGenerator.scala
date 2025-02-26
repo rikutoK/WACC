@@ -94,7 +94,7 @@ object CodeGenerator {
         def memMapStmt(offset: Int, stmt: Stmt): Int = stmt match {
             case VarDeclaration(varType, Id(name, _), _) => {
                 val newOffset: Int = offset + varType.size
-                varToMem(name) = MemOffset(FP, Imm16(-newOffset))
+                varToMem(name) = MemRead(FP, Imm16(-newOffset))
                 newOffset
             }
             case wacc.frontend.semantics.If(_, thenB, elseB) => {
@@ -138,7 +138,7 @@ object CodeGenerator {
             val Parameter(semType, Id(id, _)) = param
             val size = semType.size
             fpOffset = (spOffset + (size - 1)) & ~(size - 1) // Byte allign
-            varToMem(id) = MemOffset(FP, Imm16(spOffset))
+            varToMem(id) = MemRead(FP, Imm16(spOffset))
             fpOffset += size
         }
 
@@ -186,7 +186,7 @@ object CodeGenerator {
         case semantics.Return(expr) =>
             generateStmtFromSingleExpr(
               expr,
-              ListBuffer(Move(SP, FP), LoadPair(FP, LR, MemOffset(SP)), codegen.Return)
+              ListBuffer(Move(SP, FP), LoadPair(FP, LR, MemRead(SP)), codegen.Return)
             )
         case semantics.Exit(expr) =>
             generateStmtFromSingleExpr(expr, ListBuffer(Call(GlobalLabel.exit)))
@@ -229,7 +229,7 @@ object CodeGenerator {
             case None =>
                 ListBuffer(Push(X9)) ++ // Push the rvalue evaluated at X9
                     generateFromLValue(target, X9) ++ // Get lvalue's address
-                    ListBuffer(Move(X10, X9), Pop(X9), Store(X9, MemOffset(X10)))
+                    ListBuffer(Move(X10, X9), Pop(X9), Store(X9, MemRead(X10)))
         }
 
         generateFromRValue(value, X9) ++ assignInstrs
@@ -314,7 +314,7 @@ object CodeGenerator {
             // Handle the case where base pointer is stored in register
             val arrBaseInstr = varToMem(arrayElem.ref.v) match {
                 case reg: Reg       => Move(X9, reg)
-                case mem: MemOffset => LoadUnscaled(X9, mem)
+                case mem: MemRead => LoadUnscaled(X9, mem)
             }
 
             // Pre: Array base pointer stored in X9 already
@@ -333,7 +333,7 @@ object CodeGenerator {
                               // If index < 0 bounds move index to X1 for function call
                               CondSelect(X1, X10, X1, Cond.LT),
                               Branch(???, Cond.LT), // TODO indexOutOfBoundsLabel
-                              Load(W11, MemOffset(X9)), // Load array size to W11
+                              Load(W11, MemRead(X9)), // Load array size to W11
                               Cmp(X10, X11),
                               // If index >= size move index to X1 for function call
                               CondSelect(X1, X10, X1, Cond.GT),
@@ -366,7 +366,7 @@ object CodeGenerator {
             val offset = if (isFst) 0 else 8 // TODO magic numbers
 
             def pairInstrs(reg: Reg): ListBuffer[Instruction] =
-                ListBuffer(LoadUnscaled(retReg, MemOffset(reg, Imm16(offset))))
+                ListBuffer(LoadUnscaled(retReg, MemRead(reg, Imm16(offset))))
 
             varStoredInReg(arg) match {
                 case Some(reg) => pairInstrs(reg)
@@ -450,7 +450,7 @@ object CodeGenerator {
             case _: semantics.Not => ListBuffer(Eor(retReg, retReg, Imm16(true)))
             case _: semantics.Neg => ListBuffer(MoveNot(retReg, retReg))
             // Array size stored in the header of the pointer
-            case _: semantics.Len => ListBuffer(Load(retReg, MemOffset(retReg)))
+            case _: semantics.Len => ListBuffer(Load(retReg, MemRead(retReg)))
             // No-op becuase chars and int are stores in the same way internally
             case _: (semantics.Ord | semantics.Chr) => ListBuffer.empty
         }
