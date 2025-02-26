@@ -1,17 +1,6 @@
 package wacc.backend.codegen
 
 import scala.collection.mutable.ListBuffer
-/*
-
- * enum class for registers
- * some argument class
-    - register
-    - immediate value
-    - calculation ([sp - #16]!)
- * label class containing list of instr
- * instr class with corresponding arguments
-
- */
 
 // string representation of an object
 sealed trait Representable {
@@ -158,7 +147,7 @@ case class MoveNot(dst: Reg, src: Reg) extends Instruction("mvn")
 
 case class Load(dst: Reg, src: MemOperand) extends Instruction("ldr")
 
-case class LoadUnsigned(dst: Reg, src: MemOperand) extends Instruction("ldur")
+case class LoadUnscaled(dst: Reg, src: MemOperand) extends Instruction("ldur")
 
 case class LoadPair(dst1: Reg, dst2: Reg, addr: MemOperand) extends Instruction("ldp")
 
@@ -183,6 +172,10 @@ object Pop {
 // minuend - subbtrahend
 case class Cmp(minuend: Reg, subtrahend: Operand) extends Instruction("cmp")
 
+case class CmpBranchZero(reg: Reg, label: Label) extends Instruction("cbz")
+
+case class Cset(dst: Reg, cond: Cond) extends Instruction("cset")
+
 case class CondSelect(dst: Reg, regTrue: Reg, regFalse: Reg, cond: Cond) extends Instruction("csel")
 
 enum Cond {
@@ -201,24 +194,30 @@ object Branch {
         Branch(label, Some(condition))
 }
 
+case class Call(function: FunLabel) extends Instruction("bl")
+
 /* ------------------------ Arithmetic Instructions ------------------------- */
 
 case class Add(dst: Reg, op1: Reg, op2: Operand) extends Instruction("add")
 object AddWithOverFlow {
-    def apply(dst: Reg, op1: Reg, op2: Operand): ListBuffer[Instruction] = {
+    def apply(dst: Reg, op1: Reg, op2: Operand)(using
+        CodeGenerator.PredefinedFuns
+    ): ListBuffer[Instruction] = {
         ListBuffer(
           Add(dst, op1, op2),
-          Branch(???, Cond.VS) // TODO: Branch to overflow handler
+          Branch(OverflowError.label, Cond.VS) // TODO: Branch to overflow handler
         )
     }
 }
 
 case class Sub(dst: Reg, op1: Reg, op2: Operand) extends Instruction("sub")
 object SubWithOverFlow {
-    def apply(dst: Reg, op1: Reg, op2: Operand): ListBuffer[Instruction] = {
+    def apply(dst: Reg, op1: Reg, op2: Operand)(using
+        CodeGenerator.PredefinedFuns
+    ): ListBuffer[Instruction] = {
         ListBuffer(
           Sub(dst, op1, op2),
-          Branch(???, Cond.VS) // TODO: Branch to overflow handler
+          Branch(OverflowError.label, Cond.VS)
         )
     }
 }
@@ -226,21 +225,25 @@ object SubWithOverFlow {
 // Sign extended multiply
 case class SMul(dst: Reg, op1: Reg, op2: Reg) extends Instruction("smul")
 object MulWithOverFlow {
-    def apply(dst: Reg, op1: Reg, op2: Reg): ListBuffer[Instruction] = {
+    def apply(dst: Reg, op1: Reg, op2: Reg)(using
+        CodeGenerator.PredefinedFuns
+    ): ListBuffer[Instruction] = {
         ListBuffer(
           SMul(dst, op1, op2),
           Cmp(dst, ExtendedReg(dst, Extension.sxtw)), // TODO handle X and W reg
-          Branch(???, Cond.NE) // TODO: Branch to overflow handler
+          Branch(OverflowError.label, Cond.NE)
         )
     }
 }
 
 case class SDiv(dst: Reg, op1: Reg, op2: Reg) extends Instruction("sdiv")
 object DivWithZeroErr {
-    def apply(dst: Reg, op1: Reg, op2: Reg): ListBuffer[Instruction] = {
+    def apply(dst: Reg, op1: Reg, op2: Reg)(using
+        CodeGenerator.PredefinedFuns
+    ): ListBuffer[Instruction] = {
         ListBuffer(
           Cmp(op2, Imm16(0)),
-          Branch(???, Cond.EQ), // TODO: Branch to zero error handler
+          Branch(ZeroDivisionError.label, Cond.EQ),
           SDiv(dst, op1, op2)
         )
     }
@@ -248,10 +251,12 @@ object DivWithZeroErr {
 
 object ModWithZeroErr {
     // DOES NOT WORK IF OP1 = OP2
-    def apply(dst: Reg, op1: Reg, op2: Reg): ListBuffer[Instruction] = {
+    def apply(dst: Reg, op1: Reg, op2: Reg)(using
+        CodeGenerator.PredefinedFuns
+    ): ListBuffer[Instruction] = {
         ListBuffer(
           Cmp(op2, Imm16(0)),
-          Branch(???, Cond.EQ), // TODO: Branch to zero error handler
+          Branch(ZeroDivisionError.label, Cond.EQ),
           Push(op1),
           Push(op2),
           SDiv(dst, op1, op2),
@@ -332,6 +337,10 @@ case class GlobalLabel(name: String) extends FunLabel
 object GlobalLabel {
     val main = GlobalLabel("main")
     val scanf = GlobalLabel("scanf")
+    val printf = GlobalLabel("printf")
+    val puts = GlobalLabel("puts")
+    val fflush = GlobalLabel("fflush")
+    val malloc = GlobalLabel("malloc")
     val free = GlobalLabel("free")
     val exit = GlobalLabel("exit")
 }

@@ -122,23 +122,32 @@ object CodeGenerator {
 
         implicit val regCtx: RegisterCtx = RegisterCtx()
         implicit val varToMem: VarMemMap = mutable.Map()
-        val offset = mapVarToMem(body)
+        val spOffset = mapVarToMem(body)
 
-        // First set up the regCtx
-        params.foreach { case Parameter(_, Id(id, _)) =>
-            regCtx.callerSavedArgs match {
-                case r :: rs =>
-                    varToMem(id) = r
-                    regCtx.callerSavedArgs = rs
-                case Nil => ???
-            }
+        // Allocate memory to the parameters
+        val (regParams, stackParams) = params.splitAt(RegisterCtx.allCallerSavedArgs.size)
+
+        regParams.zip(regCtx.callerSavedArgs).foreach { (param, reg) =>
+            val Parameter(_, Id(id, _)) = param
+            varToMem(id) = reg
         }
 
-        // TODO magic numbers
+        // 9th argument -> FP + 16, 10th -> FP + 20 etc.
+        var fpOffset = 16 // TODO magic numbers size of FP + LP
+        stackParams.foreach { param =>
+            val Parameter(semType, Id(id, _)) = param
+            val size = semType.size
+            fpOffset = (spOffset + (size - 1)) & ~(size - 1) // Byte allign
+            varToMem(id) = MemOffset(FP, Imm16(spOffset))
+            fpOffset += size
+        }
+
+        regCtx.callerSavedArgs.drop(params.size)
+
         ListBuffer(
           Push(FP, LR),
           Move(FP, SP),
-          codegen.Sub(SP, SP, Imm16(offset)),
+          codegen.Sub(SP, SP, Imm16(spOffset)), // Byte allign SP
           DefLabel(LocalLabel(name))
         ) ++ generateFromStmts(body)
     }
@@ -173,22 +182,24 @@ object CodeGenerator {
         case semantics.Assign(target, value)          => assignStmtGenerate(target, value)
         case semantics.Read(target)                   => readGenerate(target)
         case semantics.Free(expr) =>
-            generateStmtFromSingleExpr(expr, ListBuffer(Branch(GlobalLabel.free)))
+            generateStmtFromSingleExpr(expr, ListBuffer(Call(GlobalLabel.free)))
         case semantics.Return(expr) =>
             generateStmtFromSingleExpr(
               expr,
               ListBuffer(Move(SP, FP), LoadPair(FP, LR, MemOffset(SP)), codegen.Return)
             )
         case semantics.Exit(expr) =>
-            generateStmtFromSingleExpr(expr, ListBuffer(Branch(GlobalLabel.exit)))
+            generateStmtFromSingleExpr(expr, ListBuffer(Call(GlobalLabel.exit)))
         case semantics.Print(ln, expr) => {
-            val fun: PredefinedFun = ((ln, expr.semType): @unchecked) match {
-                case (true, IntST)     => PrintlnInt
-                case (false, IntST)    => PrintInt
-                case (true, StringST)  => PrintlnString
-                case (false, StringST) => PrintString
+            val fun: PredefinedFun = (expr.semType: @unchecked) match {
+                case IntST      => PrintInt
+                case CharST     => PrintChar
+                case StringST   => PrintString
+                case _: PairST  => PrintPointer
+                case _: ArrayST => PrintPointer
             }
-            generateStmtFromSingleExpr(expr, ListBuffer(Branch(fun.label)))
+            generateStmtFromSingleExpr(expr, ListBuffer(Call(fun.label)))
+                ++ (if (ln) ListBuffer(Call(Println.label)) else ListBuffer())
         }
         case semantics.If(cond, thenB, elseB) => ifStmtGenerate(cond, thenB, elseB)
         case semantics.While(cond, body)      => whileStmtGenerate(cond, body)
@@ -213,23 +224,14 @@ object CodeGenerator {
         predefinedFuns: PredefinedFuns,
         branchCtx: BranchCtx
     ): ListBuffer[Instruction] = {
-
-        def storeToMemory(target: LValue): ListBuffer[Instruction] = {
-            ListBuffer(Push(X9)) ++
-                generateFromLValue(target, X9) ++
+        val assignInstrs = varStoredInReg(target) match {
+            case Some(reg) => ListBuffer(Move(reg, X9))
+            case None      => ListBuffer(Push(X9)) ++ // Push the rvalue evaluated at X9
+                generateFromLValue(target, X9) ++ // Get lvalue's address
                 ListBuffer(Move(X10, X9), Pop(X9), Store(X9, MemOffset(X10)))
         }
 
-        val finalInstr = target match {
-            case Id(v, _) =>
-                varToMem(v) match {
-                    case x: Reg => ListBuffer(Move(x, X9))
-                    case _      => storeToMemory(target)
-                }
-            case _ => storeToMemory(target)
-        }
-
-        generateFromRValue(value, X9) ++ finalInstr
+        generateFromRValue(value, X9) ++ assignInstrs
     }
 
     private def ifStmtGenerate(cond: Expr, thenB: Stmts, elseB: Stmts)(implicit
@@ -311,7 +313,7 @@ object CodeGenerator {
             // Handle the case where base pointer is stored in register
             val arrBaseInstr = varToMem(arrayElem.ref.v) match {
                 case reg: Reg       => Move(X9, reg)
-                case mem: MemOffset => Load(X9, mem)
+                case mem: MemOffset => LoadUnscaled(X9, mem)
             }
 
             // Pre: Array base pointer stored in X9 already
@@ -363,7 +365,7 @@ object CodeGenerator {
             val offset = if (isFst) 0 else 8 // TODO magic numbers
 
             def pairInstrs(reg: Reg): ListBuffer[Instruction] =
-                ListBuffer(Load(retReg, MemOffset(reg, Imm16(offset))))
+                ListBuffer(LoadUnscaled(retReg, MemOffset(reg, Imm16(offset))))
 
             varStoredInReg(arg) match {
                 case Some(reg) => pairInstrs(reg)
@@ -408,37 +410,27 @@ object CodeGenerator {
                 binOpInstrs
         }
 
-        def cmpFlagsToRegVal(cond: Cond): ListBuffer[Instruction] = {
-            val passCmpBranch = BranchLabel()
-            val contBranch = BranchLabel()
+        def cmpFlagsToRegVal(cond: Cond): ListBuffer[Instruction] =
             ListBuffer(
               Cmp(X9, X10),
-              Branch(passCmpBranch, cond),
-              Move(X9, Imm16(false)),
-              Branch(contBranch),
-              DefLabel(passCmpBranch),
-              Move(X9, Imm16(true)),
-              DefLabel(contBranch)
+              Cset(X9, cond)
             )
-        }
 
         // X9 := arg1, X10 := arg2, res := X9
         val binOpInstrs = binOp match {
-
-            case semantics.Mul(arg1, arg2, _) => MulWithOverFlow(X9, X9, X10)
-            case semantics.Div(arg1, arg2, _) => DivWithZeroErr(X9, X9, X10)
-            case semantics.Mod(arg1, arg2, _) => ModWithZeroErr(X9, X9, X10)
-            case semantics.Add(arg1, arg2, _) => AddWithOverFlow(X9, X9, X10)
-            case semantics.Sub(arg1, arg2, _) => SubWithOverFlow(X9, X9, X10)
-
-            case semantics.Gt(arg1, arg2, _)  => cmpFlagsToRegVal(Cond.GT)
-            case semantics.Geq(arg1, arg2, _) => cmpFlagsToRegVal(Cond.GE)
-            case semantics.Lt(arg1, arg2, _)  => cmpFlagsToRegVal(Cond.LT)
-            case semantics.Leq(arg1, arg2, _) => cmpFlagsToRegVal(Cond.LE)
-            case semantics.Eq(arg1, arg2, _)  => cmpFlagsToRegVal(Cond.EQ)
-            case semantics.Neq(arg1, arg2, _) => cmpFlagsToRegVal(Cond.NE)
-            case semantics.And(arg1, arg2, _) => ListBuffer(codegen.And(X9, X9, X10))
-            case semantics.Or(arg1, arg2, _)  => ListBuffer(codegen.Orr(X9, X9, X10))
+            case _: semantics.Mul => MulWithOverFlow(X9, X9, X10)
+            case _: semantics.Div => DivWithZeroErr(X9, X9, X10)
+            case _: semantics.Mod => ModWithZeroErr(X9, X9, X10)
+            case _: semantics.Add => AddWithOverFlow(X9, X9, X10)
+            case _: semantics.Sub => SubWithOverFlow(X9, X9, X10)
+            case _: semantics.Gt  => cmpFlagsToRegVal(Cond.GT)
+            case _: semantics.Geq => cmpFlagsToRegVal(Cond.GE)
+            case _: semantics.Lt  => cmpFlagsToRegVal(Cond.LT)
+            case _: semantics.Leq => cmpFlagsToRegVal(Cond.LE)
+            case _: semantics.Eq  => cmpFlagsToRegVal(Cond.EQ)
+            case _: semantics.Neq => cmpFlagsToRegVal(Cond.NE)
+            case _: semantics.And => ListBuffer(codegen.And(X9, X9, X10))
+            case _: semantics.Or  => ListBuffer(codegen.Orr(X9, X9, X10))
         }
 
         generate(binOpInstrs)
