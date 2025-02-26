@@ -226,9 +226,10 @@ object CodeGenerator {
     ): ListBuffer[Instruction] = {
         val assignInstrs = varStoredInReg(target) match {
             case Some(reg) => ListBuffer(Move(reg, X9))
-            case None      => ListBuffer(Push(X9)) ++ // Push the rvalue evaluated at X9
-                generateFromLValue(target, X9) ++ // Get lvalue's address
-                ListBuffer(Move(X10, X9), Pop(X9), Store(X9, MemOffset(X10)))
+            case None =>
+                ListBuffer(Push(X9)) ++ // Push the rvalue evaluated at X9
+                    generateFromLValue(target, X9) ++ // Get lvalue's address
+                    ListBuffer(Move(X10, X9), Pop(X9), Store(X9, MemOffset(X10)))
         }
 
         generateFromRValue(value, X9) ++ assignInstrs

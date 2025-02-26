@@ -7,7 +7,7 @@ stages:
 style-check:
   stage: style-check
   script:
-    - scala-cli fmt .
+    - scala-cli fmt --check .
   only:
     - merge_requests
 
