@@ -184,11 +184,11 @@ object CodeGenerator {
             generateStmtFromSingleArg(expr, generateFromExpr, Call(GlobalLabel.exit))
         case semantics.Print(ln, expr) => {
             val fun: PredefinedFun = (expr.semType: @unchecked) match {
-                case IntST    => PrintInt
-                case CharST   => PrintChar
-                case StringST => PrintString
-                case _:PairST   => PrintPointer
-                case _:ArrayST  => PrintPointer
+                case IntST      => PrintInt
+                case CharST     => PrintChar
+                case StringST   => PrintString
+                case _: PairST  => PrintPointer
+                case _: ArrayST => PrintPointer
             }
             generateStmtFromSingleArg(expr, generateFromExpr, Call(fun.label))
                 ++ (if (ln) ListBuffer(Call(Println.label)) else ListBuffer())

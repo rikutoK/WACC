@@ -6,21 +6,21 @@ sealed trait PredefinedFun {
     val name: String
     protected val label: PredefinedLabel = PredefinedLabel(name)
     private var isDeclared: Boolean = false
-    def label(implicit predefinedFuns: CodeGenerator.PredefinedFuns): PredefinedLabel = {
+    def label(using predefinedFuns: CodeGenerator.PredefinedFuns): PredefinedLabel = {
         if (!isDeclared) {
             isDeclared = true
             predefinedFuns += this
         }
         label
     }
-    def instructions(implicit predefinedFuns: CodeGenerator.PredefinedFuns): ListBuffer[Instruction]
+    def instructions(using CodeGenerator.PredefinedFuns): ListBuffer[Instruction]
 }
 
 sealed abstract class PredefinedRead(val name: String, specifier: String) extends PredefinedFun {
     val ctx = StringLabelCtx(name)
     val specifierLabel = StrLabel(specifier)(ctx)
 
-    def instructions(implicit predefinedFuns: CodeGenerator.PredefinedFuns) =
+    def instructions(using CodeGenerator.PredefinedFuns) =
         ctx.generateLiterals() ++ ListBuffer(
           DefLabel(label),
           StorePair(X0, LR, MemPre(SP, Imm16(-16))),
@@ -39,7 +39,7 @@ sealed abstract class PredefinedPrint(val name: String, specifier: String) exten
     val ctx = StringLabelCtx(name)
     val specifierLabel = StrLabel(specifier)(ctx)
 
-    def instructions(implicit predefinedFuns: CodeGenerator.PredefinedFuns) =
+    def instructions(using CodeGenerator.PredefinedFuns) =
         ctx.generateLiterals() ++ ListBuffer(
           DefLabel(label),
           StorePair(LR, XZR, MemPre(SP, Imm16(-16))),
@@ -62,7 +62,7 @@ case object PrintString extends PredefinedFun {
     val specifier = "%*.s"
     val specifierLabel = StrLabel(specifier)(ctx)
 
-    def instructions(implicit predefinedFuns: CodeGenerator.PredefinedFuns) =
+    def instructions(using CodeGenerator.PredefinedFuns) =
         ctx.generateLiterals() ++ ListBuffer(
           DefLabel(label),
           StorePair(LR, XZR, MemPre(SP, Imm16(-16))),
@@ -83,7 +83,7 @@ case object Println extends PredefinedFun {
     val strValue = ""
     val strLabel = StrLabel(strValue)(ctx)
 
-    def instructions(implicit predefinedFuns: CodeGenerator.PredefinedFuns) =
+    def instructions(using CodeGenerator.PredefinedFuns) =
         ctx.generateLiterals() ++ ListBuffer(
           DefLabel(label),
           StorePair(LR, XZR, MemPre(SP, Imm16(-16))),
@@ -99,7 +99,7 @@ case object Println extends PredefinedFun {
 
 case object Malloc extends PredefinedFun {
     val name = "malloc"
-    def instructions(implicit predefinedFuns: CodeGenerator.PredefinedFuns) = ListBuffer(
+    def instructions(using CodeGenerator.PredefinedFuns) = ListBuffer(
       DefLabel(label),
       StorePair(LR, XZR, MemPre(SP, Imm16(-16))),
       Call(GlobalLabel.malloc),
@@ -111,7 +111,7 @@ case object Malloc extends PredefinedFun {
 
 case object FreePair extends PredefinedFun {
     val name = "freepair"
-    def instructions(implicit predefinedFuns: CodeGenerator.PredefinedFuns) = ListBuffer(
+    def instructions(using CodeGenerator.PredefinedFuns) = ListBuffer(
       DefLabel(label),
       StorePair(LR, XZR, MemPre(SP, Imm16(-16))),
       CmpBranchZero(X0, NullError.label),
@@ -125,7 +125,7 @@ sealed abstract class PredefinedError(val name: String, msg: String) extends Pre
     val ctx = StringLabelCtx(name)
     val msgLabel = StrLabel(s"fatal error: $msg\n")(ctx)
 
-    def instructions(implicit predefinedFuns: CodeGenerator.PredefinedFuns) =
+    def instructions(using CodeGenerator.PredefinedFuns) =
         ctx.generateLiterals() ++ ListBuffer(
           DefLabel(label),
           Address(X0, msgLabel),
@@ -135,12 +135,9 @@ sealed abstract class PredefinedError(val name: String, msg: String) extends Pre
         )
 }
 
-case object OutOfMemoryError
-    extends PredefinedError("outOfMemoryError", "out of memory")
-case object OutOfBoundsError
-    extends PredefinedError("outOfBoundsError", "out of bounds")
-case object NullError
-    extends PredefinedError("nullError", "null pair dereferenced or freed")
+case object OutOfMemoryError extends PredefinedError("outOfMemoryError", "out of memory")
+case object OutOfBoundsError extends PredefinedError("outOfBoundsError", "out of bounds")
+case object NullError extends PredefinedError("nullError", "null pair dereferenced or freed")
 case object OverflowError
     extends PredefinedError("overflowError", "integer overflow or underflow occurred")
 case object ZeroDivisionError
