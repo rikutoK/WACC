@@ -15,9 +15,9 @@ class RegisterCtx() {
 }
 
 object RegisterCtx {
-    val allCallerSavedArgs:    Array[Reg] = (0 to 7).map(XReg(_)).toArray
+    val allCallerSavedArgs: Array[Reg] = (0 to 7).map(XReg(_)).toArray
     val allCallerSavedGeneral: Array[Reg] = (9 to 15).map(XReg(_)).toArray
-    val allCalleeSaved:        Array[Reg] = (19 to 28).map(XReg(_)).toArray
+    val allCalleeSaved: Array[Reg] = (19 to 28).map(XReg(_)).toArray
 }
 
 class StringLabelCtx(val scope: String = "") extends mutable.Map[String, StrLabel] {
@@ -246,7 +246,11 @@ object CodeGenerator {
             case None =>
                 ListBuffer(Push(calcReg1)) ++ // Push the rvalue evaluated at X9
                     generateFromLValue(target, calcReg1) ++ // Get lvalue's address
-                    ListBuffer(Move(calcReg2, calcReg1), Pop(calcReg1), Store(calcReg1, Mem(calcReg2)))
+                    ListBuffer(
+                      Move(calcReg2, calcReg1),
+                      Pop(calcReg1),
+                      Store(calcReg1, Mem(calcReg2))
+                    )
         }
 
         generateFromRValue(value, calcReg1) ++ assignInstrs
@@ -262,7 +266,10 @@ object CodeGenerator {
         val elseBranch = BranchLabel()
         val contBranch = BranchLabel()
 
-        return generateFromExpr(cond, calcReg1) ++ ListBuffer(Cmp(XZR, calcReg1), Branch(elseBranch, Cond.EQ))
+        return generateFromExpr(cond, calcReg1) ++ ListBuffer(
+          Cmp(XZR, calcReg1),
+          Branch(elseBranch, Cond.EQ)
+        )
             ++ generateFromStmts(thenB) ++ ListBuffer(Branch(contBranch), DefLabel(elseBranch))
             ++ generateFromStmts(elseB) ++ ListBuffer(DefLabel(contBranch))
     }
@@ -348,12 +355,22 @@ object CodeGenerator {
                               Pop(calcReg1),
                               Cmp(calcReg2, Imm(0)),
                               // If index < 0 bounds move index to X1 for function call
-                              CondSelect(RegisterCtx.allCallerSavedArgs(1), calcReg2, RegisterCtx.allCallerSavedArgs(1), Cond.LT),
+                              CondSelect(
+                                RegisterCtx.allCallerSavedArgs(1),
+                                calcReg2,
+                                RegisterCtx.allCallerSavedArgs(1),
+                                Cond.LT
+                              ),
                               Branch(???, Cond.LT), // TODO indexOutOfBoundsLabel
                               Load(tempReg.toW, Mem(calcReg1)), // Load array size to W8
                               Cmp(calcReg2, tempReg.toW),
                               // If index >= size move index to X1 for function call
-                              CondSelect(RegisterCtx.allCallerSavedArgs(1), calcReg2, RegisterCtx.allCallerSavedArgs(1), Cond.GT),
+                              CondSelect(
+                                RegisterCtx.allCallerSavedArgs(1),
+                                calcReg2,
+                                RegisterCtx.allCallerSavedArgs(1),
+                                Cond.GT
+                              ),
                               Branch(???, Cond.GT), // TODO indexOutOfBoundsLabel
                               // Move 4 bytes to account for size
                               codegen.Add(calcReg1, calcReg1, Imm(IntST.size)),
@@ -451,15 +468,15 @@ object CodeGenerator {
                     )
 
             ListBuffer(Push(argRegs(0))) ++
-            // 4 bytes for size + array length * elem size
-            Move.moveImmediate(IntST.size + exprs.size * elemT.size, argRegs(0)) ++
-            ListBuffer(
-              Call(Malloc.label),
-              Move(tempReg, retReg), // Move array base pointer to temp reg
-              Move(calcReg1.toW, Imm(exprs.size)),
-              Store(calcReg1.toW, Mem(tempReg)), // Store the length to the first 4 bytes
-              codegen.Add(tempReg, tempReg, Imm(IntST.size))
-            ) ++
+                // 4 bytes for size + array length * elem size
+                Move.moveImmediate(IntST.size + exprs.size * elemT.size, argRegs(0)) ++
+                ListBuffer(
+                  Call(Malloc.label),
+                  Move(tempReg, retReg), // Move array base pointer to temp reg
+                  Move(calcReg1.toW, Imm(exprs.size)),
+                  Store(calcReg1.toW, Mem(tempReg)), // Store the length to the first 4 bytes
+                  codegen.Add(tempReg, tempReg, Imm(IntST.size))
+                ) ++
                 exprs.flatMap(storeExprToMem) ++
                 ListBuffer(
                   Move(targetReg, retReg), // Move the array base pointer ot target
@@ -470,7 +487,9 @@ object CodeGenerator {
         def pairLiteralGenerate(literal: PairL): ListBuffer[Instruction] = {
             // Pre: Memory location of pair already stored in retReg and assuming retReg doesn't get modified
             def storeExprToMem(expr: Expr, isFst: Boolean): ListBuffer[Instruction] =
-                generateFromExpr(expr, calcReg1) ++ ListBuffer(Store(calcReg1, Mem(retReg, Imm(if (isFst) 0 else 8))))
+                generateFromExpr(expr, calcReg1) ++ ListBuffer(
+                  Store(calcReg1, Mem(retReg, Imm(if (isFst) 0 else 8)))
+                )
 
             ListBuffer(
               Push(argRegs(0)), // Push caller saved arg 0

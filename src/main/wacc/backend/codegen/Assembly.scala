@@ -32,7 +32,7 @@ sealed trait Operand extends Representable
 sealed trait RegOrMem extends Representable
 
 sealed trait Reg extends RegOrMem with Operand {
-    protected  val id: Int
+    protected val id: Int
     def toX: XReg = XReg(id)
     def toW: WReg = WReg(id)
     val size: Int
@@ -194,11 +194,11 @@ object StoreSafe {
                 ListBuffer(StoreUnscaled(src, dst))
             else
                 ListBuffer(Push(tempReg)) ++
-                Move.moveImmediate(imm, tempReg) ++
-                ListBuffer(
-                    Store(src, Mem(tempReg)),
-                    Pop(tempReg)
-                )
+                    Move.moveImmediate(imm, tempReg) ++
+                    ListBuffer(
+                      Store(src, Mem(tempReg)),
+                      Pop(tempReg)
+                    )
     }
 }
 
@@ -402,9 +402,13 @@ sealed trait XReg extends Reg {
 }
 object XReg {
     private val registers: Array[XReg] =
-        (0 until Reg.numOfRegs - 1).map(n => new XReg {
-            protected val id: Int = n
-        }).toArray
+        (0 until Reg.numOfRegs - 1)
+            .map(n =>
+                new XReg {
+                    protected val id: Int = n
+                }
+            )
+            .toArray
     def apply(id: Int) = registers(id)
 }
 
@@ -413,10 +417,14 @@ sealed trait WReg extends Reg {
     def repr(): String = s"W$id"
 }
 object WReg {
-    private val registers: Array[WReg] = 
-        (0 until Reg.numOfRegs - 1).map(n => new WReg{
-            protected val id: Int = n
-        }).toArray
+    private val registers: Array[WReg] =
+        (0 until Reg.numOfRegs - 1)
+            .map(n =>
+                new WReg {
+                    protected val id: Int = n
+                }
+            )
+            .toArray
     def apply(id: Int) = registers(id)
 }
 
@@ -430,13 +438,13 @@ case object WZR extends WReg {
     override def repr(): String = "WZR"
 }
 
-val retReg:   Reg = XReg(0)
-val tempReg:  Reg = XReg(8)
-val calcReg1: Reg = XReg(9) 
+val retReg: Reg = XReg(0)
+val tempReg: Reg = XReg(8)
+val calcReg1: Reg = XReg(9)
 val calcReg2: Reg = XReg(10)
-val ip0:      Reg = XReg(16)
-val ip1:      Reg = XReg(17)
-val pr:       Reg = XReg(18)
+val ip0: Reg = XReg(16)
+val ip1: Reg = XReg(17)
+val pr: Reg = XReg(18)
 
 case object FP extends XReg {
     protected val id: Int = 29
