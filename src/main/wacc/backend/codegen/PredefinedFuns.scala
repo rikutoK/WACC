@@ -5,8 +5,11 @@ import scala.collection.mutable.ListBuffer
 sealed trait PredefinedFun {
     val name: String
     protected lazy val label: PredefinedLabel = PredefinedLabel(name)
+    val dependencies: Set[PredefinedFun]
+    protected lazy val actualDependencies: Set[PredefinedFun] =
+        Set(this) ++ dependencies.flatMap(_.actualDependencies)
     def label(using predefinedFuns: CodeGenerator.PredefinedFuns): PredefinedLabel = {
-        predefinedFuns += this
+        predefinedFuns ++= actualDependencies
         label
     }
     def instructions(using CodeGenerator.PredefinedFuns): ListBuffer[Instruction]
@@ -15,6 +18,7 @@ sealed trait PredefinedFun {
 sealed trait PredefinedRead(val name: String, specifier: String) extends PredefinedFun {
     val ctx = StringLabelCtx(name)
     val specifierLabel = StrLabel(specifier)(ctx)
+    val dependencies = Set()
 
     def instructions(using CodeGenerator.PredefinedFuns) =
         ctx.generateLiterals() ++ ListBuffer(
@@ -34,6 +38,7 @@ case object ReadChar extends PredefinedRead("readc", " %c")
 sealed trait PredefinedPrint(val name: String, specifier: String) extends PredefinedFun {
     val ctx = StringLabelCtx(name)
     val specifierLabel = StrLabel(specifier)(ctx)
+    val dependencies = Set()
 
     def instructions(using CodeGenerator.PredefinedFuns) =
         ctx.generateLiterals() ++ ListBuffer(
@@ -57,6 +62,7 @@ case object PrintString extends PredefinedFun {
     val ctx = StringLabelCtx(name)
     val specifier = "%.*s"
     val specifierLabel = StrLabel(specifier)(ctx)
+    val dependencies = Set()
 
     def instructions(using CodeGenerator.PredefinedFuns) =
         ctx.generateLiterals() ++ ListBuffer(
@@ -83,6 +89,7 @@ case object PrintBool extends PredefinedFun {
     val specifierLabel = StrLabel(specifier)(ctx)
     val falseBranch = BranchLabel()(branchCtx)
     val trueBranch = BranchLabel()(branchCtx)
+    val dependencies = Set()
 
     def instructions(using CodeGenerator.PredefinedFuns) =
         ctx.generateLiterals() ++ ListBuffer(
@@ -110,6 +117,7 @@ case object Println extends PredefinedFun {
     val ctx = StringLabelCtx(name)
     val strValue = ""
     val strLabel = StrLabel(strValue)(ctx)
+    val dependencies = Set()
 
     def instructions(using CodeGenerator.PredefinedFuns) =
         ctx.generateLiterals() ++ ListBuffer(
@@ -127,6 +135,8 @@ case object Println extends PredefinedFun {
 
 case object Malloc extends PredefinedFun {
     val name = "malloc"
+    val dependencies = Set(OutOfMemoryError)
+
     def instructions(using CodeGenerator.PredefinedFuns) = ListBuffer(
       DefLabel(label),
       Push(LR, XZR),
@@ -139,6 +149,8 @@ case object Malloc extends PredefinedFun {
 
 case object FreePair extends PredefinedFun {
     val name = "freepair"
+    val dependencies = Set(NullError)
+
     def instructions(using CodeGenerator.PredefinedFuns) = ListBuffer(
       DefLabel(label),
       Push(LR, XZR),
@@ -152,6 +164,7 @@ case object FreePair extends PredefinedFun {
 sealed trait PredefinedError(val name: String, msg: String) extends PredefinedFun {
     val ctx = StringLabelCtx(name)
     val msgLabel = StrLabel(s"fatal error: $msg\n")(ctx)
+    val dependencies: Set[PredefinedFun] = Set(PrintString)
 
     def instructions(using CodeGenerator.PredefinedFuns) =
         ctx.generateLiterals() ++ ListBuffer(
@@ -164,7 +177,6 @@ sealed trait PredefinedError(val name: String, msg: String) extends PredefinedFu
 }
 
 case object OutOfMemoryError extends PredefinedError("outOfMemoryError", "out of memory")
-case object OutOfBoundsError extends PredefinedError("outOfBoundsError", "out of bounds")
 case object IndexOutOfBoundsError
     extends PredefinedError("indexOutOfBoundsError", "array index is out of bounds")
 case object NullError extends PredefinedError("nullError", "null pair dereferenced or freed")
@@ -172,3 +184,24 @@ case object OverflowError
     extends PredefinedError("overflowError", "integer overflow or underflow occurred")
 case object ZeroDivisionError
     extends PredefinedError("zeroDivisionError", "division or modulo by zero")
+
+sealed trait ErrorWithArg(val name: String, format: String) extends PredefinedFun {
+    val ctx = StringLabelCtx(name)
+    val msgLabel = StrLabel(s"fatal error: $format\n")(ctx)
+    val dependencies: Set[PredefinedFun] = Set()
+
+    def instructions(using CodeGenerator.PredefinedFuns) =
+        ctx.generateLiterals() ++ ListBuffer(
+          DefLabel(label),
+          Address(retReg, msgLabel),
+          Call(GlobalLabel.printf),
+          Move(retReg, Imm(0)),
+          Call(GlobalLabel.fflush),
+          Move(retReg, Imm(-1)),
+          Call(GlobalLabel.exit)
+        )
+}
+
+case object OutOfBoundsError
+    extends ErrorWithArg("outOfBoundsError", "array index %d out of bounds")
+case object BadCharError extends ErrorWithArg("badCharError", "int %d is not ascii character 0-127")

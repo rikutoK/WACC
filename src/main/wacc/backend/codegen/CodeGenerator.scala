@@ -88,6 +88,8 @@ object CodeGenerator {
         // Assemble everything together
         val predefinedAsm = ListBuffer.from(predefinedFuns).flatMap(_.instructions)
 
+        println(varToMem)
+
         (ListBuffer(Data) ++ strLabelCtx
             .generateLiterals() ++ prologue ++ mainAsm ++ epilogue ++ funAsm ++ predefinedAsm).toList
     }
@@ -113,9 +115,9 @@ object CodeGenerator {
     private def mapVarToMem(stmts: Stmts)(implicit varToMem: VarMemMap): Int = {
         def memMapStmt(offset: Int, stmt: Stmt): Int = stmt match {
             case VarDeclaration(varType, Id(name, _), _) => {
-                val newOffset: Int = offset + varType.size
-                varToMem(name) = Mem(FP, Imm(-newOffset))
-                newOffset
+                val byteAlignedOffset = roundUpToAllign(offset + varType.size, varType.size)
+                varToMem(name) = Mem(FP, Imm(-byteAlignedOffset))
+                byteAlignedOffset
             }
             case wacc.frontend.semantics.If(_, thenB, elseB) => {
                 val _offset = memMapStmts(offset, thenB)
@@ -208,9 +210,8 @@ object CodeGenerator {
                 case Some(reg) => ListBuffer(Move(reg, calcReg1))
                 case None =>
                     ListBuffer(Push(calcReg1)) ++ // Push the rvalue evaluated at X9
-                        generateFromLValue(target, calcReg1) ++ // Get lvalue's address
+                        generateFromLValue(target, calcReg2) ++ // Get lvalue's address
                         ListBuffer(
-                          Move(calcReg2, calcReg1),
                           Pop(calcReg1),
                           Store(calcReg1, Mem(calcReg2))
                         )
