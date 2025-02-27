@@ -49,12 +49,17 @@ object CodeGenerator {
     type PredefinedFuns = mutable.Set[PredefinedFun]
 
     def generateAssembly(ast: Program): List[Instruction] = {
+
+        // println("starting assembly generation")
+
         implicit val strLabelCtx: StringLabelCtx = StringLabelCtx()
         implicit val predefinedFuns: PredefinedFuns = mutable.Set()
         implicit val branchCtx: BranchCtx = BranchCtx(GlobalLabel.main)
 
         // Generate functions
         val funAsm = ast.fs.flatMap(generateFromFun)
+
+        // println("generating contexts")
 
         // Generate main
         implicit val regCtx: RegisterCtx = RegisterCtx()
@@ -75,6 +80,9 @@ object CodeGenerator {
           Pop(FP, LR),
           codegen.Return
         )
+
+        // println("generating stmts")
+
         val mainAsm = generateFromStmts(ast.main)
 
         // Assemble everything together
@@ -347,6 +355,9 @@ object CodeGenerator {
                 case mem: Mem => LoadSafe(calcReg1, mem)
             }
 
+            println(s"array elem generating: $arrayElem")
+            println(arrBaseInstrs)
+
             // Pre: Array base pointer stored in X9 already
             @tailrec
             def arrayElemGenerateHelper(
@@ -356,8 +367,8 @@ object CodeGenerator {
                 (arrayElem: @unchecked) match {
                     case ArrayElem(_, Nil, elemType) => acc ++ ListBuffer(Move(targetReg, calcReg1))
                     case a @ ArrayElem(id, expr :: es, ArrayST(elemType)) => {
-                        val unfoldInstrs = generateFromExpr(expr, calcReg2) ++
-                            ListBuffer(
+                        val unfoldInstrs = generateFromExpr(expr, calcReg2)
+                            ++ ListBuffer(
                               Pop(calcReg1),
                               Cmp(calcReg2, Imm(0)),
                               // If index < 0 bounds move index to X1 for function call
@@ -367,7 +378,7 @@ object CodeGenerator {
                                 argRegs(1),
                                 Cond.LT
                               ),
-                              Branch(???, Cond.LT), // TODO indexOutOfBoundsLabel
+                              Branch(IndexOutOfBoundsError.label, Cond.LT),
                               Load(tempReg.toW, Mem(calcReg1)), // Load array size to W8
                               Cmp(calcReg2, tempReg.toW),
                               // If index >= size move index to X1 for function call
@@ -377,7 +388,7 @@ object CodeGenerator {
                                 argRegs(1),
                                 Cond.GT
                               ),
-                              Branch(???, Cond.GT), // TODO indexOutOfBoundsLabel
+                              Branch(IndexOutOfBoundsError.label, Cond.GT),
                               // Move 4 bytes to account for size
                               codegen.Add(calcReg1, calcReg1, Imm(IntST.size)),
                               // X9 = X9 + X10 * size of type
@@ -403,6 +414,12 @@ object CodeGenerator {
         }
 
         def pairElemGenerate(pairElem: PairElem): ListBuffer[Instruction] = {
+
+            def extractLValue(v: PairElem): LValue = v match {
+                case FstPairElem(v, _) => v
+                case SndPairElem(v, _) => v
+            }
+
             def pairInstrs(reg: Reg): ListBuffer[Instruction] =
                 ListBuffer(
                   // Null pointer dereference check
@@ -413,9 +430,13 @@ object CodeGenerator {
 
             varStoredInReg(pairElem) match {
                 case Some(reg) => pairInstrs(reg)
-                case None      => generateFromLValue(pairElem, targetReg) ++ pairInstrs(targetReg)
+                case None =>
+                    generateFromLValue(extractLValue(pairElem), retReg) ++ pairInstrs(retReg)
             }
+
         }
+
+        // println(s"generating LValue: $lvalue")
 
         (lvalue: @unchecked) match {
             case semantics.Id(v, _)             => idGenerate(v)
