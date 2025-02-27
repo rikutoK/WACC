@@ -368,7 +368,7 @@ object CodeGenerator {
                                 argRegs(1),
                                 Cond.LT
                               ),
-                              // Branch(???, Cond.LT), // TODO indexOutOfBoundsLabel
+                              Branch(IndexOutOfBoundsError.label, Cond.LT),
                               Load(tempReg.toW, Mem(calcReg1)), // Load array size to W8
                               Cmp(calcReg2, tempReg.toW),
                               // If index >= size move index to X1 for function call
@@ -378,7 +378,7 @@ object CodeGenerator {
                                 argRegs(1),
                                 Cond.GT
                               ),
-                                // Branch(???, Cond.GT), // TODO indexOutOfBoundsLabel
+                                Branch(IndexOutOfBoundsError.label, Cond.GT),
                               // Move 4 bytes to account for size
                               codegen.Add(calcReg1, calcReg1, Imm(IntST.size)),
                               // X9 = X9 + X10 * size of type

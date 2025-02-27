@@ -167,6 +167,7 @@ sealed trait PredefinedError(val name: String, msg: String) extends PredefinedFu
 
 case object OutOfMemoryError extends PredefinedError("outOfMemoryError", "out of memory")
 case object OutOfBoundsError extends PredefinedError("outOfBoundsError", "out of bounds")
+case object IndexOutOfBoundsError extends PredefinedError("indexOutOfBoundsError", "array index is out of bounds")
 case object NullError extends PredefinedError("nullError", "null pair dereferenced or freed")
 case object OverflowError
     extends PredefinedError("overflowError", "integer overflow or underflow occurred")
