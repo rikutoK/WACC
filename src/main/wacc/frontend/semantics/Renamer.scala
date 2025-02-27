@@ -96,7 +96,7 @@ object Renamer {
 
             if (currentScope.contains(name)) {
                 errors += SemanticError(
-                  (0,0),
+                  (0, 0),
                   None,
                   Set(),
                   Set(s"variable $name redeclared")

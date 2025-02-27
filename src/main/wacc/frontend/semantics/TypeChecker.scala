@@ -34,13 +34,15 @@ object TypeChecker {
         ): (SemType, List[SemType]) =
             functionTable.get(f) match {
                 case Some(v) => v
-                case None    =>
+                case None =>
                     error(
                       SemanticError(
                         pos,
                         None,
-                        Set(),      
-                        Set("this id has not been declared as a function.\nfunctions must be declared before invocation")
+                        Set(),
+                        Set(
+                          "this id has not been declared as a function.\nfunctions must be declared before invocation"
+                        )
                       )
                     )
                     (?, List())
@@ -91,15 +93,16 @@ object TypeChecker {
             val (valT, valC) =
                 checkRVal(value, Is(targT.getOrElse(?))) // target type inference failed.
             (targT.getOrElse(?), valT.getOrElse(?)) match {
-                case (?, ?) => ctx.error(
-                    SemanticError(
-                      stmt.pos,
-                      Some(ErrorRaw("type inference failure")),
-                      Set(),      
-                      Set("LHS or RHS of assignment must have known type")
+                case (?, ?) =>
+                    ctx.error(
+                      SemanticError(
+                        stmt.pos,
+                        Some(ErrorRaw("type inference failure")),
+                        Set(),
+                        Set("LHS or RHS of assignment must have known type")
+                      )
                     )
-                  )
-                case _      =>
+                case _ =>
             }
             Assign(targC, valC)(stmt.pos)
 
@@ -251,14 +254,15 @@ object TypeChecker {
                     case Is(arrT @ ArrayST(_)) => Some(arrT)
                     case Is(StringST)          => Some(StringST)
                     case Is(?)                 => Some(ArrayST(?))
-                    case _ => ctx.error(
-                        SemanticError(
-                          rVal.pos,
-                          Some(ErrorRaw(s"array")),
-                          Set(),
-                          Set(s"check type before assignment.")
+                    case _ =>
+                        ctx.error(
+                          SemanticError(
+                            rVal.pos,
+                            Some(ErrorRaw(s"array")),
+                            Set(),
+                            Set(s"check type before assignment.")
+                          )
                         )
-                      )
                 }
                 (ty, ArrayL(List(), ty.getOrElse(ArrayST(?)))(rVal.pos))
             } else {
@@ -284,15 +288,18 @@ object TypeChecker {
                         (ty, ArrayL(es.toList, ty.getOrElse(ArrayST(?)))(rVal.pos))
                     case _ =>
                         val es = exprs.map(checkExpr(_, Unconstrained)._2)
-                        (ctx.error(
+                        (
+                          ctx.error(
                             SemanticError(
                               rVal.pos,
                               Some(ErrorRaw(s"array")),
                               Set(),
                               Set(s"check type before assignment.")
                             )
-                          ), ArrayL(es, ArrayST(?))(rVal.pos))
-                        
+                          ),
+                          ArrayL(es, ArrayST(?))(rVal.pos)
+                        )
+
                 }
             }
         case syntax.PairL(e1, e2) =>
@@ -414,14 +421,16 @@ object TypeChecker {
 
         (xT.getOrElse(?), yT.getOrElse(?)) match {
             case (Is(t1: KnownType), Is(t2: KnownType)) if t1 != t2 =>
-                ctx.error(SemanticError(
+                ctx.error(
+                  SemanticError(
                     (exprPos),
                     Some(ErrorRaw(s"argument of type ${t2}")),
                     Set(
                       ErrorRaw(s"type ${t1}")
                     ),
                     Set(s"operand type mismatch")
-                  ))
+                  )
+                )
             case _ =>
         }
 

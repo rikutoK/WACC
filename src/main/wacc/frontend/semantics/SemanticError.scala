@@ -21,7 +21,8 @@ case class SemanticError(
         val columnNumber = pos._2
 
         val unexpectedStr = unexpected.map(_.format()).getOrElse("")
-        val unexpectedMsg = if (unexpectedStr.nonEmpty) ("unexpected " + unexpectedStr + "\n") else ""
+        val unexpectedMsg =
+            if (unexpectedStr.nonEmpty) ("unexpected " + unexpectedStr + "\n") else ""
         val expectedStr =
             if (expecteds.nonEmpty) {
                 expecteds.toList match {

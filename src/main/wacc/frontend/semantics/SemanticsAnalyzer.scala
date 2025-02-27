@@ -19,7 +19,7 @@ object SemanticsAnalyzer {
         TypeChecker.typeCheck(renamedAst, functionTable.toMap, symbolTable.toMap) match {
             case Right(e: Program) =>
                 scopeErrors match {
-                    case Nil     => Right(e)
+                    case Nil => Right(e)
                     case e :: es =>
                         Left(NonEmptyList(e, es))
                 }
