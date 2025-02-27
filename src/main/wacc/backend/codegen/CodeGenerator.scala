@@ -127,7 +127,7 @@ object CodeGenerator {
     /* Returns a list of register and memory location for each function argument and
        the sp offset alligned to 16 bytes */
     private def getParamsMemory(params: List[SemType]): (List[Reg], List[Mem], Int) = {
-        val regList = RegisterCtx.allCallerSavedArgs.toList
+        val regList = argRegs.toList
         val (regParams, stackParams) = params.splitAt(regList.size)
 
         // 9th argument -> FP + 16, 10th -> FP + 20 etc.
@@ -193,113 +193,94 @@ object CodeGenerator {
         strLabelCtx: StringLabelCtx,
         predefinedFuns: PredefinedFuns,
         branchCtx: BranchCtx
-    ): ListBuffer[Instruction] = stmt match {
-        case stmt: semantics.Skip                     => ListBuffer.empty
-        case semantics.VarDeclaration(_, name, value) => assignStmtGenerate(name, value)
-        case semantics.Assign(target, value)          => assignStmtGenerate(target, value)
-        case semantics.Read(target)                   => readGenerate(target)
-        case semantics.Free(expr) =>
-            generateStmtFromSingleExpr(expr, ListBuffer(Call(GlobalLabel.free)))
-        case semantics.Return(expr) =>
-            generateStmtFromSingleExpr(
-              expr,
-              ListBuffer(Move(SP, FP), Pop(FP, LR), codegen.Return)
-            )
-        case semantics.Exit(expr) =>
-            generateStmtFromSingleExpr(expr, ListBuffer(Call(GlobalLabel.exit)))
-        case semantics.Print(ln, expr) => {
-            val fun: PredefinedFun = (expr.semType: @unchecked) match {
-                case IntST      => PrintInt
-                case CharST     => PrintChar
-                case StringST   => PrintString
-                case _: PairST  => PrintPointer
-                case _: ArrayST => PrintPointer
+    ): ListBuffer[Instruction] = {
+        def assignStmtGenerate(target: LValue, value: RValue): ListBuffer[Instruction] = {
+            val assignInstrs = varStoredInReg(target) match {
+                case Some(reg) => ListBuffer(Move(reg, calcReg1))
+                case None =>
+                    ListBuffer(Push(calcReg1)) ++ // Push the rvalue evaluated at X9
+                        generateFromLValue(target, calcReg1) ++ // Get lvalue's address
+                        ListBuffer(
+                        Move(calcReg2, calcReg1),
+                        Pop(calcReg1),
+                        Store(calcReg1, Mem(calcReg2))
+                        )
             }
-            generateStmtFromSingleExpr(expr, ListBuffer(Call(fun.label)))
-                ++ (if (ln) ListBuffer(Call(Println.label)) else ListBuffer())
-        }
-        case semantics.If(cond, thenB, elseB) => ifStmtGenerate(cond, thenB, elseB)
-        case semantics.While(cond, body)      => whileStmtGenerate(cond, body)
-        case semantics.Block(statements)      => generateFromStmts(statements)
-    }
 
-    // TODO!!
-    private def readGenerate(target: LValue)(implicit
-        varToMem: VarMemMap,
-        regCtx: RegisterCtx,
-        strLabelCtx: StringLabelCtx,
-        predefinedFuns: PredefinedFuns,
-        branchCtx: BranchCtx
-    ): ListBuffer[Instruction] = {
-        ???
-    }
-
-    private def assignStmtGenerate(target: LValue, value: RValue)(implicit
-        varToMem: VarMemMap,
-        regCtx: RegisterCtx,
-        strLabelCtx: StringLabelCtx,
-        predefinedFuns: PredefinedFuns,
-        branchCtx: BranchCtx
-    ): ListBuffer[Instruction] = {
-        val assignInstrs = varStoredInReg(target) match {
-            case Some(reg) => ListBuffer(Move(reg, calcReg1))
-            case None =>
-                ListBuffer(Push(calcReg1)) ++ // Push the rvalue evaluated at X9
-                    generateFromLValue(target, calcReg1) ++ // Get lvalue's address
-                    ListBuffer(
-                      Move(calcReg2, calcReg1),
-                      Pop(calcReg1),
-                      Store(calcReg1, Mem(calcReg2))
-                    )
+            generateFromRValue(value, calcReg1) ++ assignInstrs
         }
 
-        generateFromRValue(value, calcReg1) ++ assignInstrs
-    }
+        def readGenerate(target: LValue): ListBuffer[Instruction] = {
+            val func = target.semType match {
+                case IntST  => ReadInt
+                case CharST => ReadChar
+                case _      => throw new MatchError("Unmatched case in readGenerate")
+            }
 
-    private def ifStmtGenerate(cond: Expr, thenB: Stmts, elseB: Stmts)(implicit
-        varToMem: VarMemMap,
-        regCtx: RegisterCtx,
-        strLabelCtx: StringLabelCtx,
-        predefinedFuns: PredefinedFuns,
-        branchCtx: BranchCtx
-    ): ListBuffer[Instruction] = {
-        val elseBranch = BranchLabel()
-        val contBranch = BranchLabel()
+            val assignInstrs = varStoredInReg(target) match {
+                case Some(reg) => ListBuffer(Move(reg, retReg))
+                case None      => 
+                    generateFromLValue(target, calcReg1) ++ 
+                    ListBuffer(Store(retReg.toW, Mem(calcReg1))) // TODO change instruction based on size
+            }
 
-        return generateFromExpr(cond, calcReg1) ++ ListBuffer(
-          Cmp(XZR, calcReg1),
-          Branch(elseBranch, Cond.EQ)
-        )
-            ++ generateFromStmts(thenB) ++ ListBuffer(Branch(contBranch), DefLabel(elseBranch))
-            ++ generateFromStmts(elseB) ++ ListBuffer(DefLabel(contBranch))
-    }
+            ListBuffer(Call(func.label)) ++ assignInstrs
+        }
 
-    private def whileStmtGenerate(cond: Expr, body: Stmts)(implicit
-        varToMem: VarMemMap,
-        regCtx: RegisterCtx,
-        strLabelCtx: StringLabelCtx,
-        predefinedFuns: PredefinedFuns,
-        branchCtx: BranchCtx
-    ): ListBuffer[Instruction] = {
-        val whileBranch = BranchLabel()
-        val condBranch = BranchLabel()
+        def generateStmtFromSingleExpr(expr: Expr, stmtInstrs: ListBuffer[Instruction]): ListBuffer[Instruction] =
+            generateFromExpr(expr, calcReg1) ++ ListBuffer(Move(retReg, calcReg1)) ++ stmtInstrs
 
-        ListBuffer(Branch(condBranch), DefLabel(whileBranch)) ++ generateFromStmts(body)
-            ++ ListBuffer(DefLabel(condBranch)) ++ generateFromExpr(cond, calcReg1)
-            ++ ListBuffer(Cmp(XZR, calcReg1), Branch(whileBranch, Cond.NE))
-    }
+        def ifStmtGenerate(cond: Expr, thenB: Stmts, elseB: Stmts): ListBuffer[Instruction] = {
+            val elseBranch = BranchLabel()
+            val contBranch = BranchLabel()
 
-    private def generateStmtFromSingleExpr(
-        expr: Expr,
-        stmtInstrs: ListBuffer[Instruction]
-    )(implicit
-        varToMem: VarMemMap,
-        regCtx: RegisterCtx,
-        strLabelCtx: StringLabelCtx,
-        predefinedFuns: PredefinedFuns,
-        branchCtx: BranchCtx
-    ): ListBuffer[Instruction] = {
-        generateFromExpr(expr, calcReg1) ++ ListBuffer(Move(retReg, calcReg1)) ++ stmtInstrs
+            return generateFromExpr(cond, calcReg1) ++ ListBuffer(
+            Cmp(XZR, calcReg1),
+            Branch(elseBranch, Cond.EQ)
+            )
+                ++ generateFromStmts(thenB) ++ ListBuffer(Branch(contBranch), DefLabel(elseBranch))
+                ++ generateFromStmts(elseB) ++ ListBuffer(DefLabel(contBranch))
+        }
+
+        def whileStmtGenerate(cond: Expr, body: Stmts): ListBuffer[Instruction] = {
+            val whileBranch = BranchLabel()
+            val condBranch = BranchLabel()
+
+            ListBuffer(Branch(condBranch), DefLabel(whileBranch)) ++ generateFromStmts(body)
+                ++ ListBuffer(DefLabel(condBranch)) ++ generateFromExpr(cond, calcReg1)
+                ++ ListBuffer(Cmp(XZR, calcReg1), Branch(whileBranch, Cond.NE))
+        }
+
+
+        stmt match {
+            case stmt: semantics.Skip                     => ListBuffer.empty
+            case semantics.VarDeclaration(_, name, value) => assignStmtGenerate(name, value)
+            case semantics.Assign(target, value)          => assignStmtGenerate(target, value)
+            case semantics.Read(target)                   => readGenerate(target)
+            case semantics.Free(expr) =>
+                generateStmtFromSingleExpr(expr, ListBuffer(Call(GlobalLabel.free)))
+            case semantics.Return(expr) =>
+                generateStmtFromSingleExpr(
+                  expr,
+                  ListBuffer(Move(SP, FP), Pop(FP, LR), codegen.Return)
+                )
+            case semantics.Exit(expr) =>
+                generateStmtFromSingleExpr(expr, ListBuffer(Call(GlobalLabel.exit)))
+            case semantics.Print(ln, expr) => {
+                val fun: PredefinedFun = (expr.semType: @unchecked) match {
+                    case IntST      => PrintInt
+                    case CharST     => PrintChar
+                    case StringST   => PrintString
+                    case _: PairST  => PrintPointer
+                    case _: ArrayST => PrintPointer
+                }
+                generateStmtFromSingleExpr(expr, ListBuffer(Call(fun.label)))
+                    ++ (if (ln) ListBuffer(Call(Println.label)) else ListBuffer())
+            }
+            case semantics.If(cond, thenB, elseB) => ifStmtGenerate(cond, thenB, elseB)
+            case semantics.While(cond, body)      => whileStmtGenerate(cond, body)
+            case semantics.Block(statements)      => generateFromStmts(statements)
+        }
     }
 
     private def generateFromExpr(expr: semantics.Expr, targetReg: Reg)(implicit
@@ -364,9 +345,9 @@ object CodeGenerator {
                               Cmp(calcReg2, Imm(0)),
                               // If index < 0 bounds move index to X1 for function call
                               CondSelect(
-                                RegisterCtx.allCallerSavedArgs(1),
+                                argRegs(1),
                                 calcReg2,
-                                RegisterCtx.allCallerSavedArgs(1),
+                                argRegs(1),
                                 Cond.LT
                               ),
                               Branch(???, Cond.LT), // TODO indexOutOfBoundsLabel
@@ -374,9 +355,9 @@ object CodeGenerator {
                               Cmp(calcReg2, tempReg.toW),
                               // If index >= size move index to X1 for function call
                               CondSelect(
-                                RegisterCtx.allCallerSavedArgs(1),
+                                argRegs(1),
                                 calcReg2,
-                                RegisterCtx.allCallerSavedArgs(1),
+                                argRegs(1),
                                 Cond.GT
                               ),
                               Branch(???, Cond.GT), // TODO indexOutOfBoundsLabel
