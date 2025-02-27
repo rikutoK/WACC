@@ -164,9 +164,28 @@ sealed trait PredefinedError(val name: String, msg: String) extends PredefinedFu
 }
 
 case object OutOfMemoryError extends PredefinedError("outOfMemoryError", "out of memory")
-case object OutOfBoundsError extends PredefinedError("outOfBoundsError", "out of bounds")
 case object NullError extends PredefinedError("nullError", "null pair dereferenced or freed")
 case object OverflowError
     extends PredefinedError("overflowError", "integer overflow or underflow occurred")
 case object ZeroDivisionError
     extends PredefinedError("zeroDivisionError", "division or modulo by zero")
+
+sealed trait ErrorWithArg(val name: String, format: String) extends PredefinedFun {
+    val ctx = StringLabelCtx(name)
+    val msgLabel = StrLabel(s"fatal error: $format\n")(ctx)
+
+    def instructions(using CodeGenerator.PredefinedFuns) =
+        ctx.generateLiterals() ++ ListBuffer(
+          DefLabel(label),
+          Address(retReg, msgLabel),
+          Call(GlobalLabel.printf),
+          Move(retReg, Imm(0)),
+          Call(GlobalLabel.fflush),
+          Move(retReg, Imm(-1)),
+          Call(GlobalLabel.exit)
+        )
+}
+
+case object OutOfBoundsError
+    extends ErrorWithArg("outOfBoundsError", "array index %d out of bounds")
+case object BadCharError extends ErrorWithArg("badCharError", "int %d is not ascii character 0-127")
