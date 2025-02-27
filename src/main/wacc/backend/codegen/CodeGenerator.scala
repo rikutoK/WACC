@@ -49,12 +49,19 @@ object CodeGenerator {
     type PredefinedFuns = mutable.Set[PredefinedFun]
 
     def generateAssembly(ast: Program): List[Instruction] = {
+
+        // println("starting assembly generation")
+
         implicit val strLabelCtx: StringLabelCtx = StringLabelCtx()
         implicit val predefinedFuns: PredefinedFuns = mutable.Set()
         implicit val branchCtx: BranchCtx = BranchCtx()
 
+        // println("generating functions")
+
         // Generate functions
         val funAsm = ast.fs.flatMap(generateFromFun)
+
+        // println("generating contexts")
 
         // Generate main
         implicit val regCtx: RegisterCtx = RegisterCtx()
@@ -75,6 +82,9 @@ object CodeGenerator {
           Pop(FP, LR),
           codegen.Return
         )
+
+        // println("generating stmts")
+
         val mainAsm = generateFromStmts(ast.main)
 
         // Assemble everything together
@@ -241,6 +251,7 @@ object CodeGenerator {
         predefinedFuns: PredefinedFuns,
         branchCtx: BranchCtx
     ): ListBuffer[Instruction] = {
+        // println(s"assign value generation p1: $target")
         val assignInstrs = varStoredInReg(target) match {
             case Some(reg) => ListBuffer(Move(reg, X9))
             case None =>
@@ -248,6 +259,8 @@ object CodeGenerator {
                     generateFromLValue(target, X9) ++ // Get lvalue's address
                     ListBuffer(Move(X10, X9), Pop(X9), Store(X9, Mem(X10)))
         }
+
+        // println(s"assign value generation p2: $value")
 
         generateFromRValue(value, X9) ++ assignInstrs
     }
@@ -328,11 +341,15 @@ object CodeGenerator {
         branchCtx: BranchCtx
     ): ListBuffer[Instruction] = {
 
+
         def idGenerate(arg: String,
             retReg: Reg)(implicit
             varToMem: VarMemMap
         ): ListBuffer[Instruction] = {
+
+            // println("id generate " + arg)
             val location = varToMem(arg)
+            // println("id generate " + arg + s" finished: $location")
 
             
             ListBuffer(location match {
@@ -364,12 +381,12 @@ object CodeGenerator {
                               Cmp(X10, Imm(0)),
                               // If index < 0 bounds move index to X1 for function call
                               CondSelect(X1, X10, X1, Cond.LT),
-                              Branch(???, Cond.LT), // TODO indexOutOfBoundsLabel
+                              // TODO Branch(OutOfBoundsError.getLabel, Cond.LT),
                               Load(W11, Mem(X9)), // Load array size to W11
                               Cmp(X10, X11),
                               // If index >= size move index to X1 for function call
                               CondSelect(X1, X10, X1, Cond.GT),
-                              Branch(???, Cond.GT), // TODO indexOutOfBoundsLabel
+                              // TODO Branch(OutOfBoundsError.getLabel, Cond.GT),
                               // Move 4 bytes to account for size
                               codegen.Add(X9, X9, Imm(IntST.size)),
                               // X9 = X9 + X10 * size of type
@@ -395,24 +412,33 @@ object CodeGenerator {
         }
 
         def pairElemGenerate(pairElem: PairElem): ListBuffer[Instruction] = {
+
+            def extractLValue(v: PairElem): LValue = v match {
+                case FstPairElem(v, _) => v
+                case SndPairElem(v, _) => v
+            }
+
             def pairInstrs(reg: Reg): ListBuffer[Instruction] =
                 ListBuffer(
                   // Null pointer dereference check
                   Cmp(reg, XZR),
-                  Branch(NullError.label, Cond.EQ),
+                  // TODO Branch(NullError.label, Cond.EQ),
                   Load(retReg, Mem(reg, Imm(pairElem.offset)))
                 )
 
             varStoredInReg(pairElem) match {
                 case Some(reg) => pairInstrs(reg)
-                case None      => generateFromLValue(pairElem, retReg) ++ pairInstrs(retReg)
+                case None      => generateFromLValue(extractLValue(pairElem), retReg) ++ pairInstrs(retReg)
             }
+
         }
+
+        // println(s"generating LValue: $lvalue")
 
         (lvalue: @unchecked) match {
             case semantics.Id(v, _)             => idGenerate(v, retReg)
             case arrayElem: semantics.ArrayElem => arrayElemGenerate(arrayElem)
-            case p: PairElem                    => pairElemGenerate(p)
+            case e: PairElem                    => pairElemGenerate(e)
         }
     }
 
@@ -470,7 +496,7 @@ object CodeGenerator {
               Push(X0),
               // 4 bytes for size + array length * elem size
               Move(X0, Imm(IntST.size + exprs.size * elemT.size)),
-              Call(Malloc.label),
+              // TODO Call(Malloc.label),
               Push(X0), // Push the base array pointer
               Move(W9, Imm(exprs.size)),
               Store(W9, Mem(X0)), // Store the length to the first 4 bytes
@@ -484,14 +510,19 @@ object CodeGenerator {
         }
 
         def pairLiteralGenerate(literal: PairL): ListBuffer[Instruction] = {
+
+            // println("pair literal generating")
+
             // Pre: Memory location of pair already stored in X0 and assuming X0 doesn't get modified
-            def storeExprToMem(expr: Expr): ListBuffer[Instruction] =
+            def storeExprToMem(expr: Expr): ListBuffer[Instruction] = {
+                // // println(s"generating from Expr: $expr")
                 generateFromExpr(expr, X9) ++ ListBuffer(Store(X9, Mem(X0)))
+            }
 
             ListBuffer(
               Push(X0),
               Move(X0, Imm(literal.semType.size)),
-              Call(Malloc.label)
+              // TODO Call(Malloc.label)
             ) ++
                 storeExprToMem(literal.firstV) ++
                 storeExprToMem(literal.secondV) ++
@@ -501,6 +532,8 @@ object CodeGenerator {
                   Pop(X0)
                 )
         }
+
+        // println(s"generating from RValue: $rvalue")
 
         rvalue match {
             case e: Expr              => generateFromExpr(e, retReg)

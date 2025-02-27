@@ -133,6 +133,8 @@ sealed abstract class PredefinedError(val name: String, msg: String) extends Pre
           Move(X0, Imm(-1)),
           Call(GlobalLabel.exit)
         )
+
+    def getLabel(using CodeGenerator.PredefinedFuns): PredefinedLabel = label
 }
 
 case object OutOfMemoryError extends PredefinedError("outOfMemoryError", "out of memory")

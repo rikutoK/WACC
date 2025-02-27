@@ -7,6 +7,7 @@ import scala.collection.mutable.ListBuffer
 import wacc.backend.codegen.*
 import wacc.backend.codegen.Add
 import wacc.frontend.semantics.*
+import wacc.frontend.semantics
 
 class CodeGenTest extends AnyFunSpec {
 
@@ -51,9 +52,9 @@ class CodeGenTest extends AnyFunSpec {
                 VarDeclaration(
                     PairST(IntST, IntST),
                     Id("x", PairST(IntST, IntST)),
-                    PairL(IntL(5), IntL(5), IntST)
+                    PairL(IntL(5), IntL(5), PairST(IntST, IntST))
                 ),
-                Assign(FstPairElem(Id("x", PairST(IntST, IntST)), PairST(IntST, IntST)), IntL(6))
+                Assign(FstPairElem(Id("x", PairST(IntST, IntST)), IntST), IntL(6))
             )
         )
 
@@ -74,28 +75,30 @@ class CodeGenTest extends AnyFunSpec {
                 VarDeclaration(
                     ArrayST(IntST),
                     Id("x", ArrayST(IntST)),
-                    ArrayL(
+                    semantics.ArrayL(
                             List(
                                 IntL(5),
                                 IntL(5),
                                 IntL(5)
                             ),
-                        IntST
+                        ArrayST(IntST)
                         )
                 ),
                 Assign(ArrayElem(Id("x", ArrayST(IntST)), List(IntL(0)), ArrayST(IntST)), IntL(6))
             )
         )
 
+        // println("wacc code written")
+
         val arrayBoundsInstrs = ListBuffer(
                               Pop(X9),
                               Cmp(X10, Imm(0)),
                               CondSelect(X1, X10, X1, Cond.LT),
-                              Branch(???, Cond.LT), // TODO when indexOutOfBoundsLabel implemented
+                              // Branch(LocalLabel("test"), Cond.LT), // TODO when indexOutOfBoundsLabel implemented
                               Load(W11, Mem(X9)),
                               Cmp(X10, X11),
                               CondSelect(X1, X10, X1, Cond.GT),
-                              Branch(???, Cond.GT), // TODO when indexOutOfBoundsLabel implemented
+                              // Branch(LocalLabel("test"), Cond.GT), // TODO when indexOutOfBoundsLabel implemented
                               Add(X9, X9, Imm(IntST.size)),
                               Add(
                                 X9,
@@ -107,6 +110,9 @@ class CodeGenTest extends AnyFunSpec {
                                 )
                               )
                             )
+
+
+        // println("arrayBoundInstrs written")
 
         val result = codeGenerator.generateAssembly(waccCode)
 
