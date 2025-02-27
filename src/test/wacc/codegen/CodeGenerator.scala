@@ -37,7 +37,7 @@ class CodeGenTest extends AnyFunSpec {
         val result = codeGenerator.generateAssembly(waccCode)
 
         // expect is just the assembly associated to the test, not the entire program assembly
-        val expect = ListBuffer(Load(X9, MemRead(FP, Imm16(-4))))
+        val expect = ListBuffer(Load(X9, Mem(FP, Imm(-4))))
 
         print(result)
 
@@ -60,7 +60,7 @@ class CodeGenTest extends AnyFunSpec {
         val result = codeGenerator.generateAssembly(waccCode)
 
         // expect is just the assembly associated to the test, not the entire program assembly
-        val expect = ListBuffer(Load(X9, MemRead(FP, Imm16(-8))), LoadUnscaled(X9, MemRead(X9, Imm16(0))))
+        val expect = ListBuffer(Load(X9, Mem(FP, Imm(-8))), LoadUnscaled(X9, Mem(X9, Imm(0))))
 
         print(result)
 
@@ -89,21 +89,21 @@ class CodeGenTest extends AnyFunSpec {
 
         val arrayBoundsInstrs = ListBuffer(
                               Pop(X9),
-                              Cmp(X10, Imm16(0)),
+                              Cmp(X10, Imm(0)),
                               CondSelect(X1, X10, X1, Cond.LT),
                               Branch(???, Cond.LT), // TODO when indexOutOfBoundsLabel implemented
-                              Load(W11, MemRead(X9)),
+                              Load(W11, Mem(X9)),
                               Cmp(X10, X11),
                               CondSelect(X1, X10, X1, Cond.GT),
                               Branch(???, Cond.GT), // TODO when indexOutOfBoundsLabel implemented
-                              Add(X9, X9, Imm16(IntST.size)),
+                              Add(X9, X9, Imm(IntST.size)),
                               Add(
                                 X9,
                                 X9,
                                 ShiftedReg(
                                   X10,
                                   Shift.LSL,
-                                  Imm16(Integer.numberOfTrailingZeros(IntST.size))
+                                  Imm(Integer.numberOfTrailingZeros(IntST.size))
                                 )
                               )
                             )
@@ -111,7 +111,7 @@ class CodeGenTest extends AnyFunSpec {
         val result = codeGenerator.generateAssembly(waccCode)
 
         // expect is just the assembly associated to the test, not the entire program assembly
-        val expect = ListBuffer(LoadUnscaled(X9, MemRead(FP, Imm16(16)))) ++ arrayBoundsInstrs ++ ListBuffer(Move(X9, X9))
+        val expect = ListBuffer(LoadUnscaled(X9, Mem(FP, Imm(16)))) ++ arrayBoundsInstrs ++ ListBuffer(Move(X9, X9))
 
         print(result)
 
