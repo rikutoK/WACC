@@ -13,6 +13,14 @@ sealed trait Formattable extends Representable {
     def format(): String = ("\t" * tabs) + repr() + "\n"
 }
 
+private class IntRepresentable(val value: Int) extends Representable {
+    def repr(): String = value.toString
+}
+
+private class StringRepresentable(val value: String) extends Representable {
+    def repr(): String = s"\"$value\""
+}
+
 // Memory access modes pre-index, post-index and offset
 sealed trait MemOperand extends Representable
 
@@ -79,8 +87,10 @@ enum Shift extends Representable {
 // Instructions
 sealed trait Instruction(mnemonic: String) extends Formattable, Product {
     val tabs = 1 // default for most instructions
-    lazy val args: List[Representable] = productIterator.collect { case r: Representable =>
-        r
+    lazy val args: List[Representable] = productIterator.collect {
+        case r: Representable => r
+        case i: Int           => IntRepresentable(i)
+        case s: String        => StringRepresentable(s)
     }.toList
 
     def repr(): String = args match {
@@ -101,22 +111,12 @@ case class Global(label: GlobalLabel) extends Instruction(".global") {
     override val tabs = 0
 }
 
-// Convert int implicitely to a representable
-private implicit class IntRepresentable(val value: Int) extends Representable {
-    def repr(): String = value.toString
-}
-
 case class Word(length: Int) extends Instruction(".word") {
     override val tabs = 0
 }
 
 case class Align(byte: Int) extends Instruction(".align") {
     override val tabs = 0
-}
-
-// Convert String implicitely to a representable
-private implicit class StringRepresentable(val value: String) extends Representable {
-    def repr(): String = s"\"$value\""
 }
 
 case class StringData(data: String) extends Instruction(".asciz")
@@ -140,7 +140,7 @@ object Move {
             ListBuffer(Move(dst, Imm(imm & lowerMask)))
         } else {
             ListBuffer(
-              MoveWithZero(dst, ShiftedImm(Imm((imm & upperMask) >> 16), Shift.LSL, Imm(16))),
+              MoveWithZero(dst, ShiftedImm(Imm((imm >> 16) & lowerMask), Shift.LSL, Imm(16))),
               MoveWithKeep(dst, Imm(imm & lowerMask))
             )
         }
@@ -335,6 +335,7 @@ case class MemPost(reg: Reg, offset: Imm) extends MemOperand {
 
 case class DefLabel(label: Label) extends Instruction(s"${label.repr()}:") {
     override val tabs: Int = 0
+    override lazy val args: List[Representable] = List()
 }
 
 sealed trait Label extends MemOperand {
