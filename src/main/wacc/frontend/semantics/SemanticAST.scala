@@ -38,6 +38,11 @@ sealed trait BinOpApp extends Expr {
     val arg2: Expr
 }
 
+sealed trait PairElem extends LValue with RValue {
+    val arg: LValue
+    val semType: SemType
+}
+
 // Program
 case class Program(fs: List[Fun], main: Stmts)(val pos: (Int, Int))
 
@@ -121,12 +126,10 @@ case class FunCall(fName: Id, args: List[Expr], val semType: SemType)(val pos: (
     extends RValue
 
 case class FstPairElem(arg: LValue, val semType: SemType)(val pos: (Int, Int))
-    extends LValue
-    with RValue
+    extends PairElem
 
 case class SndPairElem(arg: LValue, val semType: SemType)(val pos: (Int, Int))
-    extends LValue
-    with RValue
+    extends PairElem
 
 case class ArrayElem(ref: Id, indexies: List[Expr], val semType: SemType)(val pos: (Int, Int))
     extends Expr
