@@ -14,16 +14,6 @@ type MutableFunctionTable = mutable.Map[String, (SemType, List[SemType])]
 
 object Renamer {
 
-    val dummyError = SemanticError(
-      (11, 2), // position (probably pos)
-      Some(ErrorRaw(";")), // unexpected type
-      Set(
-        ErrorRaw("("),
-        ErrorRaw("negate")
-      ), // expected types
-      Set("this is an example") // explain/reason/hint
-    )
-
     extension (synType: SynType) {
         private def toSemType(pairElemType: PairElemType): SemType =
             pairElemType match {
@@ -70,10 +60,8 @@ object Renamer {
             if (functionTable.contains(name)) {
                 errors += SemanticError(
                   fun.pos,
-                  Some(ErrorRaw("function name")),
-                  Set(
-                    ErrorRaw("unique function name")
-                  ),
+                  None,
+                  Set(),
                   Set("function name already declared")
                 )
             } else {
@@ -108,11 +96,9 @@ object Renamer {
 
             if (currentScope.contains(name)) {
                 errors += SemanticError(
-                  (0, 0),
-                  Some(ErrorRaw("_")),
-                  Set(
-                    ErrorRaw("_")
-                  ),
+                  (0,0),
+                  None,
+                  Set(),
                   Set(s"variable $name redeclared")
                 )
 
@@ -154,10 +140,8 @@ object Renamer {
             symbolTable(newName) = (?, name)
             errors += SemanticError(
               id.pos,
-              Some(ErrorRaw("_")),
-              Set(
-                ErrorRaw("_")
-              ),
+              None,
+              Set(),
               Set(s"variable $name is undeclared")
             )
             Id(QualifiedName(newName))(id.pos)
@@ -182,11 +166,9 @@ object Renamer {
 
                 if (currentScope.contains(name)) {
                     errors += SemanticError(
-                      (0, 0),
-                      Some(ErrorRaw("_")),
-                      Set(
-                        ErrorRaw("_")
-                      ),
+                      id.pos,
+                      None,
+                      Set(),
                       Set(s"variable $name redeclared")
                     )
                 } else {

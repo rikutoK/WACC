@@ -7,7 +7,6 @@ import cats.data.NonEmptyList
 import wacc.ErrorRaw
 import wacc.frontend.{syntax}
 import wacc.frontend.syntax.QualifiedName
-import wacc.frontend.semantics.Renamer.dummyError
 
 object TypeChecker {
     sealed trait Constraint
@@ -36,13 +35,12 @@ object TypeChecker {
             functionTable.get(f) match {
                 case Some(v) => v
                 case None    =>
-                    // TODO: TIDY ERRORS
                     error(
                       SemanticError(
                         pos,
-                        Some(ErrorRaw("function invocation with given identifier")),
-                        Set(ErrorRaw("statement")),
-                        Set("functions must be declared before invocation")
+                        None,
+                        Set(),      
+                        Set("this id has not been declared as a function.\nfunctions must be declared before invocation")
                       )
                     )
                     (?, List())
@@ -93,7 +91,14 @@ object TypeChecker {
             val (valT, valC) =
                 checkRVal(value, Is(targT.getOrElse(?))) // target type inference failed.
             (targT.getOrElse(?), valT.getOrElse(?)) match {
-                case (?, ?) => ctx.error(dummyError)
+                case (?, ?) => ctx.error(
+                    SemanticError(
+                      stmt.pos,
+                      Some(ErrorRaw("type inference failure")),
+                      Set(),      
+                      Set("LHS or RHS of assignment must have known type")
+                    )
+                  )
                 case _      =>
             }
             Assign(targC, valC)(stmt.pos)
@@ -101,7 +106,6 @@ object TypeChecker {
         case syntax.VarDeclaration(_, id, rVal) =>
             val syntax.Id(QualifiedName(name)) = id: @unchecked
             val idT = ctx.typeOf(name)
-            // println(s"semType: $idT")
             val (_, rValC) = checkRVal(rVal, Is(idT))
             VarDeclaration(idT, Id(name, idT)(id.pos), rValC)(stmt.pos)
         case syntax.Read(expr) =>
@@ -113,11 +117,8 @@ object TypeChecker {
                     ctx.error(
                       SemanticError(
                         (stmt.pos),
-                        Some(ErrorRaw(";")),
-                        Set(
-                          ErrorRaw("("),
-                          ErrorRaw("negate")
-                        ),
+                        None,
+                        Set(),
                         Set("Read can only have Char or Int as input.")
                       )
                     )
@@ -168,7 +169,6 @@ object TypeChecker {
         val syntax.Id(QualifiedName(name)) = id: @unchecked
         val idT = ctx.typeOf(name)
 
-        // println(s"idT: $idT")
         val ty = idT.conforms(c, id.pos)
         (ty, Id(name, ty.getOrElse(?))(id.pos))
     }
@@ -178,7 +178,6 @@ object TypeChecker {
     ): (Option[SemType], ArrayElem) = {
         val syntax.ArrayElem(ref, idx) = arrElem
         val (refT, refC) = checkId(ref, IsArray)
-        // println(s"ArrayElemType: $refT")
 
         val (ty, indices) = idx.foldLeft((refT, ListBuffer[Expr]()))((acc, expr) =>
             val (arrayT, list) = acc
@@ -252,7 +251,14 @@ object TypeChecker {
                     case Is(arrT @ ArrayST(_)) => Some(arrT)
                     case Is(StringST)          => Some(StringST)
                     case Is(?)                 => Some(ArrayST(?))
-                    case _ => ctx.error(dummyError) // TODO was not expecting an array
+                    case _ => ctx.error(
+                        SemanticError(
+                          rVal.pos,
+                          Some(ErrorRaw(s"array")),
+                          Set(),
+                          Set(s"check type before assignment.")
+                        )
+                      )
                 }
                 (ty, ArrayL(List(), ty.getOrElse(ArrayST(?)))(rVal.pos))
             } else {
@@ -278,8 +284,15 @@ object TypeChecker {
                         (ty, ArrayL(es.toList, ty.getOrElse(ArrayST(?)))(rVal.pos))
                     case _ =>
                         val es = exprs.map(checkExpr(_, Unconstrained)._2)
-                        (ctx.error(dummyError), ArrayL(es, ArrayST(?))(rVal.pos))
-                    // TODO expected constraint but got array literal
+                        (ctx.error(
+                            SemanticError(
+                              rVal.pos,
+                              Some(ErrorRaw(s"array")),
+                              Set(),
+                              Set(s"check type before assignment.")
+                            )
+                          ), ArrayL(es, ArrayST(?))(rVal.pos))
+                        
                 }
             }
         case syntax.PairL(e1, e2) =>
@@ -401,8 +414,14 @@ object TypeChecker {
 
         (xT.getOrElse(?), yT.getOrElse(?)) match {
             case (Is(t1: KnownType), Is(t2: KnownType)) if t1 != t2 =>
-                println("jio joi 4")
-                ctx.error(dummyError) // TODO LHS and RHS of type do not match
+                ctx.error(SemanticError(
+                    (exprPos),
+                    Some(ErrorRaw(s"argument of type ${t2}")),
+                    Set(
+                      ErrorRaw(s"type ${t1}")
+                    ),
+                    Set(s"operand type mismatch")
+                  ))
             case _ =>
         }
 
@@ -457,7 +476,6 @@ object TypeChecker {
                 case (knownT: KnownType, Is(refT)) =>
                     if knownT == refT then Some(knownT)
                     else
-                        println(s"expected $refT, got $knownT")
                         ctx.error(
                           SemanticError(
                             pos,
@@ -465,13 +483,12 @@ object TypeChecker {
                             Set(
                               ErrorRaw(s"$refT")
                             ),
-                            Set()
+                            Set(s"expected $refT, got $knownT")
                           )
                         )
                 case (knownT @ (IntST | CharST), IsReadAndComparable)   => Some(knownT)
                 case (knownT @ (PairST(_, _) | ArrayST(_)), IsFreeable) => Some(knownT)
                 case (knownT, IsReadAndComparable) =>
-                    println(s"$knownT is not a readable Type")
                     ctx.error(
                       SemanticError(
                         pos,
@@ -481,7 +498,6 @@ object TypeChecker {
                       )
                     )
                 case (knownT, IsFreeable) =>
-                    println(s"$knownT is not a freeable Type")
                     ctx.error(
                       SemanticError(
                         pos,

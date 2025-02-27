@@ -21,6 +21,7 @@ case class SemanticError(
         val columnNumber = pos._2
 
         val unexpectedStr = unexpected.map(_.format()).getOrElse("")
+        val unexpectedMsg = if (unexpectedStr.nonEmpty) ("unexpected " + unexpectedStr + "\n") else ""
         val expectedStr =
             if (expecteds.nonEmpty) {
                 expecteds.toList match {
@@ -31,16 +32,17 @@ case class SemanticError(
                             .format()
                 }
             } else ""
+        val expectedMsg = if (expectedStr.nonEmpty) ("expected " + expectedStr + "\n") else ""
 
         try {
             val lines = Source.fromFile(filename).getLines().toList
             if (lineNumber > 0 && lineNumber <= lines.length) {
                 val errorLine = lines(lineNumber - 1) // Adjust for 0-based index
                 val pointerLine = " " * (columnNumber - 1) + "^" // Spaces then caret
-                val reasonStr = if (reasons.nonEmpty) ("HINT: " + reasons.mkString(";\n")) else ""
+                val reasonMsg = if (reasons.nonEmpty) ("HINT: " + reasons.mkString(";\n")) else ""
 
                 s"Semantic Error at $filename:$lineNumber:$columnNumber\n$errorLine\n" +
-                    s"$pointerLine\nunexpected $unexpectedStr\nexpected $expectedStr\n$reasonStr"
+                    s"$pointerLine\n$unexpectedMsg$expectedMsg\n$reasonMsg"
             } else {
                 s"Semantic Error at $filename:$lineNumber:$columnNumber (Line not found)"
             }
