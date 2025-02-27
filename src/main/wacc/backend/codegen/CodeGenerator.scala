@@ -9,15 +9,15 @@ import wacc.backend.{codegen}
 import scala.annotation.tailrec
 
 class RegisterCtx() {
-    var callerSavedArgs = List[Reg](X0, X1, X2, X3, X4, X5, X6, X7)
-    var callerSavedGeneral = List[Reg](X9, X10, X11, X12, X13, X14, X15)
-    var calleeSaved = List[Reg](X19, X20, X21, X22, X23, X24, X25, X26, X27, X28)
+    var callerSavedArgs = RegisterCtx.allCallerSavedArgs
+    var callerSavedGeneral = RegisterCtx.allCallerSavedGeneral
+    var calleeSaved = RegisterCtx.allCalleeSaved
 }
 
 object RegisterCtx {
-    val allCallerSavedArgs = Set[Reg](X0, X1, X2, X3, X4, X5, X6, X7)
-    val allCallerSavedGeneral = Set[Reg](X9, X10, X11, X12, X13, X14, X15)
-    val allCalleeSaved = Set[Reg](X19, X20, X21, X22, X23, X24, X25, X26, X27, X28)
+    val allCallerSavedArgs: Array[Reg] = (0 to 7).map(XReg(_)).toArray
+    val allCallerSavedGeneral: Array[Reg] = (9 to 15).map(XReg(_)).toArray
+    val allCalleeSaved: Array[Reg] = (19 to 28).map(XReg(_)).toArray
 }
 
 class StringLabelCtx(val scope: String = "") extends mutable.Map[String, StrLabel] {
@@ -36,13 +36,13 @@ class StringLabelCtx(val scope: String = "") extends mutable.Map[String, StrLabe
 
     def generateLiterals(): ListBuffer[Instruction] = {
         ListBuffer.from(this.flatMap { case (str, label) =>
-            ListBuffer(Word(str.size), DefLabel(label))
+            ListBuffer(Word(str.size), DefLabel(label), StringData(str))
         }) ++
             ListBuffer(Align(4))
     }
 }
 
-class BranchCtx(var counter: Int = 0)
+class BranchCtx(val scope: FunLabel, var counter: Int = 0)
 
 object CodeGenerator {
     type VarMemMap = mutable.Map[String, RegOrMem]
@@ -54,9 +54,7 @@ object CodeGenerator {
 
         implicit val strLabelCtx: StringLabelCtx = StringLabelCtx()
         implicit val predefinedFuns: PredefinedFuns = mutable.Set()
-        implicit val branchCtx: BranchCtx = BranchCtx()
-
-        // println("generating functions")
+        implicit val branchCtx: BranchCtx = BranchCtx(GlobalLabel.main)
 
         // Generate functions
         val funAsm = ast.fs.flatMap(generateFromFun)
@@ -78,7 +76,7 @@ object CodeGenerator {
         )
 
         val epilogue = ListBuffer(
-          Move(X0, Imm(0)),
+          Move(retReg, Imm(0)),
           Pop(FP, LR),
           codegen.Return
         )
@@ -88,9 +86,10 @@ object CodeGenerator {
         val mainAsm = generateFromStmts(ast.main)
 
         // Assemble everything together
-        val predefinedAsm = predefinedFuns.map(_.instructions).flatten
+        val predefinedAsm = ListBuffer.from(predefinedFuns).flatMap(_.instructions)
+
         (ListBuffer(Data) ++ strLabelCtx
-            .generateLiterals() ++ prologue ++ mainAsm ++ funAsm ++ predefinedAsm ++ epilogue).toList
+            .generateLiterals() ++ prologue ++ mainAsm ++ epilogue ++ funAsm ++ predefinedAsm).toList
     }
 
     extension (semType: SemType) {
@@ -131,26 +130,27 @@ object CodeGenerator {
             stmts.foldLeft(offset)(memMapStmt)
 
         val offset = memMapStmts(0, stmts)
-        (offset + (16 - 1)) & ~(16 - 1) // Round up to the nearest 16
+        roundUpToAllign(offset, spAllign) // Round up to the nearest 16
     }
 
     /* Returns a list of register and memory location for each function argument and
        the sp offset alligned to 16 bytes */
     private def getParamsMemory(params: List[SemType]): (List[Reg], List[Mem], Int) = {
-        val regList = RegisterCtx.allCallerSavedArgs.toList // TODO the order should be maintianed
+        val regList = RegisterCtx.allCallerSavedArgs.toList
         val (regParams, stackParams) = params.splitAt(regList.size)
 
         // 9th argument -> FP + 16, 10th -> FP + 20 etc.
         val (stackMems, fpOffset) = stackParams.foldLeft((ListBuffer[Mem](), FP.size + LR.size)) {
             case ((acc, fpOffset), semType) =>
                 val size = semType.size
-                val byteAllignFpOffset = (fpOffset + (size - 1)) & ~(size - 1)
+                val byteAllignFpOffset = roundUpToAllign(fpOffset, size)
                 acc += Mem(FP, Imm(byteAllignFpOffset))
                 (acc, byteAllignFpOffset + size)
         }
 
-        (regList.take(regParams.size), stackMems.toList, (fpOffset + (16 - 1)) & ~(16 - 1))
+        (regList.take(regParams.size), stackMems.toList, roundUpToAllign(fpOffset, spAllign))
     }
+
 
     private def generateFromFun(fun: Fun)(implicit
         strLabelCtx: StringLabelCtx,
@@ -221,6 +221,7 @@ object CodeGenerator {
             val fun: PredefinedFun = (expr.semType: @unchecked) match {
                 case IntST      => PrintInt
                 case CharST     => PrintChar
+                case BoolST     => PrintBool
                 case StringST   => PrintString
                 case _: PairST  => PrintPointer
                 case _: ArrayST => PrintPointer
@@ -253,16 +254,20 @@ object CodeGenerator {
     ): ListBuffer[Instruction] = {
         // println(s"assign value generation p1: $target")
         val assignInstrs = varStoredInReg(target) match {
-            case Some(reg) => ListBuffer(Move(reg, X9))
+            case Some(reg) => ListBuffer(Move(reg, calcReg1))
             case None =>
-                ListBuffer(Push(X9)) ++ // Push the rvalue evaluated at X9
-                    generateFromLValue(target, X9) ++ // Get lvalue's address
-                    ListBuffer(Move(X10, X9), Pop(X9), Store(X9, Mem(X10)))
+                ListBuffer(Push(calcReg1)) ++ // Push the rvalue evaluated at X9
+                    generateFromLValue(target, calcReg1) ++ // Get lvalue's address
+                    ListBuffer(
+                      Move(calcReg2, calcReg1),
+                      Pop(calcReg1),
+                      Store(calcReg1, Mem(calcReg2))
+                    )
         }
 
         // println(s"assign value generation p2: $value")
 
-        generateFromRValue(value, X9) ++ assignInstrs
+        generateFromRValue(value, calcReg1) ++ assignInstrs
     }
 
     private def ifStmtGenerate(cond: Expr, thenB: Stmts, elseB: Stmts)(implicit
@@ -275,7 +280,10 @@ object CodeGenerator {
         val elseBranch = BranchLabel()
         val contBranch = BranchLabel()
 
-        return generateFromExpr(cond, X9) ++ ListBuffer(Cmp(XZR, X9), Branch(elseBranch, Cond.EQ))
+        return generateFromExpr(cond, calcReg1) ++ ListBuffer(
+          Cmp(XZR, calcReg1),
+          Branch(elseBranch, Cond.EQ)
+        )
             ++ generateFromStmts(thenB) ++ ListBuffer(Branch(contBranch), DefLabel(elseBranch))
             ++ generateFromStmts(elseB) ++ ListBuffer(DefLabel(contBranch))
     }
@@ -291,8 +299,8 @@ object CodeGenerator {
         val condBranch = BranchLabel()
 
         ListBuffer(Branch(condBranch), DefLabel(whileBranch)) ++ generateFromStmts(body)
-            ++ ListBuffer(DefLabel(condBranch)) ++ generateFromExpr(cond, X9)
-            ++ ListBuffer(Cmp(XZR, X9), Branch(whileBranch, Cond.NE))
+            ++ ListBuffer(DefLabel(condBranch)) ++ generateFromExpr(cond, calcReg1)
+            ++ ListBuffer(Cmp(XZR, calcReg1), Branch(whileBranch, Cond.NE))
     }
 
     private def generateStmtFromSingleExpr(
@@ -305,62 +313,54 @@ object CodeGenerator {
         predefinedFuns: PredefinedFuns,
         branchCtx: BranchCtx
     ): ListBuffer[Instruction] = {
-        generateFromExpr(expr, X9) ++ ListBuffer(Move(X0, X9)) ++ stmtInstrs
+        generateFromExpr(expr, calcReg1) ++ ListBuffer(Move(retReg, calcReg1)) ++ stmtInstrs
     }
 
-    private def generateFromExpr(expr: semantics.Expr, retReg: Reg)(implicit
+    private def generateFromExpr(expr: semantics.Expr, targetReg: Reg)(implicit
         varToMem: VarMemMap,
         regCtx: RegisterCtx,
         strLabelCtx: StringLabelCtx,
         predefinedFuns: PredefinedFuns,
         branchCtx: BranchCtx
     ): ListBuffer[Instruction] = expr match {
-        case semantics.IntL(i)  => Move.moveImmediate(i, retReg)
-        case semantics.BoolL(b) => ListBuffer(Move(retReg, Imm(b)))
-        case semantics.CharL(c) => ListBuffer(Move(retReg, Imm(c)))
+        case semantics.IntL(i)  => Move.moveImmediate(i, targetReg)
+        case semantics.BoolL(b) => ListBuffer(Move(targetReg, Imm(b)))
+        case semantics.CharL(c) => ListBuffer(Move(targetReg, Imm(c)))
         case semantics.StringL(v) => {
             val label = StrLabel(v)
             // Get the page bytes of the label and add the offset of the address
             ListBuffer(
-              AdressPage(retReg, label),
-              codegen.Add(retReg, retReg, Lower12Bits(label))
+              AddressPage(targetReg, label),
+              codegen.Add(targetReg, targetReg, Lower12Bits(label))
             )
         }
         case semantics.NullPair(t)                     => ListBuffer()
         case semantics.Id(v, _type)                    => ListBuffer()
         case semantics.ArrayElem(ref, indecies, _type) => ListBuffer()
-        case expr: semantics.UnOpApp                   => generateFromUnOpApp(expr, retReg)
-        case expr: semantics.BinOpApp                  => generateFromBinOpApp(expr, retReg)
+        case expr: semantics.UnOpApp                   => generateFromUnOpApp(expr, targetReg)
+        case expr: semantics.BinOpApp                  => generateFromBinOpApp(expr, targetReg)
     }
 
-    private def generateFromLValue(lvalue: semantics.LValue, retReg: Reg)(implicit
+    private def generateFromLValue(lvalue: semantics.LValue, targetReg: Reg)(implicit
         varToMem: VarMemMap,
         regCtx: RegisterCtx,
         strLabelCtx: StringLabelCtx,
         predefinedFuns: PredefinedFuns,
         branchCtx: BranchCtx
     ): ListBuffer[Instruction] = {
-
-        def idGenerate(arg: String, retReg: Reg)(implicit
+        def idGenerate(arg: String)(implicit
             varToMem: VarMemMap
-        ): ListBuffer[Instruction] = {
-
-            // println("id generate " + arg)
-            val location = varToMem(arg)
-            // println("id generate " + arg + s" finished: $location")
-
-            ListBuffer(location match {
-                case x: Mem => Load(retReg, x)
-                // shouldn't ever reach Reg case because we handle it in assignment anyway
-                case x: Reg => Move(retReg, x)
+        ): ListBuffer[Instruction] =
+            ListBuffer(varToMem(arg) match {
+                case x: Mem => Load(targetReg, x)
+                case x: Reg => throw new MatchError("Unmatched case in idGenerate")
             })
-        }
 
         def arrayElemGenerate(arrayElem: ArrayElem): ListBuffer[Instruction] = {
             // Handle the case where base pointer is stored in register
             val arrBaseInstrs = varToMem(arrayElem.ref.v) match {
-                case reg: Reg => ListBuffer(Move(X9, reg))
-                case mem: Mem => LoadSafe(X9, mem)
+                case reg: Reg => ListBuffer(Move(calcReg1, reg))
+                case mem: Mem => LoadSafe(calcReg1, mem)
             }
 
             println(s"array elem generating: $arrayElem")
@@ -373,28 +373,38 @@ object CodeGenerator {
                 arrayElem: ArrayElem
             ): ListBuffer[Instruction] =
                 (arrayElem: @unchecked) match {
-                    case ArrayElem(_, Nil, elemType) => acc ++ ListBuffer(Move(retReg, X9))
+                    case ArrayElem(_, Nil, elemType) => acc ++ ListBuffer(Move(targetReg, calcReg1))
                     case a @ ArrayElem(id, expr :: es, ArrayST(elemType)) => {
-                        val unfoldInstrs = generateFromExpr(expr, X10)
+                        val unfoldInstrs = generateFromExpr(expr, calcReg2)
                             ++ ListBuffer(
-                              Pop(X9),
-                              Cmp(X10, Imm(0)),
+                              Pop(calcReg1),
+                              Cmp(calcReg2, Imm(0)),
                               // If index < 0 bounds move index to X1 for function call
-                              CondSelect(X1, X10, X1, Cond.LT),
-                              // TODO Branch(OutOfBoundsError.getLabel, Cond.LT),
-                              Load(W11, Mem(X9)), // Load array size to W11
-                              Cmp(X10, X11),
+                              CondSelect(
+                                RegisterCtx.allCallerSavedArgs(1),
+                                calcReg2,
+                                RegisterCtx.allCallerSavedArgs(1),
+                                Cond.LT
+                              ),
+                              // Branch(???, Cond.LT), // TODO indexOutOfBoundsLabel
+                              Load(tempReg.toW, Mem(calcReg1)), // Load array size to W8
+                              Cmp(calcReg2, tempReg.toW),
                               // If index >= size move index to X1 for function call
-                              CondSelect(X1, X10, X1, Cond.GT),
-                              // TODO Branch(OutOfBoundsError.getLabel, Cond.GT),
+                              CondSelect(
+                                RegisterCtx.allCallerSavedArgs(1),
+                                calcReg2,
+                                RegisterCtx.allCallerSavedArgs(1),
+                                Cond.GT
+                              ),
+                                // Branch(???, Cond.GT), // TODO indexOutOfBoundsLabel
                               // Move 4 bytes to account for size
-                              codegen.Add(X9, X9, Imm(IntST.size)),
+                              codegen.Add(calcReg1, calcReg1, Imm(IntST.size)),
                               // X9 = X9 + X10 * size of type
                               codegen.Add(
-                                X9,
-                                X9,
+                                calcReg1,
+                                calcReg1,
                                 ShiftedReg(
-                                  X10,
+                                  calcReg2,
                                   Shift.LSL,
                                   Imm(Integer.numberOfTrailingZeros(elemType.size))
                                 )
@@ -422,8 +432,8 @@ object CodeGenerator {
                 ListBuffer(
                   // Null pointer dereference check
                   Cmp(reg, XZR),
-                  // TODO Branch(NullError.label, Cond.EQ),
-                  Load(retReg, Mem(reg, Imm(pairElem.offset)))
+                  Branch(NullError.label, Cond.EQ),
+                  Load(targetReg, Mem(reg, Imm(pairElem.offset)))
                 )
 
             varStoredInReg(pairElem) match {
@@ -437,13 +447,13 @@ object CodeGenerator {
         // println(s"generating LValue: $lvalue")
 
         (lvalue: @unchecked) match {
-            case semantics.Id(v, _)             => idGenerate(v, retReg)
+            case semantics.Id(v, _)             => idGenerate(v)
             case arrayElem: semantics.ArrayElem => arrayElemGenerate(arrayElem)
-            case e: PairElem                    => pairElemGenerate(e)
+            case p: PairElem                    => pairElemGenerate(p)
         }
     }
 
-    private def generateFromRValue(rvalue: semantics.RValue, retReg: Reg)(implicit
+    private def generateFromRValue(rvalue: semantics.RValue, targetReg: Reg)(implicit
         varToMem: VarMemMap,
         regCtx: RegisterCtx,
         strLabelCtx: StringLabelCtx,
@@ -464,80 +474,75 @@ object CodeGenerator {
                 case _ => throw new MatchError("Unmatched case in getParamsMemory")
             }
 
-            Move.moveImmediate(spOffset, X9) ++
-                ListBuffer(codegen.Sub(SP, SP, X9)) ++
+            Move.moveImmediate(spOffset, calcReg1) ++
+                ListBuffer(codegen.Sub(SP, SP, calcReg1)) ++
                 mems.zip(memExprs).flatMap { case (mem, expr) =>
-                    generateFromExpr(expr, X9) ++ StoreSafe(X9, mem)
+                    generateFromExpr(expr, calcReg1) ++ StoreSafe(calcReg1, mem)
                 } ++
                 regs.zip(regExprs).flatMap { case (reg, expr) =>
-                    generateFromExpr(expr, X9) ++ ListBuffer(Push(X9))
+                    generateFromExpr(expr, calcReg1) ++ ListBuffer(Push(calcReg1))
                 } ++ regs.reverse.map(Pop(_))
         }
 
         def pairElemGenerate(pairElem: PairElem): ListBuffer[Instruction] =
-            // Evaluate the pointer of pairelem to retReg
-            generateFromLValue(pairElem, retReg) ++
+            // Evaluate the pointer of pairelem to targetReg
+            generateFromLValue(pairElem, targetReg) ++
                 // Dereference the pointer and store the value
                 ListBuffer(
-                  Load(retReg, Mem(retReg, Imm(pairElem.offset)))
-                ) // TODO The retReg should be X Reg for fixed size
+                  Load(targetReg, Mem(targetReg, Imm(pairElem.offset)))
+                ) // TODO The targetReg should be X Reg for fixed size
 
         def arrayLiteralGenerate(literal: ArrayL): ListBuffer[Instruction] = {
             val ArrayL(exprs, ArrayST(elemT)) = literal: @unchecked
 
-            // Pre: Array base pointer already stored in X0 and assuming X0 doesn't get modified
+            // Pre: Array base pointer already stored in X8 and assuming X8 doesn't get modified
             def storeExprToMem(expr: Expr): ListBuffer[Instruction] =
-                generateFromExpr(expr, X9) ++
+                generateFromExpr(expr, calcReg1) ++
                     ListBuffer(
-                      Store(X9, Mem(X0)), // Store expr to array
-                      codegen.Add(X0, X0, Imm(elemT.size)) // Increment by elemT size
+                      Store(calcReg1, Mem(tempReg)), // Store expr to array
+                      codegen.Add(tempReg, tempReg, Imm(elemT.size)) // Increment by elemT size
                     )
 
-            ListBuffer(
-              Push(X0),
-              // 4 bytes for size + array length * elem size
-              Move(X0, Imm(IntST.size + exprs.size * elemT.size)),
-              // TODO Call(Malloc.label),
-              Push(X0), // Push the base array pointer
-              Move(W9, Imm(exprs.size)),
-              Store(W9, Mem(X0)), // Store the length to the first 4 bytes
-              codegen.Add(X0, X0, Imm(IntST.size))
-            ) ++
+            ListBuffer(Push(argRegs(0))) ++
+                // 4 bytes for size + array length * elem size
+                Move.moveImmediate(IntST.size + exprs.size * elemT.size, argRegs(0)) ++
+                ListBuffer(
+                  Call(Malloc.label),
+                  Move(tempReg, retReg), // Move array base pointer to temp reg
+                  Move(calcReg1.toW, Imm(exprs.size)),
+                  Store(calcReg1.toW, Mem(tempReg)), // Store the length to the first 4 bytes
+                  codegen.Add(tempReg, tempReg, Imm(IntST.size))
+                ) ++
                 exprs.flatMap(storeExprToMem) ++
                 ListBuffer(
-                  Pop(retReg), // Get back the array base pointer
-                  Pop(X0)
+                  Move(targetReg, retReg), // Move the array base pointer ot target
+                  Pop(argRegs(0)) // Restore the caller saved arg 0
                 )
         }
 
         def pairLiteralGenerate(literal: PairL): ListBuffer[Instruction] = {
-
-            // println("pair literal generating")
-
-            // Pre: Memory location of pair already stored in X0 and assuming X0 doesn't get modified
-            def storeExprToMem(expr: Expr): ListBuffer[Instruction] = {
-                // // println(s"generating from Expr: $expr")
-                generateFromExpr(expr, X9) ++ ListBuffer(Store(X9, Mem(X0)))
-            }
+            // Pre: Memory location of pair already stored in retReg and assuming retReg doesn't get modified
+            def storeExprToMem(expr: Expr, isFst: Boolean): ListBuffer[Instruction] =
+                generateFromExpr(expr, calcReg1) ++ ListBuffer(
+                  Store(calcReg1, Mem(retReg, Imm(if (isFst) 0 else 8)))
+                )
 
             ListBuffer(
-              Push(X0),
-              Move(X0, Imm(literal.semType.size))
-              // TODO Call(Malloc.label)
+              Push(argRegs(0)), // Push caller saved arg 0
+              Move(argRegs(0), Imm(literal.semType.size)),
+              Call(Malloc.label)
             ) ++
-                storeExprToMem(literal.firstV) ++
-                storeExprToMem(literal.secondV) ++
+                storeExprToMem(literal.firstV, true) ++
+                storeExprToMem(literal.secondV, false) ++
                 ListBuffer(
                   // Store the pair pointer to return register
-                  Move(retReg, X0),
-                  Pop(X0)
+                  Move(targetReg, retReg),
+                  Pop(argRegs(0))
                 )
         }
 
-        // println(s"generating from RValue: $rvalue")
-
         rvalue match {
-            case e: Expr              => generateFromExpr(e, retReg)
+            case e: Expr              => generateFromExpr(e, targetReg)
             case f: semantics.FunCall => funCallGenerate(f)
             case p: PairElem          => pairElemGenerate(p)
             case a: semantics.ArrayL  => arrayLiteralGenerate(a)
@@ -545,7 +550,7 @@ object CodeGenerator {
         }
     }
 
-    private def generateFromBinOpApp(binOp: semantics.BinOpApp, retReg: Reg)(implicit
+    private def generateFromBinOpApp(binOp: semantics.BinOpApp, targetReg: Reg)(implicit
         varToMem: VarMemMap,
         regCtx: RegisterCtx,
         strLabelCtx: StringLabelCtx,
@@ -553,53 +558,53 @@ object CodeGenerator {
         branchCtx: BranchCtx
     ): ListBuffer[Instruction] = {
         def generate(binOpInstrs: ListBuffer[Instruction]): ListBuffer[Instruction] = {
-            generateFromExpr(binOp.arg1, X9) ++
-                ListBuffer(Push(X9)) ++
-                generateFromExpr(binOp.arg2, X9) ++
-                ListBuffer(Move(X10, X9), Pop(X9)) ++
+            generateFromExpr(binOp.arg1, calcReg1) ++
+                ListBuffer(Push(calcReg1)) ++
+                generateFromExpr(binOp.arg2, calcReg2) ++
+                ListBuffer(Pop(calcReg1)) ++
                 binOpInstrs
         }
 
         def cmpFlagsToRegVal(cond: Cond): ListBuffer[Instruction] =
             ListBuffer(
-              Cmp(X9, X10),
-              Cset(X9, cond)
+              Cmp(calcReg1, calcReg2),
+              Cset(calcReg1, cond)
             )
 
         // X9 := arg1, X10 := arg2, res := X9
         val binOpInstrs = binOp match {
-            case _: semantics.Mul => MulWithOverFlow(X9, X9, X10)
-            case _: semantics.Div => DivWithZeroErr(X9, X9, X10)
-            case _: semantics.Mod => ModWithZeroErr(X9, X9, X10)
-            case _: semantics.Add => AddWithOverFlow(X9, X9, X10)
-            case _: semantics.Sub => SubWithOverFlow(X9, X9, X10)
+            case _: semantics.Mul => MulWithOverFlow(targetReg, calcReg1, calcReg2)
+            case _: semantics.Div => DivWithZeroErr(targetReg, calcReg1, calcReg2)
+            case _: semantics.Mod => ModWithZeroErr(targetReg, calcReg1, calcReg2)
+            case _: semantics.Add => AddWithOverFlow(targetReg, calcReg1, calcReg2)
+            case _: semantics.Sub => SubWithOverFlow(targetReg, calcReg1, calcReg2)
             case _: semantics.Gt  => cmpFlagsToRegVal(Cond.GT)
             case _: semantics.Geq => cmpFlagsToRegVal(Cond.GE)
             case _: semantics.Lt  => cmpFlagsToRegVal(Cond.LT)
             case _: semantics.Leq => cmpFlagsToRegVal(Cond.LE)
             case _: semantics.Eq  => cmpFlagsToRegVal(Cond.EQ)
             case _: semantics.Neq => cmpFlagsToRegVal(Cond.NE)
-            case _: semantics.And => ListBuffer(codegen.And(X9, X9, X10))
-            case _: semantics.Or  => ListBuffer(codegen.Orr(X9, X9, X10))
+            case _: semantics.And => ListBuffer(codegen.And(targetReg, calcReg1, calcReg2))
+            case _: semantics.Or  => ListBuffer(codegen.Orr(targetReg, calcReg1, calcReg2))
         }
 
         generate(binOpInstrs)
     }
 
-    private def generateFromUnOpApp(unOp: semantics.UnOpApp, retReg: Reg)(implicit
+    private def generateFromUnOpApp(unOp: semantics.UnOpApp, targetReg: Reg)(implicit
         varToMem: VarMemMap,
         regCtx: RegisterCtx,
         strLabelCtx: StringLabelCtx,
         predefinedFuns: PredefinedFuns,
         branchCtx: BranchCtx
     ): ListBuffer[Instruction] = {
-        val argInstrs = generateFromExpr(unOp.arg, retReg)
+        val argInstrs = generateFromExpr(unOp.arg, targetReg)
 
         val unOpInstrs = unOp match {
-            case _: semantics.Not => ListBuffer(Eor(retReg, retReg, Imm(true)))
-            case _: semantics.Neg => ListBuffer(MoveNot(retReg, retReg))
+            case _: semantics.Not => ListBuffer(Eor(targetReg, targetReg, Imm(true)))
+            case _: semantics.Neg => ListBuffer(MoveNot(targetReg, targetReg))
             // Array size stored in the header of the pointer
-            case _: semantics.Len => ListBuffer(Load(retReg, Mem(retReg)))
+            case _: semantics.Len => ListBuffer(Load(targetReg, Mem(targetReg)))
             // No-op becuase chars and int are stores in the same way internally
             case _: (semantics.Ord | semantics.Chr) => ListBuffer.empty
         }

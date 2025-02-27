@@ -4,30 +4,26 @@ import scala.collection.mutable.ListBuffer
 
 sealed trait PredefinedFun {
     val name: String
-    protected val label: PredefinedLabel = PredefinedLabel(name)
-    private var isDeclared: Boolean = false
+    protected lazy val label: PredefinedLabel = PredefinedLabel(name)
     def label(using predefinedFuns: CodeGenerator.PredefinedFuns): PredefinedLabel = {
-        if (!isDeclared) {
-            isDeclared = true
-            predefinedFuns += this
-        }
+        predefinedFuns += this
         label
     }
     def instructions(using CodeGenerator.PredefinedFuns): ListBuffer[Instruction]
 }
 
-sealed abstract class PredefinedRead(val name: String, specifier: String) extends PredefinedFun {
+sealed trait PredefinedRead(val name: String, specifier: String) extends PredefinedFun {
     val ctx = StringLabelCtx(name)
     val specifierLabel = StrLabel(specifier)(ctx)
 
     def instructions(using CodeGenerator.PredefinedFuns) =
         ctx.generateLiterals() ++ ListBuffer(
           DefLabel(label),
-          StorePair(X0, LR, MemPre(SP, Imm(-16))),
-          Move(X1, SP),
-          Address(X0, specifierLabel),
+          Push(LR, retReg),
+          Move(argRegs(1), SP),
+          Address(retReg, specifierLabel),
           Call(GlobalLabel.scanf),
-          LoadPair(X0, LR, MemPost(SP, Imm(16))),
+          Pop(LR, retReg),
           Return
         )
 }
@@ -35,20 +31,20 @@ sealed abstract class PredefinedRead(val name: String, specifier: String) extend
 case object ReadInt extends PredefinedRead("readi", "%d")
 case object ReadChar extends PredefinedRead("readc", " %c")
 
-sealed abstract class PredefinedPrint(val name: String, specifier: String) extends PredefinedFun {
+sealed trait PredefinedPrint(val name: String, specifier: String) extends PredefinedFun {
     val ctx = StringLabelCtx(name)
     val specifierLabel = StrLabel(specifier)(ctx)
 
     def instructions(using CodeGenerator.PredefinedFuns) =
         ctx.generateLiterals() ++ ListBuffer(
           DefLabel(label),
-          StorePair(LR, XZR, MemPre(SP, Imm(-16))),
-          Move(X1, X0),
-          Address(X0, specifierLabel),
+          Push(LR, XZR),
+          Move(argRegs(1), retReg),
+          Address(retReg, specifierLabel),
           Call(GlobalLabel.printf),
-          Move(X0, Imm(0)),
+          Move(retReg, Imm(0)),
           Call(GlobalLabel.fflush),
-          LoadPair(LR, XZR, MemPost(SP, Imm(16))),
+          Pop(LR, XZR),
           Return
         )
 }
@@ -59,20 +55,52 @@ case object PrintPointer extends PredefinedPrint("printp", "%p")
 case object PrintString extends PredefinedFun {
     val name = "prints"
     val ctx = StringLabelCtx(name)
-    val specifier = "%*.s"
+    val specifier = "%.*s"
     val specifierLabel = StrLabel(specifier)(ctx)
 
     def instructions(using CodeGenerator.PredefinedFuns) =
         ctx.generateLiterals() ++ ListBuffer(
           DefLabel(label),
           StorePair(LR, XZR, MemPre(SP, Imm(-16))),
-          Move(X2, X0),
-          LoadUnscaled(W1, Mem(X0, Imm(-4))),
-          Address(X0, specifierLabel),
-          Call(GlobalLabel.scanf),
-          Move(X0, Imm(0)),
+          Move(argRegs(2), retReg),
+          LoadUnscaled(argRegs(1).toW, Mem(retReg, Imm(-4))),
+          Address(retReg, specifierLabel),
+          Call(GlobalLabel.printf),
+          Move(retReg, Imm(0)),
           Call(GlobalLabel.fflush),
-          LoadPair(LR, XZR, MemPost(SP, Imm(16))),
+          Pop(LR, XZR),
+          Return
+        )
+}
+
+case object PrintBool extends PredefinedFun {
+    val name = "pritnb"
+    val ctx = StringLabelCtx(name)
+    given branchCtx: BranchCtx = new BranchCtx(this.label)
+    val falseStr = StrLabel("false")(ctx)
+    val trueStr = StrLabel("true")(ctx)
+    val specifier = "%.*s"
+    val specifierLabel = StrLabel(specifier)(ctx)
+    val falseBranch = BranchLabel()(branchCtx)
+    val trueBranch = BranchLabel()(branchCtx)
+
+    def instructions(using CodeGenerator.PredefinedFuns) =
+        ctx.generateLiterals() ++ ListBuffer(
+          DefLabel(label),
+          Push(LR, XZR),
+          Cmp(retReg, Imm(0)),
+          Branch(trueBranch, Cond.NE),
+          Address(argRegs(2), falseStr),
+          Branch(falseBranch),
+          DefLabel(trueBranch),
+          Address(argRegs(2), trueStr),
+          DefLabel(falseBranch),
+          LoadUnscaled(argRegs(1).toW, Mem(argRegs(2), Imm(-4))),
+          Address(retReg, specifierLabel),
+          Call(GlobalLabel.printf),
+          Move(retReg, Imm(0)),
+          Call(GlobalLabel.fflush),
+          Pop(LR, XZR),
           Return
         )
 }
@@ -86,13 +114,13 @@ case object Println extends PredefinedFun {
     def instructions(using CodeGenerator.PredefinedFuns) =
         ctx.generateLiterals() ++ ListBuffer(
           DefLabel(label),
-          StorePair(LR, XZR, MemPre(SP, Imm(-16))),
-          Move(X1, SP),
-          Address(X0, strLabel),
+          Push(LR, XZR),
+          Move(argRegs(1), SP),
+          Address(retReg, strLabel),
           Call(GlobalLabel.puts),
-          Move(X0, Imm(0)),
+          Move(retReg, Imm(0)),
           Call(GlobalLabel.fflush),
-          LoadPair(LR, XZR, MemPost(SP, Imm(16))),
+          Pop(LR, XZR),
           Return
         )
 }
@@ -101,10 +129,10 @@ case object Malloc extends PredefinedFun {
     val name = "malloc"
     def instructions(using CodeGenerator.PredefinedFuns) = ListBuffer(
       DefLabel(label),
-      StorePair(LR, XZR, MemPre(SP, Imm(-16))),
+      Push(LR, XZR),
       Call(GlobalLabel.malloc),
-      CmpBranchZero(X0, OutOfMemoryError.label),
-      LoadPair(LR, XZR, MemPost(SP, Imm(16))),
+      CmpBranchZero(retReg, OutOfMemoryError.label),
+      Pop(LR, XZR),
       Return
     )
 }
@@ -113,24 +141,24 @@ case object FreePair extends PredefinedFun {
     val name = "freepair"
     def instructions(using CodeGenerator.PredefinedFuns) = ListBuffer(
       DefLabel(label),
-      StorePair(LR, XZR, MemPre(SP, Imm(-16))),
-      CmpBranchZero(X0, NullError.label),
+      Push(LR, XZR),
+      CmpBranchZero(retReg, NullError.label),
       Call(GlobalLabel.free),
-      LoadPair(LR, XZR, MemPost(SP, Imm(16))),
+      Pop(LR, XZR),
       Return
     )
 }
 
-sealed abstract class PredefinedError(val name: String, msg: String) extends PredefinedFun {
+sealed trait PredefinedError(val name: String, msg: String) extends PredefinedFun {
     val ctx = StringLabelCtx(name)
     val msgLabel = StrLabel(s"fatal error: $msg\n")(ctx)
 
     def instructions(using CodeGenerator.PredefinedFuns) =
         ctx.generateLiterals() ++ ListBuffer(
           DefLabel(label),
-          Address(X0, msgLabel),
+          Address(retReg, msgLabel),
           Call(PrintString.label),
-          Move(X0, Imm(-1)),
+          Move(retReg, Imm(-1)),
           Call(GlobalLabel.exit)
         )
 

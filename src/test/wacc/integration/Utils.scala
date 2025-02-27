@@ -96,7 +96,7 @@ def getFileIO(filename: String): (List[String], String, Int) = {
     }
     source.close()
 
-    (inputs, output.mkString("\n"), exitCode)
+    (inputs, output.init.mkString("\n"), exitCode)
 }
 
 object CrossCompiler {

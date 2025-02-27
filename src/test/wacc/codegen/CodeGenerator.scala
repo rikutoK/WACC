@@ -38,7 +38,7 @@ class CodeGenTest extends AnyFunSpec {
         val result = codeGenerator.generateAssembly(waccCode)
 
         // expect is just the assembly associated to the test, not the entire program assembly
-        val expect = ListBuffer(Load(X9, Mem(FP, Imm(-4))))
+        val expect = ListBuffer(Load(XReg(9), Mem(FP, Imm(-4))))
 
         print(result)
 
@@ -62,9 +62,9 @@ class CodeGenTest extends AnyFunSpec {
 
         // expect is just the assembly associated to the test, not the entire program assembly
         val expect = ListBuffer(
-          Cmp(X9, XZR),
+          Cmp(XReg(9), XZR),
           // TODO Branch(NullError.label, Cond.EQ),
-          Load(X9, Mem(X9, Imm(0)))
+          Load(XReg(9), Mem(XReg(9), Imm(0)))
         )
 
         print(result)
@@ -95,24 +95,24 @@ class CodeGenTest extends AnyFunSpec {
         // println("wacc code written")
 
         val arrayBoundsInstrs = ListBuffer(
-          Pop(X9),
-          Cmp(X10, Imm(0)),
-          // If index < 0 bounds move index to X1 for function call
-          CondSelect(X1, X10, X1, Cond.LT),
+          Pop(XReg(9)),
+          Cmp(XReg(10), Imm(0)),
+          // If index < 0 bounds move index to XReg(1 for function call
+          CondSelect(XReg(1), XReg(10), XReg(1), Cond.LT),
           // TODO Branch(OutOfBoundsError.getLabel, Cond.LT),
-          Load(W11, Mem(X9)), // Load array size to W11
-          Cmp(X10, X11),
-          // If index >= size move index to X1 for function call
-          CondSelect(X1, X10, X1, Cond.GT),
+          Load(WReg(11), Mem(XReg(9))), // Load array size to W11
+          Cmp(XReg(10), XReg(11)),
+          // If index >= size move index to XReg(1 for function call
+          CondSelect(XReg(1), XReg(10), XReg(1), Cond.GT),
           // TODO Branch(OutOfBoundsError.getLabel, Cond.GT),
           // Move 4 bytes to account for size
-          Add(X9, X9, Imm(IntST.size)),
-          // X9 = X9 + X10 * size of type
+          Add(XReg(9), XReg(9), Imm(IntST.size)),
+          // XReg(9 = XReg(9 + XReg(10 * size of type
           Add(
-            X9,
-            X9,
+            XReg(9),
+            XReg(9),
             ShiftedReg(
-              X10,
+              XReg(10),
               Shift.LSL,
               Imm(Integer.numberOfTrailingZeros(IntST.size))
             )
@@ -125,9 +125,9 @@ class CodeGenTest extends AnyFunSpec {
 
         // expect is just the assembly associated to the test, not the entire program assembly
         val expect = ListBuffer(
-          LoadUnscaled(X9, Mem(FP, Imm(-8))),
-          Move(X10, Imm(0))
-        ) ++ arrayBoundsInstrs ++ ListBuffer(Move(X9, X9))
+          LoadUnscaled(XReg(9), Mem(FP, Imm(-8))),
+          Move(XReg(10), Imm(0))
+        ) ++ arrayBoundsInstrs ++ ListBuffer(Move(XReg(9), XReg(9)))
 
         print(result)
 

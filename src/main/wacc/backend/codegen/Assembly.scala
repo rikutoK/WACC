@@ -19,6 +19,9 @@ private class IntRepresentable(val value: Int) extends Representable {
 
 private class StringRepresentable(val value: String) extends Representable {
     def repr(): String = s"\"$value\""
+        .replace("\n", "\\n")
+        .replace("\t", "\\t")
+        .replace("\b", "\\b")
 }
 
 // Memory access modes pre-index, post-index and offset
@@ -32,8 +35,13 @@ sealed trait Operand extends Representable
 sealed trait RegOrMem extends Representable
 
 sealed trait Reg extends RegOrMem with Operand {
+    protected val id: Int
+    def toX: XReg = XReg(id)
+    def toW: WReg = WReg(id)
     val size: Int
-    def repr(): String = this.toString().toLowerCase()
+}
+object Reg {
+    val numOfRegs: Int = 32
 }
 
 case class Imm(imm: Int) extends Operand {
@@ -123,7 +131,7 @@ case class StringData(data: String) extends Instruction(".asciz")
 
 case class Address(dst: Reg, label: Label) extends Instruction("adr")
 
-case class AdressPage(dst: Reg, label: Label) extends Instruction("adrp")
+case class AddressPage(dst: Reg, label: Label) extends Instruction("adrp")
 
 case object Return extends Instruction("ret")
 
@@ -169,8 +177,8 @@ object LoadSafe {
             else if (imm.fitsInSigned(9))
                 ListBuffer(LoadUnscaled(dst, src))
             else
-                Move.moveImmediate(imm, X8) ++
-                    ListBuffer(Load(dst, Mem(X8)))
+                Move.moveImmediate(imm, tempReg) ++
+                    ListBuffer(Load(dst, Mem(tempReg)))
     }
 }
 
@@ -188,14 +196,18 @@ object StoreSafe {
             else if (imm.fitsInSigned(9))
                 ListBuffer(StoreUnscaled(src, dst))
             else
-                Move.moveImmediate(imm, X8) ++
-                    ListBuffer(Store(src, Mem(X8)))
+                ListBuffer(Push(tempReg)) ++
+                    Move.moveImmediate(imm, tempReg) ++
+                    ListBuffer(
+                      Store(src, Mem(tempReg)),
+                      Pop(tempReg)
+                    )
     }
 }
 
 object Push {
-    def apply(reg: Reg): StorePair = StorePair(reg, XZR, MemPre(SP, Imm(16)))
-    def apply(reg1: Reg, reg2: Reg): StorePair = StorePair(reg1, reg2, MemPre(SP, Imm(16)))
+    def apply(reg: Reg): StorePair = StorePair(reg, XZR, MemPre(SP, Imm(-16)))
+    def apply(reg1: Reg, reg2: Reg): StorePair = StorePair(reg1, reg2, MemPre(SP, Imm(-16)))
 }
 
 object Pop {
@@ -353,7 +365,8 @@ sealed trait FunLabel extends Branchable
 case class BranchLabel private (name: String) extends Branchable
 object BranchLabel {
     def apply()(implicit ctx: BranchCtx): BranchLabel = {
-        val label = BranchLabel(s".L${ctx.counter}")
+        val scopeStr = if ctx.scope == GlobalLabel.main then "" else ctx.scope.name
+        val label = BranchLabel(s".L$scopeStr${ctx.counter}")
         ctx.counter += 1
         label
     }
@@ -361,7 +374,7 @@ object BranchLabel {
 
 case class LocalLabel private (name: String) extends FunLabel
 object LocalLabel {
-    def apply(name: String): LocalLabel = LocalLabel(s"wacc_$name")
+    def apply(name: String): LocalLabel = new LocalLabel(s"wacc_$name")
 }
 
 case class StrLabel private (name: String) extends Label
@@ -384,107 +397,76 @@ object GlobalLabel {
 
 case class PredefinedLabel private (name: String) extends FunLabel
 object PredefinedLabel {
-    def apply(name: String): PredefinedLabel = PredefinedLabel(s"_$name")
+    def apply(name: String): PredefinedLabel = new PredefinedLabel(s"_$name")
 }
 
-sealed trait Reg64 extends Reg {
+sealed trait XReg extends Reg {
     val size = 8
+    def repr(): String = s"X$id"
+}
+object XReg {
+    private val registers: Array[XReg] =
+        (0 until Reg.numOfRegs - 1)
+            .map(n =>
+                new XReg {
+                    protected val id: Int = n
+                }
+            )
+            .toArray
+    def apply(id: Int) = registers(id)
 }
 
-// argument - caller
-case object X0 extends Reg64
-case object X1 extends Reg64
-case object X2 extends Reg64
-case object X3 extends Reg64
-case object X4 extends Reg64
-case object X5 extends Reg64
-case object X6 extends Reg64
-case object X7 extends Reg64
-
-// indirect result - caller
-case object X8 extends Reg64 // xr
-
-// general purpose - caller
-case object X9 extends Reg64
-case object X10 extends Reg64
-case object X11 extends Reg64
-case object X12 extends Reg64
-case object X13 extends Reg64
-case object X14 extends Reg64
-case object X15 extends Reg64
-
-// "inter-procedural scratch" - special
-case object X16 extends Reg64 // ip0
-case object X17 extends Reg64 // ip1
-
-// platform register - special
-case object X18 extends Reg64 // pr
-
-// general purpose - callee
-case object X19 extends Reg64
-case object X20 extends Reg64
-case object X21 extends Reg64
-case object X22 extends Reg64
-case object X23 extends Reg64
-case object X24 extends Reg64
-case object X25 extends Reg64
-case object X26 extends Reg64
-case object X27 extends Reg64
-case object X28 extends Reg64
-
-// frame/base pointer - special
-case object FP extends Reg64
-
-// link register - special
-case object LR extends Reg64
-
-// stack pointer - special
-case object SP extends Reg64
-
-// zero register
-case object XZR extends Reg64
-
-sealed trait Reg32 extends Reg {
+sealed trait WReg extends Reg {
     val size = 4
+    def repr(): String = s"W$id"
+}
+object WReg {
+    private val registers: Array[WReg] =
+        (0 until Reg.numOfRegs - 1)
+            .map(n =>
+                new WReg {
+                    protected val id: Int = n
+                }
+            )
+            .toArray
+    def apply(id: Int) = registers(id)
 }
 
-// argument - caller
-case object W0 extends Reg32
-case object W1 extends Reg32
-case object W2 extends Reg32
-case object W3 extends Reg32
-case object W4 extends Reg32
-case object W5 extends Reg32
-case object W6 extends Reg32
-case object W7 extends Reg32
+case object XZR extends XReg {
+    protected val id: Int = Reg.numOfRegs
+    override def repr(): String = "XZR"
+}
 
-// indirect result - caller
-case object W8 extends Reg32 // xr
+case object WZR extends WReg {
+    protected val id: Int = Reg.numOfRegs
+    override def repr(): String = "WZR"
+}
 
-// general purpose - caller
-case object W9 extends Reg32
-case object W10 extends Reg32
-case object W11 extends Reg32
-case object W12 extends Reg32
-case object W13 extends Reg32
-case object W14 extends Reg32
-case object W15 extends Reg32
+val retReg: Reg = XReg(0)
+val tempReg: Reg = XReg(8)
+val calcReg1: Reg = XReg(9)
+val calcReg2: Reg = XReg(10)
+val ip0: Reg = XReg(16)
+val ip1: Reg = XReg(17)
+val pr: Reg = XReg(18)
 
-// "inter-procedural scratch" - special
-case object W16 extends Reg32 // ip0
-case object W17 extends Reg32 // ip1
+case object FP extends XReg {
+    protected val id: Int = 29
+    override def repr(): String = "FP"
+}
 
-// platform register - special
-case object W18 extends Reg32 // pr
+case object LR extends XReg {
+    protected val id: Int = 30
+    override def repr(): String = "LR"
+}
 
-// general purpose - callee
-case object W19 extends Reg32
-case object W20 extends Reg32
-case object W21 extends Reg32
-case object W22 extends Reg32
-case object W23 extends Reg32
-case object W24 extends Reg32
-case object W25 extends Reg32
-case object W26 extends Reg32
-case object W27 extends Reg32
-case object W28 extends Reg32
+case object SP extends XReg {
+    protected val id: Int = Reg.numOfRegs - 1
+    override def repr(): String = "SP"
+}
+
+val argRegs: Array[Reg] = (0 to 7).map(XReg(_)).toArray
+
+val spAllign = 16
+def roundUpToAllign(n: Int, allign: Int): Int =
+    (n + (allign - 1)) & ~(allign - 1)
