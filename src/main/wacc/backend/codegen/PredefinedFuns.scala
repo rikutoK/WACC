@@ -161,8 +161,6 @@ sealed trait PredefinedError(val name: String, msg: String) extends PredefinedFu
           Move(retReg, Imm(-1)),
           Call(GlobalLabel.exit)
         )
-
-    def getLabel(using CodeGenerator.PredefinedFuns): PredefinedLabel = label
 }
 
 case object OutOfMemoryError extends PredefinedError("outOfMemoryError", "out of memory")
