@@ -322,12 +322,34 @@ object CodeGenerator {
               codegen.Add(targetReg, targetReg, Lower12Bits(label))
             )
         }
-        case semantics.NullPair(t)                     => ListBuffer()
-        case semantics.Id(v, _type)                    => ListBuffer()
-        case semantics.ArrayElem(ref, indecies, _type) => ListBuffer()
-        case expr: semantics.UnOpApp                   => generateFromUnOpApp(expr, targetReg)
-        case expr: semantics.BinOpApp                  => generateFromBinOpApp(expr, targetReg)
+        case semantics.NullPair(t)                          => ListBuffer(Move(targetReg, XZR))
+        case semantics.Id(v, _type)                         => generateFromId(v, targetReg)
+        case semantics.ArrayElem(Id(v, _), indecies, _type) => generateFromArrIx(v, indecies, _type, targetReg)
+        case expr: semantics.UnOpApp                        => generateFromUnOpApp(expr, targetReg)
+        case expr: semantics.BinOpApp                       => generateFromBinOpApp(expr, targetReg)
     }
+
+    private def generateFromArrIx(v: String, i: List[Expr], t: SemType, targetReg: Reg)(implicit
+        varToMem: VarMemMap,
+        regCtx: RegisterCtx,
+        strLabelCtx: StringLabelCtx,
+        predefinedFuns: PredefinedFuns,
+        branchCtx: BranchCtx
+    ): ListBuffer[Instruction] = {
+        generateFromId(v, targetReg)
+    }
+
+
+    private def generateFromId(v: String, targetReg: Reg)(implicit
+        varToMem: VarMemMap,
+        regCtx: RegisterCtx,
+        strLabelCtx: StringLabelCtx,
+        predefinedFuns: PredefinedFuns,
+        branchCtx: BranchCtx
+    ): ListBuffer[Instruction] = varToMem(v) match {
+                case x: Reg => ListBuffer(Move(targetReg, x))
+                case x: Mem => LoadSafe(targetReg, x)
+            }
 
     private def generateFromLValue(lvalue: semantics.LValue, targetReg: Reg)(implicit
         varToMem: VarMemMap,
