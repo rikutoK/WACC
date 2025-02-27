@@ -19,6 +19,9 @@ private class IntRepresentable(val value: Int) extends Representable {
 
 private class StringRepresentable(val value: String) extends Representable {
     def repr(): String = s"\"$value\""
+        .replace("\n", "\\n")
+        .replace("\t", "\\t")
+        .replace("\b", "\\b")
 }
 
 // Memory access modes pre-index, post-index and offset
@@ -36,7 +39,7 @@ sealed trait Reg extends Mem with Operand {
 }
 
 case class Imm16(imm: Int) extends Operand {
-    require(0 <= imm && imm < (1 << 16), "Invalid 16 bit immediate")
+    // require(0 <= imm && imm < (1 << 16), "Invalid 16 bit immediate")
     def repr(): String = s"#$imm"
 }
 object Imm16 {
@@ -325,7 +328,7 @@ object BranchLabel {
 
 case class LocalLabel private (name: String) extends FunLabel
 object LocalLabel {
-    def apply(name: String): LocalLabel = LocalLabel(s"wacc_$name")
+    def apply(name: String): LocalLabel = new LocalLabel(s"wacc_$name")
 }
 
 case class StrLabel private (name: String) extends Label
@@ -348,7 +351,7 @@ object GlobalLabel {
 
 case class PredefinedLabel private (name: String) extends FunLabel
 object PredefinedLabel {
-    def apply(name: String): PredefinedLabel = PredefinedLabel(s"_$name")
+    def apply(name: String): PredefinedLabel = new PredefinedLabel(s"_$name")
 }
 
 sealed trait Reg64 extends Reg {

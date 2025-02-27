@@ -4,19 +4,15 @@ import scala.collection.mutable.ListBuffer
 
 sealed trait PredefinedFun {
     val name: String
-    protected val label: PredefinedLabel = PredefinedLabel(name)
-    private var isDeclared: Boolean = false
+    protected lazy val label: PredefinedLabel = PredefinedLabel(name)
     def label(using predefinedFuns: CodeGenerator.PredefinedFuns): PredefinedLabel = {
-        if (!isDeclared) {
-            isDeclared = true
-            predefinedFuns += this
-        }
+        predefinedFuns += this
         label
     }
     def instructions(using CodeGenerator.PredefinedFuns): ListBuffer[Instruction]
 }
 
-sealed abstract class PredefinedRead(val name: String, specifier: String) extends PredefinedFun {
+sealed trait PredefinedRead(val name: String, specifier: String) extends PredefinedFun {
     val ctx = StringLabelCtx(name)
     val specifierLabel = StrLabel(specifier)(ctx)
 
@@ -35,7 +31,7 @@ sealed abstract class PredefinedRead(val name: String, specifier: String) extend
 case object ReadInt extends PredefinedRead("readi", "%d")
 case object ReadChar extends PredefinedRead("readc", " %c")
 
-sealed abstract class PredefinedPrint(val name: String, specifier: String) extends PredefinedFun {
+sealed trait PredefinedPrint(val name: String, specifier: String) extends PredefinedFun {
     val ctx = StringLabelCtx(name)
     val specifierLabel = StrLabel(specifier)(ctx)
 
@@ -59,7 +55,7 @@ case object PrintPointer extends PredefinedPrint("printp", "%p")
 case object PrintString extends PredefinedFun {
     val name = "prints"
     val ctx = StringLabelCtx(name)
-    val specifier = "%*.s"
+    val specifier = "%.*s"
     val specifierLabel = StrLabel(specifier)(ctx)
 
     def instructions(using CodeGenerator.PredefinedFuns) =
@@ -69,7 +65,7 @@ case object PrintString extends PredefinedFun {
           Move(X2, X0),
           LoadUnscaled(W1, MemRead(X0, Imm16(-4))),
           Address(X0, specifierLabel),
-          Call(GlobalLabel.scanf),
+          Call(GlobalLabel.printf),
           Move(X0, Imm16(0)),
           Call(GlobalLabel.fflush),
           LoadPair(LR, XZR, MemPost(SP, Imm16(16))),
@@ -121,7 +117,7 @@ case object FreePair extends PredefinedFun {
     )
 }
 
-sealed abstract class PredefinedError(val name: String, msg: String) extends PredefinedFun {
+sealed trait PredefinedError(val name: String, msg: String) extends PredefinedFun {
     val ctx = StringLabelCtx(name)
     val msgLabel = StrLabel(s"fatal error: $msg\n")(ctx)
 
