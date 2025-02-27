@@ -316,11 +316,18 @@ object CodeGenerator {
               codegen.Add(targetReg, targetReg, Lower12Bits(label))
             )
         }
-        case semantics.NullPair(t)                     => ListBuffer()
-        case semantics.Id(v, _type)                    => ListBuffer()
-        case semantics.ArrayElem(ref, indecies, _type) => ListBuffer()
-        case expr: semantics.UnOpApp                   => generateFromUnOpApp(expr, targetReg)
-        case expr: semantics.BinOpApp                  => generateFromBinOpApp(expr, targetReg)
+        case semantics.NullPair(_) => ListBuffer(Move(targetReg, XZR))
+        case semantics.Id(v, semType) =>
+            varToMem(v) match {
+                case reg: Reg => ListBuffer(Move(targetReg, reg)) // TODO adjust with size
+                case mem: Mem => ListBuffer(Load(targetReg, mem)) // TODO adjust with size
+            }
+        case arr: semantics.ArrayElem =>
+            generateFromLValue(arr, targetReg) ++ ListBuffer(
+              Load(targetReg, Mem(targetReg))
+            ) // TODO adjust with size
+        case expr: semantics.UnOpApp  => generateFromUnOpApp(expr, targetReg)
+        case expr: semantics.BinOpApp => generateFromBinOpApp(expr, targetReg)
     }
 
     private def generateFromLValue(lvalue: semantics.LValue, targetReg: Reg)(implicit
@@ -334,8 +341,11 @@ object CodeGenerator {
             varToMem: VarMemMap
         ): ListBuffer[Instruction] =
             ListBuffer(varToMem(arg) match {
-                case x: Mem => Load(targetReg, x)
-                case x: Reg => throw new MatchError("Unmatched case in idGenerate")
+                case Mem(reg, None) => Move(targetReg, reg)
+                case Mem(reg, Some(offset: Imm)) =>
+                    codegen.Add(targetReg, reg, offset) // TODO safe add
+                case Mem(reg, Some(offset: Reg)) => codegen.Add(targetReg, reg, offset)
+                case _ => throw new MatchError("Unmatched case in idGenerate")
             })
 
         def arrayElemGenerate(arrayElem: ArrayElem): ListBuffer[Instruction] = {
@@ -415,7 +425,7 @@ object CodeGenerator {
                   // Null pointer dereference check
                   Cmp(reg, XZR),
                   Branch(NullError.label, Cond.EQ),
-                  Load(targetReg, Mem(reg, Imm(pairElem.offset)))
+                  codegen.Add(targetReg, reg, Imm(pairElem.offset))
                 )
 
             varStoredInReg(pairElem) match {
