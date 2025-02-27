@@ -36,13 +36,13 @@ class StringLabelCtx(val scope: String = "") extends mutable.Map[String, StrLabe
 
     def generateLiterals(): ListBuffer[Instruction] = {
         ListBuffer.from(this.flatMap { case (str, label) =>
-            ListBuffer(Word(str.size), DefLabel(label))
+            ListBuffer(Word(str.size), DefLabel(label), StringData(str))
         }) ++
             ListBuffer(Align(4))
     }
 }
 
-class BranchCtx(var counter: Int = 0)
+class BranchCtx(val scope: FunLabel, var counter: Int = 0)
 
 object CodeGenerator {
     type VarMemMap = mutable.Map[String, RegOrMem]
@@ -51,7 +51,7 @@ object CodeGenerator {
     def generateAssembly(ast: Program): List[Instruction] = {
         implicit val strLabelCtx: StringLabelCtx = StringLabelCtx()
         implicit val predefinedFuns: PredefinedFuns = mutable.Set()
-        implicit val branchCtx: BranchCtx = BranchCtx()
+        implicit val branchCtx: BranchCtx = BranchCtx(GlobalLabel.main)
 
         // Generate functions
         val funAsm = ast.fs.flatMap(generateFromFun)
@@ -78,9 +78,10 @@ object CodeGenerator {
         val mainAsm = generateFromStmts(ast.main)
 
         // Assemble everything together
-        val predefinedAsm = predefinedFuns.map(_.instructions).flatten
+        val predefinedAsm = ListBuffer.from(predefinedFuns).flatMap(_.instructions)
+
         (ListBuffer(Data) ++ strLabelCtx
-            .generateLiterals() ++ prologue ++ mainAsm ++ funAsm ++ predefinedAsm ++ epilogue).toList
+            .generateLiterals() ++ prologue ++ mainAsm ++ epilogue ++ funAsm ++ predefinedAsm).toList
     }
 
     extension (semType: SemType) {
@@ -211,6 +212,7 @@ object CodeGenerator {
             val fun: PredefinedFun = (expr.semType: @unchecked) match {
                 case IntST      => PrintInt
                 case CharST     => PrintChar
+                case BoolST     => PrintBool
                 case StringST   => PrintString
                 case _: PairST  => PrintPointer
                 case _: ArrayST => PrintPointer
