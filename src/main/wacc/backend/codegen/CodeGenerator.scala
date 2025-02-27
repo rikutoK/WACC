@@ -238,14 +238,14 @@ object CodeGenerator {
 
         def ifStmtGenerate(cond: Expr, thenB: Stmts, elseB: Stmts): ListBuffer[Instruction] = {
             val elseBranch = BranchLabel()
-            val contBranch = BranchLabel()
+            val condBranch = BranchLabel()
 
             return generateFromExpr(cond, calcReg1) ++ ListBuffer(
               Cmp(XZR, calcReg1),
               Branch(elseBranch, Cond.EQ)
             )
-                ++ generateFromStmts(thenB) ++ ListBuffer(Branch(contBranch), DefLabel(elseBranch))
-                ++ generateFromStmts(elseB) ++ ListBuffer(DefLabel(contBranch))
+                ++ generateFromStmts(thenB) ++ ListBuffer(Branch(condBranch), DefLabel(elseBranch))
+                ++ generateFromStmts(elseB) ++ ListBuffer(DefLabel(condBranch))
         }
 
         def whileStmtGenerate(cond: Expr, body: Stmts): ListBuffer[Instruction] = {
