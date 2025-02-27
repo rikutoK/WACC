@@ -47,7 +47,7 @@ def get_compilation_result(filename: String): (Option[String], Int) = {
                         CodeGenerator
                             .generateAssembly(correctProgram)
                             .map(_.format())
-                            .mkString("\n")
+                            .mkString
                       ),
                       SuccessCode
                     )
