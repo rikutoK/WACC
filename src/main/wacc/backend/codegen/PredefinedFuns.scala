@@ -23,11 +23,11 @@ sealed abstract class PredefinedRead(val name: String, specifier: String) extend
     def instructions(using CodeGenerator.PredefinedFuns) =
         ctx.generateLiterals() ++ ListBuffer(
           DefLabel(label),
-          StorePair(X0, LR, MemPre(SP, Imm(-16))),
-          Move(X1, SP),
-          Address(X0, specifierLabel),
+          StorePair(retReg, LR, MemPre(SP, Imm(-16))),
+          Move(argRegs(1), SP),
+          Address(retReg, specifierLabel),
           Call(GlobalLabel.scanf),
-          LoadPair(X0, LR, MemPost(SP, Imm(16))),
+          LoadPair(retReg, LR, MemPost(SP, Imm(16))),
           Return
         )
 }
@@ -43,10 +43,10 @@ sealed abstract class PredefinedPrint(val name: String, specifier: String) exten
         ctx.generateLiterals() ++ ListBuffer(
           DefLabel(label),
           StorePair(LR, XZR, MemPre(SP, Imm(-16))),
-          Move(X1, X0),
-          Address(X0, specifierLabel),
+          Move(argRegs(1), retReg),
+          Address(retReg, specifierLabel),
           Call(GlobalLabel.printf),
-          Move(X0, Imm(0)),
+          Move(retReg, Imm(0)),
           Call(GlobalLabel.fflush),
           LoadPair(LR, XZR, MemPost(SP, Imm(16))),
           Return
@@ -66,11 +66,11 @@ case object PrintString extends PredefinedFun {
         ctx.generateLiterals() ++ ListBuffer(
           DefLabel(label),
           StorePair(LR, XZR, MemPre(SP, Imm(-16))),
-          Move(X2, X0),
-          LoadUnscaled(W1, Mem(X0, Imm(-4))),
-          Address(X0, specifierLabel),
+          Move(argRegs(2), retReg),
+          LoadUnscaled(argRegs(1).toW, Mem(retReg, Imm(-4))),
+          Address(retReg, specifierLabel),
           Call(GlobalLabel.scanf),
-          Move(X0, Imm(0)),
+          Move(retReg, Imm(0)),
           Call(GlobalLabel.fflush),
           LoadPair(LR, XZR, MemPost(SP, Imm(16))),
           Return
@@ -87,10 +87,10 @@ case object Println extends PredefinedFun {
         ctx.generateLiterals() ++ ListBuffer(
           DefLabel(label),
           StorePair(LR, XZR, MemPre(SP, Imm(-16))),
-          Move(X1, SP),
-          Address(X0, strLabel),
+          Move(argRegs(1), SP),
+          Address(retReg, strLabel),
           Call(GlobalLabel.puts),
-          Move(X0, Imm(0)),
+          Move(retReg, Imm(0)),
           Call(GlobalLabel.fflush),
           LoadPair(LR, XZR, MemPost(SP, Imm(16))),
           Return
@@ -103,7 +103,7 @@ case object Malloc extends PredefinedFun {
       DefLabel(label),
       StorePair(LR, XZR, MemPre(SP, Imm(-16))),
       Call(GlobalLabel.malloc),
-      CmpBranchZero(X0, OutOfMemoryError.label),
+      CmpBranchZero(retReg, OutOfMemoryError.label),
       LoadPair(LR, XZR, MemPost(SP, Imm(16))),
       Return
     )
@@ -114,7 +114,7 @@ case object FreePair extends PredefinedFun {
     def instructions(using CodeGenerator.PredefinedFuns) = ListBuffer(
       DefLabel(label),
       StorePair(LR, XZR, MemPre(SP, Imm(-16))),
-      CmpBranchZero(X0, NullError.label),
+      CmpBranchZero(retReg, NullError.label),
       Call(GlobalLabel.free),
       LoadPair(LR, XZR, MemPost(SP, Imm(16))),
       Return
@@ -128,9 +128,9 @@ sealed abstract class PredefinedError(val name: String, msg: String) extends Pre
     def instructions(using CodeGenerator.PredefinedFuns) =
         ctx.generateLiterals() ++ ListBuffer(
           DefLabel(label),
-          Address(X0, msgLabel),
+          Address(retReg, msgLabel),
           Call(PrintString.label),
-          Move(X0, Imm(-1)),
+          Move(retReg, Imm(-1)),
           Call(GlobalLabel.exit)
         )
 }

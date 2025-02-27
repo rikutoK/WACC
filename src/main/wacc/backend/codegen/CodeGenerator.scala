@@ -309,7 +309,7 @@ object CodeGenerator {
             val label = StrLabel(v)
             // Get the page bytes of the label and add the offset of the address
             ListBuffer(
-              AdressPage(targetReg, label),
+              AddressPage(targetReg, label),
               codegen.Add(targetReg, targetReg, Lower12Bits(label))
             )
         }
@@ -468,7 +468,7 @@ object CodeGenerator {
         }
 
         def pairLiteralGenerate(literal: PairL): ListBuffer[Instruction] = {
-            // Pre: Memory location of pair already stored in X0 and assuming X0 doesn't get modified
+            // Pre: Memory location of pair already stored in retReg and assuming retReg doesn't get modified
             def storeExprToMem(expr: Expr, isFst: Boolean): ListBuffer[Instruction] =
                 generateFromExpr(expr, calcReg1) ++ ListBuffer(Store(calcReg1, Mem(retReg, Imm(if (isFst) 0 else 8))))
 

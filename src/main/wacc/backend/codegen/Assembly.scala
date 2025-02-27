@@ -128,7 +128,7 @@ case class StringData(data: String) extends Instruction(".asciz")
 
 case class Address(dst: Reg, label: Label) extends Instruction("adr")
 
-case class AdressPage(dst: Reg, label: Label) extends Instruction("adrp")
+case class AddressPage(dst: Reg, label: Label) extends Instruction("adrp")
 
 case object Return extends Instruction("ret")
 
@@ -421,25 +421,37 @@ object WReg {
 }
 
 case object XZR extends XReg {
-    protected val id: Int = Reg.numOfRegs - 1
+    protected val id: Int = Reg.numOfRegs
     override def repr(): String = "XZR"
 }
 
 case object WZR extends WReg {
-    protected val id: Int = Reg.numOfRegs - 1
+    protected val id: Int = Reg.numOfRegs
     override def repr(): String = "WZR"
 }
 
 val retReg:   Reg = XReg(0)
 val tempReg:  Reg = XReg(8)
-val calcReg1: Reg = XReg(9)
+val calcReg1: Reg = XReg(9) 
 val calcReg2: Reg = XReg(10)
 val ip0:      Reg = XReg(16)
 val ip1:      Reg = XReg(17)
 val pr:       Reg = XReg(18)
-val FP:       Reg = XReg(29)
-val LR:       Reg = XReg(30)
-val SP:       Reg = XReg(31)
+
+case object FP extends XReg {
+    protected val id: Int = 29
+    override def repr(): String = "FP"
+}
+
+case object LR extends XReg {
+    protected val id: Int = 30
+    override def repr(): String = "LR"
+}
+
+case object SP extends XReg {
+    protected val id: Int = Reg.numOfRegs - 1
+    override def repr(): String = "SP"
+}
 
 val argRegs: Array[Reg] = (0 to 7).map(XReg(_)).toArray
 
