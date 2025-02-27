@@ -19,11 +19,11 @@ sealed trait PredefinedRead(val name: String, specifier: String) extends Predefi
     def instructions(using CodeGenerator.PredefinedFuns) =
         ctx.generateLiterals() ++ ListBuffer(
           DefLabel(label),
-          Push(LR, XZR),
-          Move(X1, SP),
-          Address(X0, specifierLabel),
+          Push(LR, retReg),
+          Move(argRegs(1), SP),
+          Address(retReg, specifierLabel),
           Call(GlobalLabel.scanf),
-          Pop(LR, XZR),
+          Pop(LR, retReg),
           Return
         )
 }
@@ -39,10 +39,10 @@ sealed trait PredefinedPrint(val name: String, specifier: String) extends Predef
         ctx.generateLiterals() ++ ListBuffer(
           DefLabel(label),
           Push(LR, XZR),
-          Move(X1, X0),
-          Address(X0, specifierLabel),
+          Move(argRegs(1), retReg),
+          Address(retReg, specifierLabel),
           Call(GlobalLabel.printf),
-          Move(X0, Imm(0)),
+          Move(retReg, Imm(0)),
           Call(GlobalLabel.fflush),
           Pop(LR, XZR),
           Return
@@ -61,12 +61,12 @@ case object PrintString extends PredefinedFun {
     def instructions(using CodeGenerator.PredefinedFuns) =
         ctx.generateLiterals() ++ ListBuffer(
           DefLabel(label),
-          Push(LR, XZR),
-          Move(X2, X0),
-          LoadUnscaled(W1, Mem(X0, Imm(-4))),
-          Address(X0, specifierLabel),
+          StorePair(LR, XZR, MemPre(SP, Imm(-16))),
+          Move(argRegs(2), retReg),
+          LoadUnscaled(argRegs(1).toW, Mem(retReg, Imm(-4))),
+          Address(retReg, specifierLabel),
           Call(GlobalLabel.printf),
-          Move(X0, Imm(0)),
+          Move(retReg, Imm(0)),
           Call(GlobalLabel.fflush),
           Pop(LR, XZR),
           Return
@@ -88,17 +88,17 @@ case object PrintBool extends PredefinedFun {
         ctx.generateLiterals() ++ ListBuffer(
           DefLabel(label),
           Push(LR, XZR),
-          Cmp(X0, Imm(0)),
+          Cmp(retReg, Imm(0)),
           Branch(trueBranch, Cond.NE),
-          Address(X2, falseStr),
+          Address(argRegs(2), falseStr),
           Branch(falseBranch),
           DefLabel(trueBranch),
-          Address(X2, trueStr),
+          Address(argRegs(2), trueStr),
           DefLabel(falseBranch),
-          LoadUnscaled(W1, Mem(X2, Imm(-4))),
-          Address(X0, specifierLabel),
+          LoadUnscaled(argRegs(1).toW, Mem(argRegs(2), Imm(-4))),
+          Address(retReg, specifierLabel),
           Call(GlobalLabel.printf),
-          Move(X0, Imm(0)),
+          Move(retReg, Imm(0)),
           Call(GlobalLabel.fflush),
           Pop(LR, XZR),
           Return
@@ -115,10 +115,10 @@ case object Println extends PredefinedFun {
         ctx.generateLiterals() ++ ListBuffer(
           DefLabel(label),
           Push(LR, XZR),
-          Move(X1, SP),
-          Address(X0, strLabel),
+          Move(argRegs(1), SP),
+          Address(retReg, strLabel),
           Call(GlobalLabel.puts),
-          Move(X0, Imm(0)),
+          Move(retReg, Imm(0)),
           Call(GlobalLabel.fflush),
           Pop(LR, XZR),
           Return
@@ -131,7 +131,7 @@ case object Malloc extends PredefinedFun {
       DefLabel(label),
       Push(LR, XZR),
       Call(GlobalLabel.malloc),
-      CmpBranchZero(X0, OutOfMemoryError.label),
+      CmpBranchZero(retReg, OutOfMemoryError.label),
       Pop(LR, XZR),
       Return
     )
@@ -142,7 +142,7 @@ case object FreePair extends PredefinedFun {
     def instructions(using CodeGenerator.PredefinedFuns) = ListBuffer(
       DefLabel(label),
       Push(LR, XZR),
-      CmpBranchZero(X0, NullError.label),
+      CmpBranchZero(retReg, NullError.label),
       Call(GlobalLabel.free),
       Pop(LR, XZR),
       Return
@@ -156,9 +156,9 @@ sealed trait PredefinedError(val name: String, msg: String) extends PredefinedFu
     def instructions(using CodeGenerator.PredefinedFuns) =
         ctx.generateLiterals() ++ ListBuffer(
           DefLabel(label),
-          Address(X0, msgLabel),
+          Address(retReg, msgLabel),
           Call(PrintString.label),
-          Move(X0, Imm(-1)),
+          Move(retReg, Imm(-1)),
           Call(GlobalLabel.exit)
         )
 }
