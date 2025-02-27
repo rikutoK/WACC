@@ -341,9 +341,7 @@ object CodeGenerator {
         branchCtx: BranchCtx
     ): ListBuffer[Instruction] = {
 
-
-        def idGenerate(arg: String,
-            retReg: Reg)(implicit
+        def idGenerate(arg: String, retReg: Reg)(implicit
             varToMem: VarMemMap
         ): ListBuffer[Instruction] = {
 
@@ -351,7 +349,6 @@ object CodeGenerator {
             val location = varToMem(arg)
             // println("id generate " + arg + s" finished: $location")
 
-            
             ListBuffer(location match {
                 case x: Mem => Load(retReg, x)
                 // shouldn't ever reach Reg case because we handle it in assignment anyway
@@ -366,6 +363,9 @@ object CodeGenerator {
                 case mem: Mem => LoadSafe(X9, mem)
             }
 
+            println(s"array elem generating: $arrayElem")
+            println(arrBaseInstrs)
+
             // Pre: Array base pointer stored in X9 already
             @tailrec
             def arrayElemGenerateHelper(
@@ -375,8 +375,8 @@ object CodeGenerator {
                 (arrayElem: @unchecked) match {
                     case ArrayElem(_, Nil, elemType) => acc ++ ListBuffer(Move(retReg, X9))
                     case a @ ArrayElem(id, expr :: es, ArrayST(elemType)) => {
-                        val unfoldInstrs = generateFromExpr(expr, X10) ++
-                            ListBuffer(
+                        val unfoldInstrs = generateFromExpr(expr, X10)
+                            ++ ListBuffer(
                               Pop(X9),
                               Cmp(X10, Imm(0)),
                               // If index < 0 bounds move index to X1 for function call
@@ -428,7 +428,8 @@ object CodeGenerator {
 
             varStoredInReg(pairElem) match {
                 case Some(reg) => pairInstrs(reg)
-                case None      => generateFromLValue(extractLValue(pairElem), retReg) ++ pairInstrs(retReg)
+                case None =>
+                    generateFromLValue(extractLValue(pairElem), retReg) ++ pairInstrs(retReg)
             }
 
         }
@@ -521,7 +522,7 @@ object CodeGenerator {
 
             ListBuffer(
               Push(X0),
-              Move(X0, Imm(literal.semType.size)),
+              Move(X0, Imm(literal.semType.size))
               // TODO Call(Malloc.label)
             ) ++
                 storeExprToMem(literal.firstV) ++
