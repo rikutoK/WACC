@@ -200,9 +200,8 @@ object CodeGenerator {
                 case Some(reg) => ListBuffer(Move(reg, calcReg1))
                 case None =>
                     ListBuffer(Push(calcReg1)) ++ // Push the rvalue evaluated at X9
-                        generateFromLValue(target, calcReg1) ++ // Get lvalue's address
+                        generateFromLValue(target, calcReg2) ++ // Get lvalue's address
                         ListBuffer(
-                          Move(calcReg2, calcReg1),
                           Pop(calcReg1),
                           Store(calcReg1, Mem(calcReg2))
                         )
