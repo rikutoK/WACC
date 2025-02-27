@@ -161,8 +161,8 @@ case class StoreUnsigned(dst: Reg, src: MemOperand) extends Instruction("stur")
 case class StorePair(src1: Reg, src2: Reg, addr: MemOperand) extends Instruction("stp")
 
 object Push {
-    def apply(reg: Reg): StorePair = StorePair(reg, XZR, MemPre(SP, Imm16(16)))
-    def apply(reg1: Reg, reg2: Reg): StorePair = StorePair(reg1, reg2, MemPre(SP, Imm16(16)))
+    def apply(reg: Reg): StorePair = StorePair(reg, XZR, MemPre(SP, Imm16(-16)))
+    def apply(reg1: Reg, reg2: Reg): StorePair = StorePair(reg1, reg2, MemPre(SP, Imm16(-16)))
 }
 
 object Pop {
@@ -320,7 +320,8 @@ sealed trait FunLabel extends Branchable
 case class BranchLabel private (name: String) extends Branchable
 object BranchLabel {
     def apply()(implicit ctx: BranchCtx): BranchLabel = {
-        val label = BranchLabel(s".L${ctx.counter}")
+        val scopeStr = if ctx.scope == GlobalLabel.main then "" else ctx.scope.name
+        val label = BranchLabel(s".L$scopeStr${ctx.counter}")
         ctx.counter += 1
         label
     }

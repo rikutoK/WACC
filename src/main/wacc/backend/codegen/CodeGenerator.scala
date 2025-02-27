@@ -42,7 +42,7 @@ class StringLabelCtx(val scope: String = "") extends mutable.Map[String, StrLabe
     }
 }
 
-class BranchCtx(var counter: Int = 0)
+class BranchCtx(val scope: FunLabel, var counter: Int = 0)
 
 object CodeGenerator {
     type VarMemMap = mutable.Map[String, Mem]
@@ -51,7 +51,7 @@ object CodeGenerator {
     def generateAssembly(ast: Program): List[Instruction] = {
         implicit val strLabelCtx: StringLabelCtx = StringLabelCtx()
         implicit val predefinedFuns: PredefinedFuns = mutable.Set()
-        implicit val branchCtx: BranchCtx = BranchCtx()
+        implicit val branchCtx: BranchCtx = BranchCtx(GlobalLabel.main)
 
         // Generate functions
         val funAsm = ast.fs.flatMap(generateFromFun)
@@ -199,6 +199,7 @@ object CodeGenerator {
             val fun: PredefinedFun = (expr.semType: @unchecked) match {
                 case IntST      => PrintInt
                 case CharST     => PrintChar
+                case BoolST     => PrintBool
                 case StringST   => PrintString
                 case _: PairST  => PrintPointer
                 case _: ArrayST => PrintPointer
