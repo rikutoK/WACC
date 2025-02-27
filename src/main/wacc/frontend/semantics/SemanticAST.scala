@@ -125,11 +125,9 @@ case class Or(arg1: Expr, arg2: Expr, val semType: SemType)(val pos: (Int, Int))
 case class FunCall(fName: Id, args: List[Expr], val semType: SemType)(val pos: (Int, Int))
     extends RValue
 
-case class FstPairElem(arg: LValue, val semType: SemType)(val pos: (Int, Int))
-    extends PairElem
+case class FstPairElem(arg: LValue, val semType: SemType)(val pos: (Int, Int)) extends PairElem
 
-case class SndPairElem(arg: LValue, val semType: SemType)(val pos: (Int, Int))
-    extends PairElem
+case class SndPairElem(arg: LValue, val semType: SemType)(val pos: (Int, Int)) extends PairElem
 
 case class ArrayElem(ref: Id, indexies: List[Expr], val semType: SemType)(val pos: (Int, Int))
     extends Expr

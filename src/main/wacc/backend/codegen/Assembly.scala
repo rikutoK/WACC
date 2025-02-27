@@ -38,11 +38,11 @@ object Imm {
 
 extension (imm: Int) {
     def fitsInSigned(bits: Int): Boolean =
-        val min = -(1 << (bits - 1))  // -2^(N-1)
-        val max = (1 << (bits - 1)) - 1  // 2^(N-1) - 1
+        val min = -(1 << (bits - 1)) // -2^(N-1)
+        val max = (1 << (bits - 1)) - 1 // 2^(N-1) - 1
         min <= imm && imm <= max
 
-    def fitsInUnSigned(bits: Int): Boolean = 
+    def fitsInUnSigned(bits: Int): Boolean =
         0 <= imm && imm < (1 << bits)
 }
 
@@ -163,14 +163,14 @@ case class LoadPair(dst1: Reg, dst2: Reg, addr: MemOperand) extends Instruction(
 
 object LoadSafe {
     def apply(dst: Reg, src: Mem): ListBuffer[Instruction] = (src: @unchecked) match {
-        case Mem(_, Some(Imm(imm))) => 
+        case Mem(_, Some(Imm(imm))) =>
             if (imm.fitsInUnSigned(12))
                 ListBuffer(Load(dst, src))
             else if (imm.fitsInSigned(9))
                 ListBuffer(LoadUnscaled(dst, src))
             else
                 Move.moveImmediate(imm, X8) ++
-                ListBuffer(Load(dst, Mem(X8)))
+                    ListBuffer(Load(dst, Mem(X8)))
     }
 }
 
@@ -182,14 +182,14 @@ case class StorePair(src1: Reg, src2: Reg, addr: MemOperand) extends Instruction
 
 object StoreSafe {
     def apply(src: Reg, dst: Mem): ListBuffer[Instruction] = (dst: @unchecked) match {
-        case Mem(_, Some(Imm(imm))) => 
+        case Mem(_, Some(Imm(imm))) =>
             if (imm.fitsInUnSigned(12))
                 ListBuffer(Store(src, dst))
             else if (imm.fitsInSigned(9))
                 ListBuffer(StoreUnscaled(src, dst))
             else
                 Move.moveImmediate(imm, X8) ++
-                ListBuffer(Store(src, Mem(X8)))
+                    ListBuffer(Store(src, Mem(X8)))
     }
 }
 

@@ -127,11 +127,12 @@ object CodeGenerator {
         val (regParams, stackParams) = params.splitAt(regList.size)
 
         // 9th argument -> FP + 16, 10th -> FP + 20 etc.
-        val (stackMems, fpOffset) = stackParams.foldLeft((ListBuffer[Mem](), FP.size + LR.size)) { case ((acc, fpOffset), semType) =>
-            val size = semType.size
-            val byteAllignFpOffset = (fpOffset + (size - 1)) & ~(size - 1)
-            acc += Mem(FP, Imm(byteAllignFpOffset))
-            (acc, byteAllignFpOffset + size)
+        val (stackMems, fpOffset) = stackParams.foldLeft((ListBuffer[Mem](), FP.size + LR.size)) {
+            case ((acc, fpOffset), semType) =>
+                val size = semType.size
+                val byteAllignFpOffset = (fpOffset + (size - 1)) & ~(size - 1)
+                acc += Mem(FP, Imm(byteAllignFpOffset))
+                (acc, byteAllignFpOffset + size)
         }
 
         (regList.take(regParams.size), stackMems.toList, (fpOffset + (16 - 1)) & ~(16 - 1))
@@ -377,10 +378,10 @@ object CodeGenerator {
         def pairElemGenerate(pairElem: PairElem): ListBuffer[Instruction] = {
             def pairInstrs(reg: Reg): ListBuffer[Instruction] =
                 ListBuffer(
-                    // Null pointer dereference check
-                    Cmp(reg, XZR),
-                    Branch(NullError.label, Cond.EQ), 
-                    Load(retReg, Mem(reg, Imm(pairElem.offset)))
+                  // Null pointer dereference check
+                  Cmp(reg, XZR),
+                  Branch(NullError.label, Cond.EQ),
+                  Load(retReg, Mem(reg, Imm(pairElem.offset)))
                 )
 
             varStoredInReg(pairElem) match {
@@ -391,7 +392,7 @@ object CodeGenerator {
 
         (lvalue: @unchecked) match {
             case arrayElem: semantics.ArrayElem => arrayElemGenerate(arrayElem)
-            case p: PairElem => pairElemGenerate(p)
+            case p: PairElem                    => pairElemGenerate(p)
         }
     }
 
@@ -416,68 +417,69 @@ object CodeGenerator {
                 case _ => throw new MatchError("Unmatched case in getParamsMemory")
             }
 
-
             Move.moveImmediate(spOffset, X9) ++
-            ListBuffer(codegen.Sub(SP, SP, X9)) ++
-            mems.zip(memExprs).flatMap { case (mem, expr) =>
-                generateFromExpr(expr, X9) ++ StoreSafe(X9, mem)
-            } ++
-            regs.zip(regExprs).flatMap { case (reg, expr) =>
-                generateFromExpr(expr, X9) ++ ListBuffer(Push(X9))
-            } ++ regs.reverse.map(Pop(_))
+                ListBuffer(codegen.Sub(SP, SP, X9)) ++
+                mems.zip(memExprs).flatMap { case (mem, expr) =>
+                    generateFromExpr(expr, X9) ++ StoreSafe(X9, mem)
+                } ++
+                regs.zip(regExprs).flatMap { case (reg, expr) =>
+                    generateFromExpr(expr, X9) ++ ListBuffer(Push(X9))
+                } ++ regs.reverse.map(Pop(_))
         }
 
         def pairElemGenerate(pairElem: PairElem): ListBuffer[Instruction] =
             // Evaluate the pointer of pairelem to retReg
-            generateFromLValue(pairElem, retReg) ++ 
-            // Dereference the pointer and store the value
-            ListBuffer(Load(retReg, Mem(retReg, Imm(pairElem.offset)))) // TODO The retReg should be X Reg for fixed size
+            generateFromLValue(pairElem, retReg) ++
+                // Dereference the pointer and store the value
+                ListBuffer(
+                  Load(retReg, Mem(retReg, Imm(pairElem.offset)))
+                ) // TODO The retReg should be X Reg for fixed size
 
         def arrayLiteralGenerate(literal: ArrayL): ListBuffer[Instruction] = {
             val ArrayL(exprs, ArrayST(elemT)) = literal: @unchecked
 
             // Pre: Array base pointer already stored in X0 and assuming X0 doesn't get modified
-            def storeExprToMem(expr: Expr): ListBuffer[Instruction] = 
-                generateFromExpr(expr, X9) ++ 
-                ListBuffer(
-                    Store(X9, Mem(X0)), // Store expr to array
-                    codegen.Add(X0, X0, Imm(elemT.size)) // Increment by elemT size
-                )
+            def storeExprToMem(expr: Expr): ListBuffer[Instruction] =
+                generateFromExpr(expr, X9) ++
+                    ListBuffer(
+                      Store(X9, Mem(X0)), // Store expr to array
+                      codegen.Add(X0, X0, Imm(elemT.size)) // Increment by elemT size
+                    )
 
             ListBuffer(
-                Push(X0),
-                // 4 bytes for size + array length * elem size
-                Move(X0, Imm(IntST.size + exprs.size * elemT.size)),
-                Call(Malloc.label),
-                Push(X0), // Push the base array pointer
-                Move(W9, Imm(exprs.size)),
-                Store(W9, Mem(X0)), // Store the length to the first 4 bytes
-                codegen.Add(X0, X0, Imm(IntST.size))
+              Push(X0),
+              // 4 bytes for size + array length * elem size
+              Move(X0, Imm(IntST.size + exprs.size * elemT.size)),
+              Call(Malloc.label),
+              Push(X0), // Push the base array pointer
+              Move(W9, Imm(exprs.size)),
+              Store(W9, Mem(X0)), // Store the length to the first 4 bytes
+              codegen.Add(X0, X0, Imm(IntST.size))
             ) ++
-            exprs.flatMap(storeExprToMem) ++
-            ListBuffer(
-                Pop(retReg), // Get back the array base pointer
-                Pop(X0)
-            )
+                exprs.flatMap(storeExprToMem) ++
+                ListBuffer(
+                  Pop(retReg), // Get back the array base pointer
+                  Pop(X0)
+                )
         }
 
         def pairLiteralGenerate(literal: PairL): ListBuffer[Instruction] = {
             // Pre: Memory location of pair already stored in X0 and assuming X0 doesn't get modified
-            def storeExprToMem(expr: Expr): ListBuffer[Instruction] = 
+            def storeExprToMem(expr: Expr): ListBuffer[Instruction] =
                 generateFromExpr(expr, X9) ++ ListBuffer(Store(X9, Mem(X0)))
 
             ListBuffer(
-                Push(X0),
-                Move(X0, Imm(literal.semType.size)),
-                Call(Malloc.label)
+              Push(X0),
+              Move(X0, Imm(literal.semType.size)),
+              Call(Malloc.label)
             ) ++
-            storeExprToMem(literal.firstV) ++
-            storeExprToMem(literal.secondV) ++
-            ListBuffer(
-                // Store the pair pointer to return register
-                Move(retReg, X0), 
-                Pop(X0)
-            )
+                storeExprToMem(literal.firstV) ++
+                storeExprToMem(literal.secondV) ++
+                ListBuffer(
+                  // Store the pair pointer to return register
+                  Move(retReg, X0),
+                  Pop(X0)
+                )
         }
 
         rvalue match {
