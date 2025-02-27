@@ -367,7 +367,7 @@ object CodeGenerator {
             ): ListBuffer[Instruction] =
                 (arrayElem: @unchecked) match {
                     case ArrayElem(_, Nil, elemType) => acc ++ ListBuffer(Move(targetReg, calcReg1))
-                    case a @ ArrayElem(id, expr :: es, ArrayST(elemType)) => {
+                    case a @ ArrayElem(id@Id(v, ArrayST(elemType)), expr :: es, et) => {
                         val unfoldInstrs = ListBuffer(Push(calcReg1)) ++
                             generateFromExpr(expr, calcReg2) ++
                             ListBuffer(
@@ -407,7 +407,7 @@ object CodeGenerator {
 
                         arrayElemGenerateHelper(
                           acc ++ unfoldInstrs,
-                          ArrayElem(id, es, elemType)(a.pos)
+                          ArrayElem(Id(v, elemType)(id.pos), es, et)(a.pos)
                         )
                     }
                 }
