@@ -5,7 +5,7 @@ import org.scalatest.funspec.AnyFunSpec
 class AssemblyTest extends AnyFunSpec {
     describe("expects correct repr() of") {
         it("branch") {
-            implicit val branchCtx = BranchCtx()
+            implicit val branchCtx = BranchCtx(GlobalLabel.main)
             val branch1 = Branch(BranchLabel())
             assert(branch1.repr() == "b .L0")
             val branch2 = Branch(BranchLabel(), Cond.EQ)

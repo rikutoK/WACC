@@ -19,6 +19,9 @@ private class IntRepresentable(val value: Int) extends Representable {
 
 private class StringRepresentable(val value: String) extends Representable {
     def repr(): String = s"\"$value\""
+        .replace("\n", "\\n")
+        .replace("\t", "\\t")
+        .replace("\b", "\\b")
 }
 
 // Memory access modes pre-index, post-index and offset
@@ -362,7 +365,8 @@ sealed trait FunLabel extends Branchable
 case class BranchLabel private (name: String) extends Branchable
 object BranchLabel {
     def apply()(implicit ctx: BranchCtx): BranchLabel = {
-        val label = BranchLabel(s".L${ctx.counter}")
+        val scopeStr = if ctx.scope == GlobalLabel.main then "" else ctx.scope.name
+        val label = BranchLabel(s".L$scopeStr${ctx.counter}")
         ctx.counter += 1
         label
     }
@@ -370,7 +374,7 @@ object BranchLabel {
 
 case class LocalLabel private (name: String) extends FunLabel
 object LocalLabel {
-    def apply(name: String): LocalLabel = LocalLabel(s"wacc_$name")
+    def apply(name: String): LocalLabel = new LocalLabel(s"wacc_$name")
 }
 
 case class StrLabel private (name: String) extends Label
@@ -393,7 +397,7 @@ object GlobalLabel {
 
 case class PredefinedLabel private (name: String) extends FunLabel
 object PredefinedLabel {
-    def apply(name: String): PredefinedLabel = PredefinedLabel(s"_$name")
+    def apply(name: String): PredefinedLabel = new PredefinedLabel(s"_$name")
 }
 
 sealed trait XReg extends Reg {
