@@ -151,7 +151,6 @@ object CodeGenerator {
         (regList.take(regParams.size), stackMems.toList, roundUpToAllign(fpOffset, spAllign))
     }
 
-
     private def generateFromFun(fun: Fun)(implicit
         strLabelCtx: StringLabelCtx,
         predefinedFuns: PredefinedFuns,
@@ -388,7 +387,7 @@ object CodeGenerator {
                                 argRegs(1),
                                 Cond.GT
                               ),
-                                Branch(IndexOutOfBoundsError.label, Cond.GT),
+                              Branch(IndexOutOfBoundsError.label, Cond.GT),
                               // Move 4 bytes to account for size
                               codegen.Add(calcReg1, calcReg1, Imm(IntST.size)),
                               // X9 = X9 + X10 * size of type
