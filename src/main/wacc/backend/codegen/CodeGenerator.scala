@@ -334,6 +334,14 @@ object CodeGenerator {
         predefinedFuns: PredefinedFuns,
         branchCtx: BranchCtx
     ): ListBuffer[Instruction] = {
+        def idGenerate(arg: String)(implicit
+            varToMem: VarMemMap
+        ): ListBuffer[Instruction] =
+            ListBuffer(varToMem(arg) match {
+                case x: Mem => Load(targetReg, x)
+                case x: Reg => throw new MatchError("Unmatched case in idGenerate")
+            })
+
         def arrayElemGenerate(arrayElem: ArrayElem): ListBuffer[Instruction] = {
             // Handle the case where base pointer is stored in register
             val arrBaseInstrs = varToMem(arrayElem.ref.v) match {
@@ -412,6 +420,7 @@ object CodeGenerator {
         }
 
         (lvalue: @unchecked) match {
+            case semantics.Id(v, _)             => idGenerate(v)
             case arrayElem: semantics.ArrayElem => arrayElemGenerate(arrayElem)
             case p: PairElem                    => pairElemGenerate(p)
         }
