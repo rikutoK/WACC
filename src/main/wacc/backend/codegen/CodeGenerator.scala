@@ -35,10 +35,9 @@ class StringLabelCtx(val scope: String = "") extends mutable.Map[String, StrLabe
     }
 
     def generateLiterals(): ListBuffer[Instruction] = {
-        ListBuffer(Data) ++
-            this.flatMap { case (str, label) =>
-                ListBuffer(Word(str.size), DefLabel(label))
-            } ++
+        ListBuffer.from(this.flatMap { case (str, label) =>
+            ListBuffer(Word(str.size), DefLabel(label))
+        }) ++
             ListBuffer(Align(4))
     }
 }
@@ -62,21 +61,26 @@ object CodeGenerator {
         implicit val varToMem: VarMemMap = mutable.Map()
         val offset: Int = mapVarToMem(ast.main)
 
-        val prologue = List(
-          Align(4),
+        val prologue = ListBuffer(
           Text,
           Global(GlobalLabel.main),
           DefLabel(GlobalLabel.main),
-          Push(FP, SP),
+          Push(FP, LR),
           Move(FP, SP),
           codegen.Sub(SP, SP, Imm16(offset)) // Allocate stack space for local variables
+        )
+
+        val epilogue = ListBuffer(
+          Move(X0, Imm16(0)),
+          Pop(FP, LR),
+          codegen.Return
         )
         val mainAsm = generateFromStmts(ast.main)
 
         // Assemble everything together
         val predefinedAsm = predefinedFuns.map(_.instructions).flatten
-        List(Data) ++ strLabelCtx
-            .generateLiterals() ++ prologue ++ mainAsm ++ funAsm ++ predefinedAsm
+        (ListBuffer(Data) ++ strLabelCtx
+            .generateLiterals() ++ prologue ++ mainAsm ++ funAsm ++ predefinedAsm ++ epilogue).toList
     }
 
     extension (semType: SemType) {
