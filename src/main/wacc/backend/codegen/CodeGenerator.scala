@@ -166,9 +166,9 @@ object CodeGenerator {
           Push(FP, LR),
           Move(FP, SP)
         ) ++
-        SubImm(SP, SP, Imm(spOffset)) ++ // Byte allign SP
-        ListBuffer(DefLabel(LocalLabel(name))) ++
-        generateFromStmts(body)
+            SubImm(SP, SP, Imm(spOffset)) ++ // Byte allign SP
+            ListBuffer(DefLabel(LocalLabel(name))) ++
+            generateFromStmts(body)
     }
 
     private def generateFromStmts(stmts: semantics.Stmts)(implicit
@@ -556,8 +556,10 @@ object CodeGenerator {
             case _: semantics.Leq => cmpFlagsToRegVal(Cond.LE, _.toW)
             case _: semantics.Eq  => cmpFlagsToRegVal(Cond.EQ, _.toX)
             case _: semantics.Neq => cmpFlagsToRegVal(Cond.NE, _.toX)
-            case _: semantics.And => ListBuffer(codegen.And(targetReg.toW, calcReg1.toW, calcReg2.toW))
-            case _: semantics.Or  => ListBuffer(codegen.Orr(targetReg.toW, calcReg1.toW, calcReg2.toW))
+            case _: semantics.And =>
+                ListBuffer(codegen.And(targetReg.toW, calcReg1.toW, calcReg2.toW))
+            case _: semantics.Or =>
+                ListBuffer(codegen.Orr(targetReg.toW, calcReg1.toW, calcReg2.toW))
         }
 
         generate(binOpInstrs)
@@ -578,13 +580,14 @@ object CodeGenerator {
             // Array size stored in the header of the pointer
             case _: semantics.Len => ListBuffer(Load(targetReg.toW, Mem(targetReg)))
             // No-op becuase chars and int are stores in the same way internally
-            case _: semantics.Chr => ListBuffer(
-                Push(argRegs(1)),
-                Move(argRegs(1).toW, targetReg.toW),
-                Tst(argRegs(1).toW, Imm(0xFFFFFF80)), // Check that its within 7 bits for ASCII
-                Branch(???, Cond.NE), // TODO error bad char
-                Pop(argRegs(1))
-            )
+            case _: semantics.Chr =>
+                ListBuffer(
+                  Push(argRegs(1)),
+                  Move(argRegs(1).toW, targetReg.toW),
+                  Tst(argRegs(1).toW, Imm(0xffffff80)), // Check that its within 7 bits for ASCII
+                  Branch(???, Cond.NE), // TODO error bad char
+                  Pop(argRegs(1))
+                )
             case _: semantics.Ord => ListBuffer.empty
         }
 

@@ -176,7 +176,7 @@ object Load {
             case _: (ArrayST | PairST) => Load(dst.toX, src)
             case IntST                 => Load(dst.toW, src)
             case CharST | BoolST       => LoadByte(dst.toX, src)
-            case _ => throw new MatchError("Unmatched case in store")
+            case _                     => throw new MatchError("Unmatched case in store")
         }
 }
 
@@ -187,20 +187,21 @@ case class LoadUnscaled(dst: Reg, src: MemOperand) extends Instruction("ldur")
 case class LoadPair(dst1: Reg, dst2: Reg, addr: MemOperand) extends Instruction("ldp")
 
 object LoadSafe {
-    def apply(dst: Reg, src: Mem, semType: SemType): ListBuffer[Instruction] = (src: @unchecked) match {
-        case Mem(_, Some(Imm(imm))) =>
-            if (imm.fitsInUnSigned(12))
-                ListBuffer(Load(dst, src, semType))
-            // else if (imm.fitsInSigned(9))
-            //     ListBuffer(LoadUnscaled(dst, src))
-            else
-                ListBuffer(Push(tempReg)) ++
-                Move.moveImmediate(imm, tempReg) ++
-                    ListBuffer(
-                        Load(dst, Mem(tempReg), semType),
-                        Pop(tempReg)
-                    )
-    }
+    def apply(dst: Reg, src: Mem, semType: SemType): ListBuffer[Instruction] =
+        (src: @unchecked) match {
+            case Mem(_, Some(Imm(imm))) =>
+                if (imm.fitsInUnSigned(12))
+                    ListBuffer(Load(dst, src, semType))
+                // else if (imm.fitsInSigned(9))
+                //     ListBuffer(LoadUnscaled(dst, src))
+                else
+                    ListBuffer(Push(tempReg)) ++
+                        Move.moveImmediate(imm, tempReg) ++
+                        ListBuffer(
+                          Load(dst, Mem(tempReg), semType),
+                          Pop(tempReg)
+                        )
+        }
 }
 
 case class Store(src: Reg, dst: MemOperand) extends Instruction("str")
@@ -210,7 +211,7 @@ object Store {
             case _: (ArrayST | PairST) => Store(src.toX, dst)
             case IntST                 => Store(src.toW, dst)
             case CharST | BoolST       => StoreByte(src.toW, dst)
-            case _ => throw new MatchError("Unmatched case in store")
+            case _                     => throw new MatchError("Unmatched case in store")
         }
 }
 
@@ -221,20 +222,21 @@ case class StoreUnscaled(dst: Reg, src: MemOperand) extends Instruction("stur")
 case class StorePair(src1: Reg, src2: Reg, addr: MemOperand) extends Instruction("stp")
 
 object StoreSafe {
-    def apply(src: Reg, dst: Mem, semType: SemType): ListBuffer[Instruction] = (dst: @unchecked) match {
-        case Mem(_, Some(Imm(imm))) =>
-            if (imm.fitsInUnSigned(12))
-                ListBuffer(Store(src, dst, semType))
-            // else if (imm.fitsInSigned(9))
-            //     ListBuffer(StoreUnscaled(src, dst))
-            else
-                ListBuffer(Push(tempReg)) ++
-                    Move.moveImmediate(imm, tempReg) ++
-                    ListBuffer(
-                      Store(src, Mem(tempReg), semType),
-                      Pop(tempReg)
-                    )
-    }
+    def apply(src: Reg, dst: Mem, semType: SemType): ListBuffer[Instruction] =
+        (dst: @unchecked) match {
+            case Mem(_, Some(Imm(imm))) =>
+                if (imm.fitsInUnSigned(12))
+                    ListBuffer(Store(src, dst, semType))
+                // else if (imm.fitsInSigned(9))
+                //     ListBuffer(StoreUnscaled(src, dst))
+                else
+                    ListBuffer(Push(tempReg)) ++
+                        Move.moveImmediate(imm, tempReg) ++
+                        ListBuffer(
+                          Store(src, Mem(tempReg), semType),
+                          Pop(tempReg)
+                        )
+        }
 }
 
 object Push {
@@ -302,10 +304,10 @@ object AddImm {
                 ListBuffer(Add(dst, op1, op2))
             else
                 ListBuffer(Push(tempReg)) ++
-                Move.moveImmediate(imm, tempReg) ++
+                    Move.moveImmediate(imm, tempReg) ++
                     ListBuffer(
-                        Add(dst, op1, op2),
-                        Pop(tempReg)
+                      Add(dst, op1, op2),
+                      Pop(tempReg)
                     )
     }
 }
@@ -332,10 +334,10 @@ object SubImm {
                 ListBuffer(Sub(dst, op1, op2))
             else
                 ListBuffer(Push(tempReg)) ++
-                Move.moveImmediate(imm, tempReg) ++
+                    Move.moveImmediate(imm, tempReg) ++
                     ListBuffer(
-                        Sub(dst, op1, op2),
-                        Pop(tempReg)
+                      Sub(dst, op1, op2),
+                      Pop(tempReg)
                     )
     }
 }
@@ -376,8 +378,8 @@ object ModWithZeroErr {
         CodeGenerator.PredefinedFuns
     ): ListBuffer[Instruction] = {
         ListBuffer(Push(tempReg)) ++ DivWithZeroErr(tempReg.toW, op1, op2) ++ ListBuffer(
-            Msub(dst, tempReg.toW, op1, op2),
-            Pop(tempReg)
+          Msub(dst, tempReg.toW, op1, op2),
+          Pop(tempReg)
         )
     }
 }
