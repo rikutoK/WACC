@@ -31,20 +31,30 @@ sealed trait MemOperand extends Representable
 sealed trait Operand extends Representable
 
 // Either register or stack address i.e. [FP, #-16]
-sealed trait Mem extends Representable
 
-sealed trait Reg extends Mem with Operand {
+sealed trait RegOrMem extends Representable
+
+sealed trait Reg extends RegOrMem with Operand {
     val size: Int
     def repr(): String = this.toString().toLowerCase()
 }
 
-case class Imm16(imm: Int) extends Operand {
-    // require(0 <= imm && imm < (1 << 16), "Invalid 16 bit immediate")
+case class Imm(imm: Int) extends Operand {
     def repr(): String = s"#$imm"
 }
-object Imm16 {
-    def apply(b: Boolean): Imm16 = Imm16(if (b) 1 else 0)
-    def apply(c: Character): Imm16 = Imm16(c.toInt)
+object Imm {
+    def apply(b: Boolean): Imm = Imm(if (b) 1 else 0)
+    def apply(c: Character): Imm = Imm(c.toInt)
+}
+
+extension (imm: Int) {
+    def fitsInSigned(bits: Int): Boolean =
+        val min = -(1 << (bits - 1)) // -2^(N-1)
+        val max = (1 << (bits - 1)) - 1 // 2^(N-1) - 1
+        min <= imm && imm <= max
+
+    def fitsInUnSigned(bits: Int): Boolean =
+        0 <= imm && imm < (1 << bits)
 }
 
 // Sign extended registers
@@ -58,16 +68,16 @@ enum Extension extends Representable {
 }
 
 // Shifted immediates
-case class ShiftedImm(imm: Imm16, shift: Shift, shiftBy: Imm16) extends Operand {
+case class ShiftedImm(imm: Imm, shift: Shift, shiftBy: Imm) extends Operand {
     // TODO some accept 12 bits whilst others accept 16
     require {
-        val Imm16(v) = shiftBy
+        val Imm(v) = shiftBy
         v == 0 || v == 12 || v == 16
     }
     def repr(): String = s"${imm.repr()}, ${shift.repr()} ${shiftBy.repr()}"
 }
 
-case class ShiftedReg(reg: Reg, shift: Shift, shiftBy: Imm16) extends Operand {
+case class ShiftedReg(reg: Reg, shift: Shift, shiftBy: Imm) extends Operand {
     // TODO require shift to be the same size as reg size
     def repr(): String = s"${reg.repr()}, ${shift.repr()} ${shiftBy.repr()}"
 }
@@ -130,11 +140,11 @@ object Move {
         val lowerMask = 0x0000ffff
 
         if ((imm & upperMask) == 0) {
-            ListBuffer(Move(dst, Imm16(imm & lowerMask)))
+            ListBuffer(Move(dst, Imm(imm & lowerMask)))
         } else {
             ListBuffer(
-              MoveWithZero(dst, ShiftedImm(Imm16((imm >> 16) & lowerMask), Shift.LSL, Imm16(16))),
-              MoveWithKeep(dst, Imm16(imm & lowerMask))
+              MoveWithZero(dst, ShiftedImm(Imm((imm >> 16) & lowerMask), Shift.LSL, Imm(16))),
+              MoveWithKeep(dst, Imm(imm & lowerMask))
             )
         }
     }
@@ -154,20 +164,46 @@ case class LoadUnscaled(dst: Reg, src: MemOperand) extends Instruction("ldur")
 
 case class LoadPair(dst1: Reg, dst2: Reg, addr: MemOperand) extends Instruction("ldp")
 
+object LoadSafe {
+    def apply(dst: Reg, src: Mem): ListBuffer[Instruction] = (src: @unchecked) match {
+        case Mem(_, Some(Imm(imm))) =>
+            if (imm.fitsInUnSigned(12))
+                ListBuffer(Load(dst, src))
+            else if (imm.fitsInSigned(9))
+                ListBuffer(LoadUnscaled(dst, src))
+            else
+                Move.moveImmediate(imm, X8) ++
+                    ListBuffer(Load(dst, Mem(X8)))
+    }
+}
+
 case class Store(src: Reg, dst: MemOperand) extends Instruction("str")
 
-case class StoreUnsigned(dst: Reg, src: MemOperand) extends Instruction("stur")
+case class StoreUnscaled(dst: Reg, src: MemOperand) extends Instruction("stur")
 
 case class StorePair(src1: Reg, src2: Reg, addr: MemOperand) extends Instruction("stp")
 
+object StoreSafe {
+    def apply(src: Reg, dst: Mem): ListBuffer[Instruction] = (dst: @unchecked) match {
+        case Mem(_, Some(Imm(imm))) =>
+            if (imm.fitsInUnSigned(12))
+                ListBuffer(Store(src, dst))
+            else if (imm.fitsInSigned(9))
+                ListBuffer(StoreUnscaled(src, dst))
+            else
+                Move.moveImmediate(imm, X8) ++
+                    ListBuffer(Store(src, Mem(X8)))
+    }
+}
+
 object Push {
-    def apply(reg: Reg): StorePair = StorePair(reg, XZR, MemPre(SP, Imm16(-16)))
-    def apply(reg1: Reg, reg2: Reg): StorePair = StorePair(reg1, reg2, MemPre(SP, Imm16(-16)))
+    def apply(reg: Reg): StorePair = StorePair(reg, XZR, MemPre(SP, Imm(-16)))
+    def apply(reg1: Reg, reg2: Reg): StorePair = StorePair(reg1, reg2, MemPre(SP, Imm(-16)))
 }
 
 object Pop {
-    def apply(reg: Reg): LoadPair = LoadPair(reg, XZR, MemPost(SP, Imm16(16)))
-    def apply(reg1: Reg, reg2: Reg): LoadPair = LoadPair(reg1, reg2, MemPost(SP, Imm16(16)))
+    def apply(reg: Reg): LoadPair = LoadPair(reg, XZR, MemPost(SP, Imm(16)))
+    def apply(reg1: Reg, reg2: Reg): LoadPair = LoadPair(reg1, reg2, MemPost(SP, Imm(16)))
 }
 
 /* ---------------------------- Branch Instructions ------------------------- */
@@ -245,7 +281,7 @@ object DivWithZeroErr {
         CodeGenerator.PredefinedFuns
     ): ListBuffer[Instruction] = {
         ListBuffer(
-          Cmp(op2, Imm16(0)),
+          Cmp(op2, Imm(0)),
           Branch(ZeroDivisionError.label, Cond.EQ),
           SDiv(dst, op1, op2)
         )
@@ -258,7 +294,7 @@ object ModWithZeroErr {
         CodeGenerator.PredefinedFuns
     ): ListBuffer[Instruction] = {
         ListBuffer(
-          Cmp(op2, Imm16(0)),
+          Cmp(op2, Imm(0)),
           Branch(ZeroDivisionError.label, Cond.EQ),
           Push(op1),
           Push(op2),
@@ -279,22 +315,22 @@ case class And(dst: Reg, op1: Reg, op2: Operand) extends Instruction("and")
 
 /* ------------------------- Memory Addressing Mode ------------------------- */
 
-case class MemRead private (reg: Reg, offset: Option[Operand]) extends MemOperand with Mem {
+case class Mem private (reg: Reg, offset: Option[Operand]) extends MemOperand with RegOrMem {
     def repr(): String = offset match {
         case Some(operand) => s"[${reg.repr()}, ${operand.repr()}]"
         case None          => s"[${reg.repr()}]"
     }
 }
-object MemRead {
-    def apply(reg: Reg, offset: Operand): MemRead = MemRead(reg, Some(offset))
-    def apply(reg: Reg): MemRead = MemRead(reg, None)
+object Mem {
+    def apply(reg: Reg, offset: Operand): Mem = Mem(reg, Some(offset))
+    def apply(reg: Reg): Mem = Mem(reg, None)
 }
 
-case class MemPre(reg: Reg, offset: Imm16) extends MemOperand {
+case class MemPre(reg: Reg, offset: Imm) extends MemOperand {
     def repr(): String = s"[${reg.repr()}, ${offset.repr()}]!"
 }
 
-case class MemPost(reg: Reg, offset: Imm16) extends MemOperand {
+case class MemPost(reg: Reg, offset: Imm) extends MemOperand {
     def repr(): String = s"[${reg.repr()}], ${offset.repr()}"
 }
 

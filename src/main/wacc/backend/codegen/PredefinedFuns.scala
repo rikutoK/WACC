@@ -42,7 +42,7 @@ sealed trait PredefinedPrint(val name: String, specifier: String) extends Predef
           Move(X1, X0),
           Address(X0, specifierLabel),
           Call(GlobalLabel.printf),
-          Move(X0, Imm16(0)),
+          Move(X0, Imm(0)),
           Call(GlobalLabel.fflush),
           Pop(LR, XZR),
           Return
@@ -63,10 +63,10 @@ case object PrintString extends PredefinedFun {
           DefLabel(label),
           Push(LR, XZR),
           Move(X2, X0),
-          LoadUnscaled(W1, MemRead(X0, Imm16(-4))),
+          LoadUnscaled(W1, Mem(X0, Imm(-4))),
           Address(X0, specifierLabel),
           Call(GlobalLabel.printf),
-          Move(X0, Imm16(0)),
+          Move(X0, Imm(0)),
           Call(GlobalLabel.fflush),
           Pop(LR, XZR),
           Return
@@ -88,17 +88,17 @@ case object PrintBool extends PredefinedFun {
         ctx.generateLiterals() ++ ListBuffer(
           DefLabel(label),
           Push(LR, XZR),
-          Cmp(X0, Imm16(0)),
+          Cmp(X0, Imm(0)),
           Branch(trueBranch, Cond.NE),
           Address(X2, falseStr),
           Branch(falseBranch),
           DefLabel(trueBranch),
           Address(X2, trueStr),
           DefLabel(falseBranch),
-          LoadUnscaled(W1, MemRead(X2, Imm16(-4))),
+          LoadUnscaled(W1, Mem(X2, Imm(-4))),
           Address(X0, specifierLabel),
           Call(GlobalLabel.printf),
-          Move(X0, Imm16(0)),
+          Move(X0, Imm(0)),
           Call(GlobalLabel.fflush),
           Pop(LR, XZR),
           Return
@@ -118,7 +118,7 @@ case object Println extends PredefinedFun {
           Move(X1, SP),
           Address(X0, strLabel),
           Call(GlobalLabel.puts),
-          Move(X0, Imm16(0)),
+          Move(X0, Imm(0)),
           Call(GlobalLabel.fflush),
           Pop(LR, XZR),
           Return
@@ -158,7 +158,7 @@ sealed trait PredefinedError(val name: String, msg: String) extends PredefinedFu
           DefLabel(label),
           Address(X0, msgLabel),
           Call(PrintString.label),
-          Move(X0, Imm16(-1)),
+          Move(X0, Imm(-1)),
           Call(GlobalLabel.exit)
         )
 }

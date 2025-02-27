@@ -13,7 +13,7 @@ class AssemblyTest extends AnyFunSpec {
         }
 
         it("add") {
-            val add = Add(X0, X1, ShiftedImm(Imm16(16), Shift.LSL, Imm16(12)))
+            val add = Add(X0, X1, ShiftedImm(Imm(16), Shift.LSL, Imm(12)))
             assert(add.repr() == "add x0, x1, #16, LSL #12")
         }
     }
