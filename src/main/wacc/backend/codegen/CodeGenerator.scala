@@ -201,9 +201,9 @@ object CodeGenerator {
                     ListBuffer(Push(calcReg1)) ++ // Push the rvalue evaluated at X9
                         generateFromLValue(target, calcReg1) ++ // Get lvalue's address
                         ListBuffer(
-                        Move(calcReg2, calcReg1),
-                        Pop(calcReg1),
-                        Store(calcReg1, Mem(calcReg2))
+                          Move(calcReg2, calcReg1),
+                          Pop(calcReg1),
+                          Store(calcReg1, Mem(calcReg2))
                         )
             }
 
@@ -219,15 +219,20 @@ object CodeGenerator {
 
             val assignInstrs = varStoredInReg(target) match {
                 case Some(reg) => ListBuffer(Move(reg, retReg))
-                case None      => 
-                    generateFromLValue(target, calcReg1) ++ 
-                    ListBuffer(Store(retReg.toW, Mem(calcReg1))) // TODO change instruction based on size
+                case None =>
+                    generateFromLValue(target, calcReg1) ++
+                        ListBuffer(
+                          Store(retReg.toW, Mem(calcReg1))
+                        ) // TODO change instruction based on size
             }
 
             ListBuffer(Call(func.label)) ++ assignInstrs
         }
 
-        def generateStmtFromSingleExpr(expr: Expr, stmtInstrs: ListBuffer[Instruction]): ListBuffer[Instruction] =
+        def generateStmtFromSingleExpr(
+            expr: Expr,
+            stmtInstrs: ListBuffer[Instruction]
+        ): ListBuffer[Instruction] =
             generateFromExpr(expr, calcReg1) ++ ListBuffer(Move(retReg, calcReg1)) ++ stmtInstrs
 
         def ifStmtGenerate(cond: Expr, thenB: Stmts, elseB: Stmts): ListBuffer[Instruction] = {
@@ -235,8 +240,8 @@ object CodeGenerator {
             val contBranch = BranchLabel()
 
             return generateFromExpr(cond, calcReg1) ++ ListBuffer(
-            Cmp(XZR, calcReg1),
-            Branch(elseBranch, Cond.EQ)
+              Cmp(XZR, calcReg1),
+              Branch(elseBranch, Cond.EQ)
             )
                 ++ generateFromStmts(thenB) ++ ListBuffer(Branch(contBranch), DefLabel(elseBranch))
                 ++ generateFromStmts(elseB) ++ ListBuffer(DefLabel(contBranch))
@@ -250,7 +255,6 @@ object CodeGenerator {
                 ++ ListBuffer(DefLabel(condBranch)) ++ generateFromExpr(cond, calcReg1)
                 ++ ListBuffer(Cmp(XZR, calcReg1), Branch(whileBranch, Cond.NE))
         }
-
 
         stmt match {
             case stmt: semantics.Skip                     => ListBuffer.empty
