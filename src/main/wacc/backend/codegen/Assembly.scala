@@ -1,6 +1,12 @@
 package wacc.backend.codegen
 
 import scala.collection.mutable.ListBuffer
+import wacc.frontend.semantics.SemType
+import wacc.frontend.semantics.ArrayST
+import wacc.frontend.semantics.PairST
+import wacc.frontend.semantics.IntST
+import wacc.frontend.semantics.CharST
+import wacc.frontend.semantics.BoolST
 
 // string representation of an object
 sealed trait Representable {
@@ -164,42 +170,68 @@ case class MoveNot(dst: Reg, src: Reg) extends Instruction("mvn")
 /* ------------------------Load & Store Instructions------------------------- */
 
 case class Load(dst: Reg, src: MemOperand) extends Instruction("ldr")
+object Load {
+    def apply(dst: Reg, src: MemOperand, semType: SemType): Instruction =
+        semType match {
+            case _: (ArrayST | PairST) => Load(dst.toX, src)
+            case IntST                 => Load(dst.toW, src)
+            case CharST | BoolST       => LoadByte(dst.toX, src)
+            case _ => throw new MatchError("Unmatched case in store")
+        }
+}
+
+case class LoadByte(dst: Reg, src: MemOperand) extends Instruction("ldrb")
 
 case class LoadUnscaled(dst: Reg, src: MemOperand) extends Instruction("ldur")
 
 case class LoadPair(dst1: Reg, dst2: Reg, addr: MemOperand) extends Instruction("ldp")
 
 object LoadSafe {
-    def apply(dst: Reg, src: Mem): ListBuffer[Instruction] = (src: @unchecked) match {
+    def apply(dst: Reg, src: Mem, semType: SemType): ListBuffer[Instruction] = (src: @unchecked) match {
         case Mem(_, Some(Imm(imm))) =>
             if (imm.fitsInUnSigned(12))
-                ListBuffer(Load(dst, src))
-            else if (imm.fitsInSigned(9))
-                ListBuffer(LoadUnscaled(dst, src))
+                ListBuffer(Load(dst, src, semType))
+            // else if (imm.fitsInSigned(9))
+            //     ListBuffer(LoadUnscaled(dst, src))
             else
+                ListBuffer(Push(tempReg)) ++
                 Move.moveImmediate(imm, tempReg) ++
-                    ListBuffer(Load(dst, Mem(tempReg)))
+                    ListBuffer(
+                        Load(dst, Mem(tempReg), semType),
+                        Pop(tempReg)
+                    )
     }
 }
 
 case class Store(src: Reg, dst: MemOperand) extends Instruction("str")
+object Store {
+    def apply(src: Reg, dst: MemOperand, semType: SemType): Instruction =
+        semType match {
+            case _: (ArrayST | PairST) => Store(src.toX, dst)
+            case IntST                 => Store(src.toW, dst)
+            case CharST | BoolST       => StoreByte(src.toW, dst)
+            case _ => throw new MatchError("Unmatched case in store")
+        }
+}
+
+case class StoreByte(src: Reg, dst: MemOperand) extends Instruction("strb")
 
 case class StoreUnscaled(dst: Reg, src: MemOperand) extends Instruction("stur")
 
 case class StorePair(src1: Reg, src2: Reg, addr: MemOperand) extends Instruction("stp")
 
 object StoreSafe {
-    def apply(src: Reg, dst: Mem): ListBuffer[Instruction] = (dst: @unchecked) match {
+    def apply(src: Reg, dst: Mem, semType: SemType): ListBuffer[Instruction] = (dst: @unchecked) match {
         case Mem(_, Some(Imm(imm))) =>
             if (imm.fitsInUnSigned(12))
-                ListBuffer(Store(src, dst))
-            else if (imm.fitsInSigned(9))
-                ListBuffer(StoreUnscaled(src, dst))
+                ListBuffer(Store(src, dst, semType))
+            // else if (imm.fitsInSigned(9))
+            //     ListBuffer(StoreUnscaled(src, dst))
             else
                 ListBuffer(Push(tempReg)) ++
                     Move.moveImmediate(imm, tempReg) ++
                     ListBuffer(
-                      Store(src, Mem(tempReg)),
+                      Store(src, Mem(tempReg), semType),
                       Pop(tempReg)
                     )
     }
@@ -221,6 +253,8 @@ object Pop {
 case class Cmp(minuend: Reg, subtrahend: Operand) extends Instruction("cmp")
 
 case class CmpBranchZero(reg: Reg, label: Label) extends Instruction("cbz")
+
+case class Tst(reg: Reg, op1: Operand) extends Instruction("tst")
 
 case class Cset(dst: Reg, cond: Cond) extends Instruction("cset")
 
@@ -247,38 +281,74 @@ case class Call(function: FunLabel) extends Instruction("bl")
 /* ------------------------ Arithmetic Instructions ------------------------- */
 
 case class Add(dst: Reg, op1: Reg, op2: Operand) extends Instruction("add")
+
+case class AddSetFlag(dst: Reg, op1: Reg, op2: Operand) extends Instruction("adds")
+
 object AddWithOverFlow {
     def apply(dst: Reg, op1: Reg, op2: Operand)(using
         CodeGenerator.PredefinedFuns
     ): ListBuffer[Instruction] = {
         ListBuffer(
-          Add(dst, op1, op2),
-          Branch(OverflowError.label, Cond.VS) // TODO: Branch to overflow handler
+          AddSetFlag(dst, op1, op2),
+          Branch(OverflowError.label, Cond.VS)
         )
     }
 }
 
+object AddImm {
+    def apply(dst: Reg, op1: Reg, op2: Operand): ListBuffer[Instruction] = (op2: @unchecked) match {
+        case Imm(imm) =>
+            if (imm.fitsInUnSigned(12))
+                ListBuffer(Add(dst, op1, op2))
+            else
+                ListBuffer(Push(tempReg)) ++
+                Move.moveImmediate(imm, tempReg) ++
+                    ListBuffer(
+                        Add(dst, op1, op2),
+                        Pop(tempReg)
+                    )
+    }
+}
+
 case class Sub(dst: Reg, op1: Reg, op2: Operand) extends Instruction("sub")
+
+case class SubSetFlag(dst: Reg, op1: Reg, op2: Operand) extends Instruction("subs")
+
 object SubWithOverFlow {
     def apply(dst: Reg, op1: Reg, op2: Operand)(using
         CodeGenerator.PredefinedFuns
     ): ListBuffer[Instruction] = {
         ListBuffer(
-          Sub(dst, op1, op2),
+          SubSetFlag(dst, op1, op2),
           Branch(OverflowError.label, Cond.VS)
         )
+    }
+}
+
+object SubImm {
+    def apply(dst: Reg, op1: Reg, op2: Operand): ListBuffer[Instruction] = (op2: @unchecked) match {
+        case Imm(imm) =>
+            if (imm.fitsInUnSigned(12))
+                ListBuffer(Sub(dst, op1, op2))
+            else
+                ListBuffer(Push(tempReg)) ++
+                Move.moveImmediate(imm, tempReg) ++
+                    ListBuffer(
+                        Sub(dst, op1, op2),
+                        Pop(tempReg)
+                    )
     }
 }
 
 // Sign extended multiply
 case class SMul(dst: Reg, op1: Reg, op2: Reg) extends Instruction("smul")
 object MulWithOverFlow {
-    def apply(dst: Reg, op1: Reg, op2: Reg)(using
+    def apply(dst: WReg, op1: WReg, op2: WReg)(using
         CodeGenerator.PredefinedFuns
     ): ListBuffer[Instruction] = {
         ListBuffer(
-          SMul(dst, op1, op2),
-          Cmp(dst, ExtendedReg(dst, Extension.sxtw)), // TODO handle X and W reg
+          SMul(dst.toX, op1, op2),
+          Cmp(dst.toX, ExtendedReg(dst, Extension.sxtw)),
           Branch(OverflowError.label, Cond.NE)
         )
     }
@@ -286,7 +356,7 @@ object MulWithOverFlow {
 
 case class SDiv(dst: Reg, op1: Reg, op2: Reg) extends Instruction("sdiv")
 object DivWithZeroErr {
-    def apply(dst: Reg, op1: Reg, op2: Reg)(using
+    def apply(dst: WReg, op1: WReg, op2: WReg)(using
         CodeGenerator.PredefinedFuns
     ): ListBuffer[Instruction] = {
         ListBuffer(
@@ -297,22 +367,18 @@ object DivWithZeroErr {
     }
 }
 
+// dst = (op1 * op2) - op3
+case class Msub(dst: Reg, op1: Reg, op2: Reg, op3: Reg) extends Instruction("msub")
+
 object ModWithZeroErr {
     // DOES NOT WORK IF OP1 = OP2
-    def apply(dst: Reg, op1: Reg, op2: Reg)(using
+    def apply(dst: WReg, op1: WReg, op2: WReg)(using
         CodeGenerator.PredefinedFuns
     ): ListBuffer[Instruction] = {
-        ListBuffer(
-          Cmp(op2, Imm(0)),
-          Branch(ZeroDivisionError.label, Cond.EQ),
-          Push(op1),
-          Push(op2),
-          SDiv(dst, op1, op2),
-          Pop(op2),
-          SMul(dst, dst, op2),
-          Pop(op2)
-        ) ++
-            SubWithOverFlow(dst, dst, op2)
+        ListBuffer(Push(tempReg)) ++ DivWithZeroErr(tempReg.toW, op1, op2) ++ ListBuffer(
+            Msub(dst, tempReg.toW, op1, op2),
+            Pop(tempReg)
+        )
     }
 }
 
@@ -442,13 +508,13 @@ case object WZR extends WReg {
     override def repr(): String = "WZR"
 }
 
-val retReg: Reg = XReg(0)
-val tempReg: Reg = XReg(8)
-val calcReg1: Reg = XReg(9)
-val calcReg2: Reg = XReg(10)
-val ip0: Reg = XReg(16)
-val ip1: Reg = XReg(17)
-val pr: Reg = XReg(18)
+val retReg = XReg(0)
+val tempReg = XReg(8)
+val calcReg1 = XReg(9)
+val calcReg2 = XReg(10)
+val ip0 = XReg(16)
+val ip1 = XReg(17)
+val pr = XReg(18)
 
 case object FP extends XReg {
     protected val id: Int = 29
