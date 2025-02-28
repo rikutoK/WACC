@@ -23,9 +23,9 @@ sealed trait PredefinedRead(val name: String, specifier: String) extends Predefi
     def instructions(using CodeGenerator.PredefinedFuns) =
         ctx.generateLiterals() ++ ListBuffer(
           DefLabel(label),
-          Push(LR, retReg),
+          Push(LR, argRegs(0)),
           Move(argRegs(1), SP),
-          Address(retReg, specifierLabel),
+          Address(argRegs(0), specifierLabel),
           Call(GlobalLabel.scanf),
           Pop(LR, retReg),
           Return
@@ -44,8 +44,8 @@ sealed trait PredefinedPrint(val name: String, specifier: String) extends Predef
         ctx.generateLiterals() ++ ListBuffer(
           DefLabel(label),
           Push(LR, XZR),
-          Move(argRegs(1), retReg),
-          Address(retReg, specifierLabel),
+          Move(argRegs(1), argRegs(0)),
+          Address(argRegs(0), specifierLabel),
           Call(GlobalLabel.printf),
           Move(retReg, Imm(0)),
           Call(GlobalLabel.fflush),
@@ -67,10 +67,10 @@ case object PrintString extends PredefinedFun {
     def instructions(using CodeGenerator.PredefinedFuns) =
         ctx.generateLiterals() ++ ListBuffer(
           DefLabel(label),
-          StorePair(LR, XZR, MemPre(SP, Imm(-16))),
-          Move(argRegs(2), retReg),
+          Push(LR, XZR),
+          Move(argRegs(2), argRegs(0)),
           LoadUnscaled(argRegs(1).toW, Mem(retReg, Imm(-4))),
-          Address(retReg, specifierLabel),
+          Address(argRegs(0), specifierLabel),
           Call(GlobalLabel.printf),
           Move(retReg, Imm(0)),
           Call(GlobalLabel.fflush),
@@ -95,7 +95,7 @@ case object PrintBool extends PredefinedFun {
         ctx.generateLiterals() ++ ListBuffer(
           DefLabel(label),
           Push(LR, XZR),
-          Cmp(retReg, Imm(0)),
+          Cmp(argRegs(0), Imm(0)),
           Branch(trueBranch, Cond.NE),
           Address(argRegs(2), falseStr),
           Branch(falseBranch),
@@ -103,7 +103,7 @@ case object PrintBool extends PredefinedFun {
           Address(argRegs(2), trueStr),
           DefLabel(falseBranch),
           LoadUnscaled(argRegs(1).toW, Mem(argRegs(2), Imm(-4))),
-          Address(retReg, specifierLabel),
+          Address(argRegs(0), specifierLabel),
           Call(GlobalLabel.printf),
           Move(retReg, Imm(0)),
           Call(GlobalLabel.fflush),
@@ -123,8 +123,7 @@ case object Println extends PredefinedFun {
         ctx.generateLiterals() ++ ListBuffer(
           DefLabel(label),
           Push(LR, XZR),
-          Move(argRegs(1), SP),
-          Address(retReg, strLabel),
+          Address(argRegs(0), strLabel),
           Call(GlobalLabel.puts),
           Move(retReg, Imm(0)),
           Call(GlobalLabel.fflush),
@@ -154,7 +153,7 @@ case object FreePair extends PredefinedFun {
     def instructions(using CodeGenerator.PredefinedFuns) = ListBuffer(
       DefLabel(label),
       Push(LR, XZR),
-      CmpBranchZero(retReg, NullError.label),
+      CmpBranchZero(argRegs(0), NullError.label),
       Call(GlobalLabel.free),
       Pop(LR, XZR),
       Return
@@ -169,9 +168,9 @@ sealed trait PredefinedError(val name: String, msg: String) extends PredefinedFu
     def instructions(using CodeGenerator.PredefinedFuns) =
         ctx.generateLiterals() ++ ListBuffer(
           DefLabel(label),
-          Address(retReg, msgLabel),
+          Address(argRegs(0), msgLabel),
           Call(PrintString.label),
-          Move(retReg, Imm(-1)),
+          Move(retReg.toW, Imm(-1)),
           Call(GlobalLabel.exit)
         )
 }
@@ -193,11 +192,11 @@ sealed trait ErrorWithArg(val name: String, format: String) extends PredefinedFu
     def instructions(using CodeGenerator.PredefinedFuns) =
         ctx.generateLiterals() ++ ListBuffer(
           DefLabel(label),
-          Address(retReg, msgLabel),
+          Address(argRegs(0), msgLabel),
           Call(GlobalLabel.printf),
-          Move(retReg, Imm(0)),
+          Move(argRegs(0), Imm(0)),
           Call(GlobalLabel.fflush),
-          Move(retReg, Imm(-1)),
+          Move(retReg.toW, Imm(-1)),
           Call(GlobalLabel.exit)
         )
 }

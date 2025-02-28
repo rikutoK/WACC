@@ -30,6 +30,10 @@ private class StringRepresentable(val value: String) extends Representable {
         .replace("\b", "\\b")
 }
 
+private class CondRepresentable(val value: Cond) extends Representable {
+    def repr(): String = s"$value"
+}
+
 // Memory access modes pre-index, post-index and offset
 sealed trait MemOperand extends Representable
 
@@ -105,6 +109,7 @@ sealed trait Instruction(mnemonic: String) extends Formattable, Product {
         case r: Representable => r
         case i: Int           => IntRepresentable(i)
         case s: String        => StringRepresentable(s)
+        case c: Cond          => CondRepresentable(c)
     }.toList
 
     def repr(): String = args match {
@@ -175,7 +180,7 @@ object Load {
         semType match {
             case _: (ArrayST | PairST) => Load(dst.toX, src)
             case IntST                 => Load(dst.toW, src)
-            case CharST | BoolST       => LoadByte(dst.toX, src)
+            case CharST | BoolST       => LoadByte(dst.toW, src)
             case _                     => throw new MatchError("Unmatched case in store")
         }
 }
@@ -470,7 +475,7 @@ object PredefinedLabel {
 
 sealed trait XReg extends Reg {
     val size = 8
-    def repr(): String = s"X$id"
+    def repr(): String = s"x$id"
 }
 object XReg {
     private val registers: Array[XReg] =
@@ -486,7 +491,7 @@ object XReg {
 
 sealed trait WReg extends Reg {
     val size = 4
-    def repr(): String = s"W$id"
+    def repr(): String = s"w$id"
 }
 object WReg {
     private val registers: Array[WReg] =
