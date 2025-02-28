@@ -40,7 +40,7 @@ class ValidProgramTest extends AnyFunSpec {
                 assert(exitCode == expectedExitCode)
                 assert(output == expectedOutput)
             }
-        }
+    }
     }
 
     ignore("Expects no errors") {
@@ -53,7 +53,7 @@ class ValidProgramTest extends AnyFunSpec {
         }
     }
 
-    val testDirs = List("basic")
+    val testDirs = List("basic", "expressions")
 
     describe("Expects correct output") {
         val testDir = "src/test/wacc/wacc_examples/valid"
