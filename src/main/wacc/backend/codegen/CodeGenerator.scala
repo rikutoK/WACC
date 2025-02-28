@@ -566,7 +566,7 @@ object CodeGenerator {
         def cmpFlagsToRegVal(cond: Cond, regMode: (Reg) => Reg): ListBuffer[Instruction] =
             ListBuffer(
               Cmp(regMode(calcReg1), regMode(calcReg2)),
-              Cset(calcReg1.toW, cond)
+              Cset(targetReg.toW, cond)
             )
 
         // X9 := arg1, X10 := arg2, res := X9
