@@ -38,7 +38,10 @@ class ValidProgramTest extends AnyFunSpec {
                 val (inputs, expectedOutput, expectedExitCode) = getFileIO(filepath.toString())
                 val (output, exitCode) = Qemu.run(tempExe.toString(), inputs)
                 assert(exitCode == expectedExitCode)
-                assert(output == expectedOutput)
+                assert(
+                  matchesFormat(expectedOutput, output),
+                  s"\nExpected: $expectedOutput\ngot: $output"
+                )
             }
         }
     }
@@ -53,18 +56,27 @@ class ValidProgramTest extends AnyFunSpec {
         }
     }
 
-    val testDirs = List("basic", "sequence", "IO", "variables", "if", "expressions")
+    val excludeDirs = List("advanced", "function", "runtimeErr", "while")
 
     describe("Expects correct output") {
         val testDir = "src/test/wacc/wacc_examples/valid"
         for (subDir <- getDirs(testDir)) {
-            if (testDirs.contains(subDir)) {
+            if (!excludeDirs.contains(subDir)) {
                 describe(subDir) {
                     get_compilation_results(s"$testDir/$subDir", code = SuccessCode)
                 }
             } else {
                 it(subDir) { pending }
             }
+        }
+    }
+
+    it("assignment") {
+        val filename = "src/test/wacc/wacc_examples/valid/array/lenArrayIndex.wacc"
+        val (result, code) = get_compilation_result(filename)
+        result match {
+            case Some(value) => println(value)
+            case None        => println("failed")
         }
     }
 }
