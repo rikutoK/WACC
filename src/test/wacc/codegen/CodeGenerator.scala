@@ -535,7 +535,38 @@ class CodeGenTest extends AnyFunSpec {
     }
 
     it("should be able to handle an array of pairs") {
-        pending
+        val waccCode = Program(
+          List(),
+          NonEmptyList.of(
+            VarDeclaration(
+              StringST,
+              Id("y", PairST(StringST, StringST)),
+              PairL(StringL("hello"), StringL("world"), StringST)
+            ),
+            VarDeclaration(
+              StringST,
+              Id("x", ArrayST(PairST(StringST, StringST))),
+              ArrayL(List(Id("y", PairST(StringST, StringST))), ArrayST(PairST(StringST, StringST)))
+            ),
+            VarDeclaration(
+              StringST,
+              Id("z", StringST),
+              FstPairElem(
+                ArrayElem(
+                  Id("x", ArrayST(PairST(StringST, StringST))),
+                  List(IntL(0)),
+                  PairST(StringST, StringST)
+                ),
+                StringST
+              )
+            ),
+            Print(false, semantics.Id("z", StringST))
+          )
+        )
+
+        val result = codeGenerator.generateAssembly(waccCode)
+
+        assertPrintOutput(result.map(_.format()).mkString, "hello")
     }
 
     it("should be able to handle 2D arrays") {
@@ -568,7 +599,26 @@ class CodeGenTest extends AnyFunSpec {
     }
 
     it("should be able to copy contents into another array") {
-        pending
+        val waccCode = Program(
+          List(),
+          NonEmptyList.of(
+            VarDeclaration(
+              StringST,
+              Id("x", ArrayST(CharST)),
+              ArrayL(List(CharL('a'), CharL('b'), CharL('c')), StringST)
+            ),
+            VarDeclaration(
+              StringST,
+              Id("y", ArrayST(CharST)),
+              Id("x", ArrayST(CharST))
+            ),
+            Print(false, semantics.Id("y", ArrayST(CharST)))
+          )
+        )
+
+        val result = codeGenerator.generateAssembly(waccCode)
+
+        assertPrintOutput(result.map(_.format()).mkString, "abc")
     }
 
     it("should have changes in both arrays when one is aliased to another") {
