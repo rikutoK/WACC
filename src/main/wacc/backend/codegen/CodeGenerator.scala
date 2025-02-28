@@ -465,7 +465,7 @@ object CodeGenerator {
                 } ++
                 regs.zip(regExprs).flatMap { case (reg, expr) =>
                     generateFromExpr(expr, calcReg1) ++ ListBuffer(Push(calcReg1))
-                } ++ regs.reverse.map(Pop(_)) ++ ListBuffer(Call(LocalLabel(id)))
+                } ++ ListBuffer(Call(LocalLabel(id))) ++ regs.reverse.map(Pop(_))
         }
 
         def pairElemGenerate(pairElem: PairElem): ListBuffer[Instruction] =
