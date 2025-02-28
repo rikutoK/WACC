@@ -9,6 +9,7 @@ import wacc.frontend.semantics.CharST
 import wacc.frontend.semantics.BoolST
 import wacc.frontend.semantics.StringST
 import wacc.frontend.semantics.?
+import wacc.backend.codegen.CodeGenerator.VarMemMap
 
 // string representation of an object
 sealed trait Representable {
@@ -308,6 +309,16 @@ object Branch {
 
 case class Call(function: FunLabel) extends Instruction("bl")
 
+object CallWithSaveArgs {
+    def apply(
+        argsEvaluationInstrs: ListBuffer[Instruction],
+        callInstrs: ListBuffer[Instruction]
+    )(implicit functionCtx: FunctionCtx, varToMem: VarMemMap): ListBuffer[Instruction] = {
+        CodeGenerator.saveCallerSavedArgs() ++ argsEvaluationInstrs ++ callInstrs ++ CodeGenerator
+            .restoreCallerSavedArgs()
+    }
+}
+
 /* ------------------------ Arithmetic Instructions ------------------------- */
 
 case class Add(dst: Reg, op1: Reg, op2: Operand) extends Instruction("add")
@@ -330,6 +341,8 @@ object AddImm {
         case Imm(imm) =>
             if (imm < 0)
                 SubImm(dst, op1, Imm(-imm))
+            else if (imm == 0)
+                ListBuffer.empty
             else if (imm.fitsInUnSigned(12))
                 ListBuffer(Add(dst, op1, op2))
             else
@@ -362,6 +375,8 @@ object SubImm {
         case Imm(imm) =>
             if (imm < 0)
                 SubImm(dst, op1, Imm(-imm))
+            else if (imm == 0)
+                ListBuffer.empty
             else if (imm.fitsInUnSigned(12))
                 ListBuffer(Sub(dst, op1, op2))
             else
@@ -513,10 +528,12 @@ object PredefinedLabel {
 }
 
 sealed trait XReg extends Reg {
-    val size = 8
+    val size = XReg.size
     def repr(): String = s"X$id"
 }
 object XReg {
+    val size = 8
+
     private val registers: Array[XReg] =
         (0 until Reg.numOfRegs - 1)
             .map(n =>
@@ -532,10 +549,12 @@ object XReg {
 }
 
 sealed trait WReg extends Reg {
-    val size = 4
+    val size = WReg.size
     def repr(): String = s"W$id"
 }
 object WReg {
+    val size = 4
+
     private val registers: Array[WReg] =
         (0 until Reg.numOfRegs - 1)
             .map(n =>
