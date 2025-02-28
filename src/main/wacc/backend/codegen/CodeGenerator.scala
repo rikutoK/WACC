@@ -604,7 +604,8 @@ object CodeGenerator {
             case _: semantics.Not => ListBuffer(Eor(targetReg.toW, targetReg.toW, Imm(true)))
             case _: semantics.Neg => NegWithOverFlow(targetReg.toW, targetReg.toW)
             // Array size stored in the header of the pointer
-            case _: semantics.Len => ListBuffer(Load(targetReg.toW, Mem(targetReg, Imm(-IntST.size))))
+            case _: semantics.Len =>
+                ListBuffer(Load(targetReg.toW, Mem(targetReg, Imm(-IntST.size))))
             // No-op becuase chars and int are stores in the same way internally
             case _: semantics.Chr =>
                 ListBuffer(
