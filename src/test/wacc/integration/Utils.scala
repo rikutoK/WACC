@@ -102,7 +102,20 @@ def matchesFormat(expected: String, actual: String): Boolean = {
     val placeholderRegex = "#[^\\s#]+#"
     val parts = expected.split(placeholderRegex)
     val escapedParts = parts.map(Regex.quote)
-    val regex = escapedParts.mkString(".*")
+
+    val placeholders = placeholderRegex.r.findAllIn(expected).toList
+    val regexParts = escapedParts
+        .zipAll(
+          placeholders.map {
+              case "#runtime_error#" => "fatal error: .*\n"
+              case _                 => ".*"
+          },
+          "",
+          ""
+        )
+        .flatMap { case (escaped, placeholder) => Seq(escaped, placeholder) }
+    val regex = regexParts.mkString
+
     actual.matches(s"^$regex$$")
 }
 
