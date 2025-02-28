@@ -40,7 +40,7 @@ class ValidProgramTest extends AnyFunSpec {
                 assert(exitCode == expectedExitCode)
                 assert(output == expectedOutput)
             }
-    }
+        }
     }
 
     ignore("Expects no errors") {
