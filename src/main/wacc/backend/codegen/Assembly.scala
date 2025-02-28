@@ -25,10 +25,15 @@ private class IntRepresentable(val value: Int) extends Representable {
 }
 
 private class StringRepresentable(val value: String) extends Representable {
-    def repr(): String = s"\"$value\""
-        .replace("\n", "\\n")
-        .replace("\t", "\\t")
-        .replace("\b", "\\b")
+    def repr(): String =
+        s"\"${value
+                .replace("\u0000", "\\0")
+                .replace("\b", "\\b")
+                .replace("\t", "\\t")
+                .replace("\n", "\\n")
+                .replace("\f", "\\f")
+                .replace("\r", "\\r")
+                .replace("\"", "\\\"")}\""
 }
 
 // Memory access modes pre-index, post-index and offset
