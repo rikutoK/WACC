@@ -99,7 +99,7 @@ def getFileIO(filename: String): (List[String], String, Int) = {
 }
 
 def matchesFormat(expected: String, actual: String): Boolean = {
-    val placeholderRegex = "#[^#]+#"
+    val placeholderRegex = "#[^\\s#]+#"
     val parts = expected.split(placeholderRegex)
     val escapedParts = parts.map(Regex.quote)
     val regex = escapedParts.mkString(".*")

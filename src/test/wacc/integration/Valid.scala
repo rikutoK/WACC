@@ -56,12 +56,12 @@ class ValidProgramTest extends AnyFunSpec {
         }
     }
 
-    val testDirs = List("basic", "sequence", "IO", "variables", "if", "expressions")
+    val excludeDirs = List("advanced", "function", "array", "scope", "runtimeErr", "pairs", "while")
 
     describe("Expects correct output") {
         val testDir = "src/test/wacc/wacc_examples/valid"
         for (subDir <- getDirs(testDir)) {
-            if (testDirs.contains(subDir)) {
+            if (!excludeDirs.contains(subDir)) {
                 describe(subDir) {
                     get_compilation_results(s"$testDir/$subDir", code = SuccessCode)
                 }
