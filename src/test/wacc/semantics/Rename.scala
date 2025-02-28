@@ -348,8 +348,7 @@ class Rename extends AnyFunSpec {
         implicit val functionTable: MutableFunctionTable = mutable.Map()
         implicit val errors: ListBuffer[SemanticError] = ListBuffer()
 
-        val result = Renamer.rename(ast)
-        print(result)
+        val _ = Renamer.rename(ast)
 
         assert(symbolTable.size == 2, "Should only have 1 function entry in case of duplication")
     }
@@ -374,8 +373,7 @@ class Rename extends AnyFunSpec {
         implicit val functionTable: MutableFunctionTable = mutable.Map()
         implicit val errors: ListBuffer[SemanticError] = ListBuffer()
 
-        val result = Renamer.rename(ast)
-        print(result)
+        val _ = Renamer.rename(ast)
 
         assert(symbolTable.size == 2, "Should only have 1 function entry in case of duplication")
     }

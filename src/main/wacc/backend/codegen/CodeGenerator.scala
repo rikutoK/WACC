@@ -53,10 +53,8 @@ object CodeGenerator {
         implicit val predefinedFuns: PredefinedFuns = mutable.Set()
         implicit val branchCtx: BranchCtx = BranchCtx(GlobalLabel.main)
 
-        // Generate functions
         val funAsm = ast.fs.flatMap(generateFromFun)
 
-        // Generate main
         implicit val regCtx: RegisterCtx = RegisterCtx()
         implicit val varToMem: VarMemMap = mutable.Map()
         val offset: Int = mapVarToMem(ast.main)
@@ -79,10 +77,7 @@ object CodeGenerator {
 
         val mainAsm = generateFromStmts(ast.main)
 
-        // Assemble everything together
         val predefinedAsm = ListBuffer.from(predefinedFuns).flatMap(_.instructions)
-
-        println(varToMem)
 
         (ListBuffer(Data) ++ strLabelCtx
             .generateLiterals() ++ prologue ++ mainAsm ++ epilogue ++ funAsm ++ predefinedAsm).toList
@@ -106,7 +101,7 @@ object CodeGenerator {
     /* Traverses through a list of statements to asign memory space to variables
        updated in varMemMap. Returns the 16 bytes aligned offset for the SP to
        decrement by */
-    private def mapVarToMem(stmts: Stmts)(implicit varToMem: VarMemMap): Int = {
+    private[wacc] def mapVarToMem(stmts: Stmts)(implicit varToMem: VarMemMap): Int = {
         def memMapStmt(offset: Int, stmt: Stmt): Int = stmt match {
             case VarDeclaration(varType, Id(name, _), _) => {
                 val byteAlignedOffset = roundUpToAllign(offset + varType.size, varType.size)
