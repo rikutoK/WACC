@@ -502,7 +502,24 @@ class CodeGenTest extends AnyFunSpec {
     }
 
     it("should be able to reuse the memory that was freed.") {
-        pending
+        val waccCode = Program(
+          List(),
+          NonEmptyList.of(
+            VarDeclaration(
+              PairST(IntST, IntST),
+              Id("p1", PairST(IntST, IntST)),
+              PairL(IntL(1), IntL(2), PairST(IntST, IntST))
+            ),
+            Free(Id("p1", PairST(IntST, IntST))),
+            Assign(
+              Id("p1", PairST(IntST, IntST)),
+              PairL(IntL(2), IntL(4), PairST(IntST, IntST))
+            )
+          )
+        )
+        val result = codeGenerator.generateAssembly(waccCode)
+
+        assertAssemblyCompiles(result.map(_.format()).mkString)
     }
 
     it("should be able to handle an array of pairs") {
