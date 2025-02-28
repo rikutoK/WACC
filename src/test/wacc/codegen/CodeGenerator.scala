@@ -420,7 +420,40 @@ class CodeGenTest extends AnyFunSpec {
 
     it("should have correct pairElem assignments") {
         // check if the values changein fst and snd
-        pending
+        val waccCode = Program(
+          List(),
+          NonEmptyList.of(
+            VarDeclaration(
+              PairST(IntST, IntST),
+              Id("p1", PairST(IntST, IntST)),
+              PairL(IntL(1), IntL(2), PairST(IntST, IntST))
+            ),
+            Assign(
+              FstPairElem(Id("p1", PairST(IntST, IntST)), IntST),
+              IntL(4)
+            ),
+            Assign(
+              SndPairElem(Id("p1", PairST(IntST, IntST)), IntST),
+              IntL(8)
+            ),
+            VarDeclaration(
+              IntST,
+              Id("x", IntST),
+              FstPairElem(Id("p1", PairST(IntST, IntST)), IntST)
+            ),
+            VarDeclaration(
+              IntST,
+              Id("y", IntST),
+              SndPairElem(Id("p1", PairST(IntST, IntST)), IntST)
+            ),
+            Print(false, Id("x", IntST)),
+            Print(false, Id("y", IntST))
+          )
+        )
+
+        val result = codeGenerator.generateAssembly(waccCode)
+
+        assertPrintOutput(result.map(_.format()).mkString, "48")
     }
 
     it("should have proper memory alignemnt in pairs") {
