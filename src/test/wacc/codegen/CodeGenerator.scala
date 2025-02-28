@@ -16,14 +16,6 @@ class CodeGenTest extends AnyFunSpec {
 
     val codeGenerator = CodeGenerator
 
-    extension (semType: SemType) {
-        private def size: Int = (semType: @unchecked) match {
-            case BoolST | CharST                      => 1
-            case IntST                                => 4
-            case StringST | ArrayST(_) | PairST(_, _) => 8 // Pointer type
-        }
-    }
-
     it("should have main label") {
         val waccCode = Program(
           List(),
@@ -111,7 +103,7 @@ class CodeGenTest extends AnyFunSpec {
           )
         )
         implicit val varToMem: CodeGenerator.VarMemMap = mutable.Map()
-        val offset = CodeGenerator.mapVarToMem(waccCode.main)
+        val offset = CodeGenerator.mapVarToMem(waccCode.main)(varToMem)
 
         assert(varToMem.contains("x"))
         assert(varToMem.contains("y"))
