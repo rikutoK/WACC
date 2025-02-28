@@ -133,89 +133,94 @@ class CodeGenTest extends AnyFunSpec {
           params = List(),
           body = NonEmptyList.of(Return(semantics.Add(IntL(5), IntL(5), IntST)))
         )
-      
-      val waccCode = Program(
-        List(
-          fun
-        ),
-        NonEmptyList.of(
-          VarDeclaration(
+
+        val waccCode = Program(
+          List(
+            fun
+          ),
+          NonEmptyList.of(
+            VarDeclaration(
               IntST,
               Id("x", IntST),
               semantics.FunCall(Id("fivePlusFive", IntST), List(), IntST)
             )
+          )
         )
-      )
 
-      val result = codeGenerator.generateAssembly(waccCode)
+        val result = codeGenerator.generateAssembly(waccCode)
 
-      assertAssemblyCompiles(result.map(_.format())
-                                  .mkString)
+        assertAssemblyCompiles(result.map(_.format()).mkString)
     }
 
     it("should be able to generate functions with maximum parameters") {
 
-      val fun = Fun(
+        val fun = Fun(
           retT = IntST,
           name = Id("bigAdd", IntST),
-          params = List(Parameter(IntST, Id("a", IntST)),
-                      Parameter(IntST, Id("b", IntST)),
-                      Parameter(IntST, Id("c", IntST)),
-                      Parameter(IntST, Id("d", IntST)),
-                      Parameter(IntST, Id("e", IntST)),
-                      Parameter(IntST, Id("f", IntST)),
-                      Parameter(IntST, Id("g", IntST)),
-                      Parameter(IntST, Id("h", IntST)),
-                      Parameter(IntST, Id("i", IntST)),
-                      Parameter(IntST, Id("j", IntST)),
-                      Parameter(IntST, Id("k", IntST)),
-                      Parameter(IntST, Id("l", IntST)),
-                      Parameter(IntST, Id("m", IntST)),
-                      Parameter(IntST, Id("n", IntST)),
-                      Parameter(IntST, Id("o", IntST)),
-                      Parameter(IntST, Id("p", IntST))),
+          params = List(
+            Parameter(IntST, Id("a", IntST)),
+            Parameter(IntST, Id("b", IntST)),
+            Parameter(IntST, Id("c", IntST)),
+            Parameter(IntST, Id("d", IntST)),
+            Parameter(IntST, Id("e", IntST)),
+            Parameter(IntST, Id("f", IntST)),
+            Parameter(IntST, Id("g", IntST)),
+            Parameter(IntST, Id("h", IntST)),
+            Parameter(IntST, Id("i", IntST)),
+            Parameter(IntST, Id("j", IntST)),
+            Parameter(IntST, Id("k", IntST)),
+            Parameter(IntST, Id("l", IntST)),
+            Parameter(IntST, Id("m", IntST)),
+            Parameter(IntST, Id("n", IntST)),
+            Parameter(IntST, Id("o", IntST)),
+            Parameter(IntST, Id("p", IntST))
+          ),
           body = NonEmptyList.of(Return(semantics.Add(IntL(5), IntL(5), IntST)))
         )
-      
-      val waccCode = Program(
-        List(
-          fun
-        ),
-        NonEmptyList.of(
-          VarDeclaration(
+
+        val waccCode = Program(
+          List(
+            fun
+          ),
+          NonEmptyList.of(
+            VarDeclaration(
               IntST,
               Id("x", IntST),
-              semantics.FunCall(Id("bigAdd", IntST), List(IntL(1),
-                                                          IntL(1),
-                                                          IntL(1),
-                                                          IntL(1),
-                                                          IntL(1),
-                                                          IntL(1),
-                                                          IntL(1),
-                                                          IntL(1),
-                                                          IntL(1),
-                                                          IntL(1),
-                                                          IntL(1),
-                                                          IntL(1),
-                                                          IntL(1),
-                                                          IntL(1),
-                                                          IntL(1)
-                                                        ), IntST)
+              semantics.FunCall(
+                Id("bigAdd", IntST),
+                List(
+                  IntL(1),
+                  IntL(1),
+                  IntL(1),
+                  IntL(1),
+                  IntL(1),
+                  IntL(1),
+                  IntL(1),
+                  IntL(1),
+                  IntL(1),
+                  IntL(1),
+                  IntL(1),
+                  IntL(1),
+                  IntL(1),
+                  IntL(1),
+                  IntL(1)
+                ),
+                IntST
+              )
             )
+          )
         )
-      )
 
-      val result = codeGenerator.generateAssembly(waccCode)
+        val result = codeGenerator.generateAssembly(waccCode)
 
-      assertResult(7)(
-        result.filter {
-            case Store(w: WReg, Mem(SP, Some(Imm(_ : Int)))) => true
-            case _                                     => false
+        assertResult(7)(
+          result.filter {
+              case Store(w: WReg, Mem(SP, Some(Imm(_: Int)))) => true
+              case _                                          => false
           }.size
-    )
+        )
 
-      assertAssemblyCompiles(result.map(_.format())
-                                  .mkString)
+        assertAssemblyCompiles(result.map(_.format()).mkString)
     }
 
     it("should not have variables that shadow a seperate scope") {
@@ -224,54 +229,60 @@ class CodeGenTest extends AnyFunSpec {
           retT = StringST,
           name = Id("five", StringST),
           params = List(),
-          body = NonEmptyList.of(VarDeclaration(
-                StringST,
-                Id("x", StringST),
-                StringL("test")
-              ),
-              Return(Id("x", StringST))
-            )
+          body = NonEmptyList.of(
+            VarDeclaration(
+              StringST,
+              Id("x", StringST),
+              StringL("test")
+            ),
+            Return(Id("x", StringST))
+          )
         )
-      
+
         val waccCode = Program(
           List(
             fun
           ),
           NonEmptyList.of(
             VarDeclaration(
-                IntST,
-                Id("x", IntST),
-                IntL(6)
-              ),
+              IntST,
+              Id("x", IntST),
+              IntL(6)
+            ),
             VarDeclaration(
-                IntST,
-                Id("y", StringST),
-                semantics.FunCall(Id("five", StringST), List(), StringST)
-              )
+              IntST,
+              Id("y", StringST),
+              semantics.FunCall(Id("five", StringST), List(), StringST)
+            )
           )
         )
 
         val result = codeGenerator.generateAssembly(waccCode)
 
-
         // through checking the assembly compiles,
         // we know its using the correct x since the type is correct
-        assertAssemblyCompiles(result.map(_.format())
-                                  .mkString)
+        assertAssemblyCompiles(result.map(_.format()).mkString)
     }
 
     it("should handle the case for deeply nested conditionals and loops") {
         def cond(e: Stmts): Stmts = NonEmptyList.of(If(BoolL(true), e, e))
-      
+
         val waccCode = Program(
           List(),
-          cond(cond(cond(cond(cond(cond(cond(NonEmptyList.of(VarDeclaration(IntST, Id("x", IntST), IntL(5))))))))))
+          cond(
+            cond(
+              cond(
+                cond(
+                  cond(cond(cond(NonEmptyList.of(VarDeclaration(IntST, Id("x", IntST), IntL(5))))))
+                )
+              )
+            )
+          )
         )
 
         val result = codeGenerator.generateAssembly(waccCode)
 
-        assertAssemblyCompiles(result.map(_.format())
-                                  .mkString)
+        assertAssemblyCompiles(result.map(_.format()).mkString)
     }
 
     it("should handle recursive functions") {
@@ -281,50 +292,91 @@ class CodeGenTest extends AnyFunSpec {
           name = Id("fiveRecurse", IntST),
           params = List(Parameter(IntST, Id("n", IntST))),
           body = NonEmptyList.of(
-                  If(
-                      Eq(Id("n", IntST), IntL(5), BoolST),
-                      NonEmptyList.of(
-                        Return(Id("n", IntST))
-                      ),
-                      NonEmptyList.of(
-                        VarDeclaration(IntST,
-                          Id("x", IntST),
-                            semantics.FunCall(
-                              Id("fiveRecurse", IntST),
-                              List(semantics.Add(Id("n", IntST), IntL(1), IntST)),
-                              IntST
-                            )
-                        ),
-                        Return(Id("x", StringST))
-                      )
-                    )
+            If(
+              Eq(Id("n", IntST), IntL(5), BoolST),
+              NonEmptyList.of(
+                Return(Id("n", IntST))
+              ),
+              NonEmptyList.of(
+                VarDeclaration(
+                  IntST,
+                  Id("x", IntST),
+                  semantics.FunCall(
+                    Id("fiveRecurse", IntST),
+                    List(semantics.Add(Id("n", IntST), IntL(1), IntST)),
+                    IntST
                   )
+                ),
+                Return(Id("x", StringST))
+              )
             )
+          )
+        )
 
         val waccCode = Program(
           List(
             fun
           ),
           NonEmptyList.of(
-            VarDeclaration(IntST,
-                          Id("x", IntST),
-                            semantics.FunCall(
-                              Id("fiveRecurse", IntST),
-                              List(IntL(0)),
-                              IntST
-                            )
-                        ),
+            VarDeclaration(
+              IntST,
+              Id("x", IntST),
+              semantics.FunCall(
+                Id("fiveRecurse", IntST),
+                List(IntL(0)),
+                IntST
+              )
+            )
           )
         )
 
         val result = codeGenerator.generateAssembly(waccCode)
 
-        assertAssemblyCompiles(result.map(_.format())
-                                  .mkString)
+        assertAssemblyCompiles(result.map(_.format()).mkString)
     }
 
     it("should be able to handle large numbers of local variables") {
-        pending
+        val waccCode = Program(
+          List(),
+          NonEmptyList.of(
+            // more variables than registers tests that we correctly use stack
+            VarDeclaration(IntST, Id("x1", IntST), IntL(10)),
+            VarDeclaration(IntST, Id("x2", IntST), IntL(10)),
+            VarDeclaration(IntST, Id("x3", IntST), IntL(10)),
+            VarDeclaration(IntST, Id("x4", IntST), IntL(10)),
+            VarDeclaration(IntST, Id("x5", IntST), IntL(10)),
+            VarDeclaration(IntST, Id("x6", IntST), IntL(10)),
+            VarDeclaration(IntST, Id("x7", IntST), IntL(10)),
+            VarDeclaration(IntST, Id("x8", IntST), IntL(10)),
+            VarDeclaration(IntST, Id("x9", IntST), IntL(10)),
+            VarDeclaration(IntST, Id("x10", IntST), IntL(10)),
+            VarDeclaration(IntST, Id("x11", IntST), IntL(10)),
+            VarDeclaration(IntST, Id("x12", IntST), IntL(10)),
+            VarDeclaration(IntST, Id("x13", IntST), IntL(10)),
+            VarDeclaration(IntST, Id("x14", IntST), IntL(10)),
+            VarDeclaration(IntST, Id("x15", IntST), IntL(10)),
+            VarDeclaration(IntST, Id("x16", IntST), IntL(10)),
+            VarDeclaration(IntST, Id("x17", IntST), IntL(10)),
+            VarDeclaration(IntST, Id("x18", IntST), IntL(10)),
+            VarDeclaration(IntST, Id("x19", IntST), IntL(10)),
+            VarDeclaration(IntST, Id("x20", IntST), IntL(10)),
+            VarDeclaration(IntST, Id("x21", IntST), IntL(10)),
+            VarDeclaration(IntST, Id("x22", IntST), IntL(10)),
+            VarDeclaration(IntST, Id("x23", IntST), IntL(10)),
+            VarDeclaration(IntST, Id("x24", IntST), IntL(10)),
+            VarDeclaration(IntST, Id("x25", IntST), IntL(10)),
+            VarDeclaration(IntST, Id("x26", IntST), IntL(10)),
+            VarDeclaration(IntST, Id("x27", IntST), IntL(10)),
+            VarDeclaration(IntST, Id("x28", IntST), IntL(10)),
+            VarDeclaration(IntST, Id("x29", IntST), IntL(10)),
+            VarDeclaration(IntST, Id("x30", IntST), IntL(10)),
+            VarDeclaration(IntST, Id("x31", IntST), IntL(10)),
+            VarDeclaration(IntST, Id("x32", IntST), IntL(10))
+          )
+        )
+        val result = codeGenerator.generateAssembly(waccCode)
+
+        assertAssemblyCompiles(result.map(_.format()).mkString)
     }
 
     it("should be able to create nested pairs") {
@@ -353,7 +405,33 @@ class CodeGenTest extends AnyFunSpec {
     }
 
     it("should be able to handle 2D arrays") {
-        pending
+        val waccCode = Program(
+          List(),
+          NonEmptyList.of(
+            // more variables than registers tests that we correctly use stack
+            VarDeclaration(
+              ArrayST(IntST),
+              Id("x1", ArrayST(IntST)),
+              ArrayL(List(IntL(1), IntL(2), IntL(3)), ArrayST(IntST))
+            ),
+            VarDeclaration(
+              ArrayST(IntST),
+              Id("x2", ArrayST(IntST)),
+              ArrayL(List(IntL(4), IntL(5), IntL(6)), ArrayST(IntST))
+            ),
+            VarDeclaration(
+              ArrayST(ArrayST(IntST)),
+              Id("arr", ArrayST(ArrayST(IntST))),
+              ArrayL(
+                List(Id("x1", ArrayST(IntST)), Id("x2", ArrayST(IntST))),
+                ArrayST(ArrayST(IntST))
+              )
+            )
+          )
+        )
+        val result = codeGenerator.generateAssembly(waccCode)
+
+        assertAssemblyCompiles(result.map(_.format()).mkString)
     }
 
     it("should be able to copy contents into another array") {
