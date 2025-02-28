@@ -496,7 +496,30 @@ class CodeGenTest extends AnyFunSpec {
     }
 
     it("should have changes in both arrays when one is aliased to another") {
-        pending
+        val waccCode = Program(
+          List(),
+          NonEmptyList.of(
+            VarDeclaration(
+              StringST,
+              Id("x", ArrayST(CharST)),
+              ArrayL(List(CharL('a'), CharL('b'), CharL('c')), StringST)
+            ),
+            VarDeclaration(
+              StringST,
+              Id("y", ArrayST(CharST)),
+              Id("x", ArrayST(CharST))
+            ),
+            Assign(
+              ArrayElem(Id("x", ArrayST(CharST)), List(IntL(0)), CharST),
+              CharL('d')
+            ),
+            Print(false, semantics.Id("y", ArrayST(CharST)))
+          )
+        )
+
+        val result = codeGenerator.generateAssembly(waccCode)
+
+        assertPrintOutput(result.map(_.format()).mkString, "dbc")
     }
 
     it("should print char[] with PrintString") {
@@ -518,6 +541,35 @@ class CodeGenTest extends AnyFunSpec {
     }
 
     it("should handle strings being stored in pairs") {
-        pending
+        val waccCode = Program(
+          List(),
+          NonEmptyList.of(
+            VarDeclaration(
+              PairST(StringST, StringST),
+              Id("x", PairST(StringST, StringST)),
+              PairL(
+                StringL("hello"),
+                StringL("world"),
+                PairST(StringST, StringST)
+              )
+            ),
+            VarDeclaration(
+              StringST,
+              Id("y", StringST),
+              FstPairElem(Id("x", PairST(StringST, StringST)), StringST)
+            ),
+            VarDeclaration(
+              StringST,
+              Id("z", StringST),
+              SndPairElem(Id("x", PairST(StringST, StringST)), StringST)
+            ),
+            Print(false, Id("y", StringST)),
+            Print(false, Id("z", StringST))
+          )
+        )
+
+        val result = codeGenerator.generateAssembly(waccCode)
+
+        assertPrintOutput(result.map(_.format()).mkString, "helloworld")
     }
 }
