@@ -85,9 +85,9 @@ object CodeGenerator {
 
     extension (semType: SemType) {
         private def size: Int = (semType: @unchecked) match {
-            case BoolST | CharST                      => 1
-            case IntST                                => 4
-            case StringST | ArrayST(_) | PairST(_, _) => 8 // Pointer type
+            case BoolST | CharST                          => 1
+            case IntST                                    => 4
+            case StringST | ? | ArrayST(_) | PairST(_, _) => 8 // Pointer type
         }
     }
 
@@ -268,7 +268,18 @@ object CodeGenerator {
             case semantics.Assign(target, value)          => assignStmtGenerate(target, value)
             case semantics.Read(target)                   => readGenerate(target)
             case semantics.Free(expr) =>
-                generateStmtFromSingleExpr(expr, ListBuffer(Call(GlobalLabel.free)))
+                generateStmtFromSingleExpr(
+                  expr,
+                  expr.semType match {
+                      case _: PairST => ListBuffer(Call(FreePair.label))
+                      case _: ArrayST =>
+                          ListBuffer(
+                            codegen.Sub(argRegs(0), argRegs(0), Imm(IntST.size)),
+                            Call(GlobalLabel.free)
+                          )
+                      case _ => throw new MatchError("Unmatched case in Free")
+                  }
+                )
             case semantics.Return(expr) =>
                 generateStmtFromSingleExpr(
                   expr,
@@ -409,12 +420,6 @@ object CodeGenerator {
         }
 
         def pairElemGenerate(pairElem: PairElem): ListBuffer[Instruction] = {
-
-            def extractLValue(v: PairElem): LValue = v match {
-                case FstPairElem(v, _) => v
-                case SndPairElem(v, _) => v
-            }
-
             def pairInstrs(reg: Reg): ListBuffer[Instruction] =
                 ListBuffer(
                   // Null pointer dereference check
@@ -426,7 +431,9 @@ object CodeGenerator {
             varStoredInReg(pairElem) match {
                 case Some(reg) => pairInstrs(reg)
                 case None =>
-                    generateFromLValue(extractLValue(pairElem), retReg) ++ pairInstrs(retReg)
+                    generateFromLValue(pairElem.arg, calcReg1) ++ ListBuffer(
+                      Load(calcReg1, Mem(calcReg1))
+                    ) ++ pairInstrs(calcReg1)
             }
 
         }
@@ -473,7 +480,7 @@ object CodeGenerator {
             generateFromLValue(pairElem, targetReg) ++
                 // Dereference the pointer and load the value
                 ListBuffer(
-                  Load(targetReg, Mem(targetReg, Imm(pairElem.offset)), pairElem.semType)
+                  Load(targetReg, Mem(targetReg), pairElem.semType)
                 )
 
         def arrayLiteralGenerate(literal: ArrayL): ListBuffer[Instruction] = {
@@ -559,7 +566,7 @@ object CodeGenerator {
         def cmpFlagsToRegVal(cond: Cond, regMode: (Reg) => Reg): ListBuffer[Instruction] =
             ListBuffer(
               Cmp(regMode(calcReg1), regMode(calcReg2)),
-              Cset(calcReg1.toW, cond)
+              Cset(targetReg.toW, cond)
             )
 
         // X9 := arg1, X10 := arg2, res := X9
@@ -595,9 +602,10 @@ object CodeGenerator {
 
         val unOpInstrs = unOp match {
             case _: semantics.Not => ListBuffer(Eor(targetReg.toW, targetReg.toW, Imm(true)))
-            case _: semantics.Neg => ListBuffer(codegen.Neg(targetReg.toW, targetReg.toW))
+            case _: semantics.Neg => NegWithOverFlow(targetReg.toW, targetReg.toW)
             // Array size stored in the header of the pointer
-            case _: semantics.Len => ListBuffer(Load(targetReg.toW, Mem(targetReg)))
+            case _: semantics.Len =>
+                ListBuffer(Load(targetReg.toW, Mem(targetReg, Imm(-IntST.size))))
             // No-op becuase chars and int are stores in the same way internally
             case _: semantics.Chr =>
                 ListBuffer(
