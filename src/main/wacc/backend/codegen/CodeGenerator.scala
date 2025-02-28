@@ -229,15 +229,19 @@ object CodeGenerator {
                 case _      => throw new MatchError("Unmatched case in readGenerate")
             }
 
-
             val (defaultValInstrs, assignInstrs) = varStoredInReg(target) match {
                 case Some(reg) => (ListBuffer(Move(argRegs(0), reg)), ListBuffer(Move(reg, retReg)))
                 case None =>
-                    (generateFromLValue(target, calcReg1) ++ ListBuffer(Load(argRegs(0), Mem(calcReg1), target.semType), Push(calcReg1)), 
-                        ListBuffer(
-                          Pop(calcReg1),
-                          Store(retReg, Mem(calcReg1), target.semType)
-                        ))
+                    (
+                      generateFromLValue(target, calcReg1) ++ ListBuffer(
+                        Load(argRegs(0), Mem(calcReg1), target.semType),
+                        Push(calcReg1)
+                      ),
+                      ListBuffer(
+                        Pop(calcReg1),
+                        Store(retReg, Mem(calcReg1), target.semType)
+                      )
+                    )
             }
 
             defaultValInstrs ++ ListBuffer(Call(func.label)) ++ assignInstrs
@@ -370,7 +374,7 @@ object CodeGenerator {
             ): ListBuffer[Instruction] =
                 (arrayElem: @unchecked) match {
                     case ArrayElem(_, Nil, elemType) => acc ++ ListBuffer(Move(targetReg, calcReg1))
-                    case a @ ArrayElem(id@Id(v, ArrayST(elemType)), expr :: es, et) => {
+                    case a @ ArrayElem(id @ Id(v, ArrayST(elemType)), expr :: es, et) => {
                         val unfoldInstrs = ListBuffer(Push(calcReg1)) ++
                             generateFromExpr(expr, calcReg2) ++
                             ListBuffer(

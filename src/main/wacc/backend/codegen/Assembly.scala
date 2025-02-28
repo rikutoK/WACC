@@ -502,7 +502,7 @@ object PredefinedLabel {
 
 sealed trait XReg extends Reg {
     val size = 8
-    def repr(): String = s"x$id"
+    def repr(): String = s"X$id"
 }
 object XReg {
     private val registers: Array[XReg] =
@@ -518,7 +518,7 @@ object XReg {
 
 sealed trait WReg extends Reg {
     val size = 4
-    def repr(): String = s"w$id"
+    def repr(): String = s"W$id"
 }
 object WReg {
     private val registers: Array[WReg] =
