@@ -145,14 +145,20 @@ object CodeGenerator {
         (regList.take(regParams.size), stackMems.toList, roundUpToAllign(fpOffset, spAllign))
     }
 
-    def saveCallerSavedArgs()(implicit functionCtx: FunctionCtx, varToMem: VarMemMap): ListBuffer[Instruction] = {
+    def saveCallerSavedArgs()(implicit
+        functionCtx: FunctionCtx,
+        varToMem: VarMemMap
+    ): ListBuffer[Instruction] = {
         functionCtx.params match {
             case None => ListBuffer.empty
-            case Some(params) => 
+            case Some(params) =>
                 var offset = ((params.size + 1) / 2) * (2 * XReg.size)
 
                 val pushInstrs = params.zip(argRegs).sliding(2).map {
-                    case List((Parameter(_, Id(name1, _)), reg1), ((Parameter(_, Id(name2, _))), reg2)) => {
+                    case List(
+                          (Parameter(_, Id(name1, _)), reg1),
+                          ((Parameter(_, Id(name2, _))), reg2)
+                        ) => {
                         offset -= XReg.size
                         varToMem(name2) = Mem(ip0, Imm(offset))
                         offset -= XReg.size
@@ -171,12 +177,18 @@ object CodeGenerator {
         }
     }
 
-    def restoreCallerSavedArgs()(implicit functionCtx: FunctionCtx, varToMem: VarMemMap): ListBuffer[Instruction] = {
+    def restoreCallerSavedArgs()(implicit
+        functionCtx: FunctionCtx,
+        varToMem: VarMemMap
+    ): ListBuffer[Instruction] = {
         functionCtx.params match {
             case None => ListBuffer.empty
-            case Some(params) => 
+            case Some(params) =>
                 val popInstrs = params.zip(argRegs).sliding(2).map {
-                    case List((Parameter(_, Id(name1, _)), reg1), ((Parameter(_, Id(name2, _))), reg2)) => {
+                    case List(
+                          (Parameter(_, Id(name1, _)), reg1),
+                          ((Parameter(_, Id(name2, _))), reg2)
+                        ) => {
                         varToMem(name2) = reg2
                         varToMem(name1) = reg1
                         Pop(reg1, reg2)
@@ -189,8 +201,8 @@ object CodeGenerator {
                 }
 
                 ListBuffer(Move(ip0, retReg)) ++
-                ListBuffer.from(popInstrs).reverse ++
-                ListBuffer(Move(retReg, ip0))
+                    ListBuffer.from(popInstrs).reverse ++
+                    ListBuffer(Move(retReg, ip0))
         }
     }
 
@@ -215,10 +227,10 @@ object CodeGenerator {
         regCtx.callerSavedArgs.drop(params.size)
 
         ListBuffer(DefLabel(LocalLabel(name))) ++
-        ListBuffer(
-          Push(FP, LR),
-          Move(FP, SP)
-        ) ++
+            ListBuffer(
+              Push(FP, LR),
+              Move(FP, SP)
+            ) ++
             SubImm(SP, SP, Imm(spOffset)) ++ // Byte allign SP
             generateFromStmts(body)
     }
@@ -288,7 +300,7 @@ object CodeGenerator {
             }
 
             CallWithSaveArgs(defaultValInstrs, ListBuffer(Call(func.label))) ++
-            assignInstrs
+                assignInstrs
         }
 
         def ifStmtGenerate(cond: Expr, thenB: Stmts, elseB: Stmts): ListBuffer[Instruction] = {
@@ -332,9 +344,12 @@ object CodeGenerator {
                 )
             case semantics.Return(expr) =>
                 generateFromExpr(expr, retReg) ++
-                  ListBuffer(Move(SP, FP), Pop(FP, LR), codegen.Return)
+                    ListBuffer(Move(SP, FP), Pop(FP, LR), codegen.Return)
             case semantics.Exit(expr) =>
-                CallWithSaveArgs(generateFromExpr(expr, argRegs(0)), ListBuffer(Call(GlobalLabel.exit)))
+                CallWithSaveArgs(
+                  generateFromExpr(expr, argRegs(0)),
+                  ListBuffer(Call(GlobalLabel.exit))
+                )
             case semantics.Print(ln, expr) => {
                 val fun: PredefinedFun = (expr.semType: @unchecked) match {
                     case IntST                      => PrintInt
@@ -344,7 +359,10 @@ object CodeGenerator {
                     case _: PairST                  => PrintPointer
                     case _: ArrayST                 => PrintPointer
                 }
-                val funcCallInstrs = ListBuffer[Instruction](Call(fun.label)) ++ (if (ln) ListBuffer(Call(Println.label)) else ListBuffer())
+                val funcCallInstrs =
+                    ListBuffer[Instruction](Call(fun.label)) ++ (if (ln)
+                                                                     ListBuffer(Call(Println.label))
+                                                                 else ListBuffer())
                 CallWithSaveArgs(generateFromExpr(expr, argRegs(0)), funcCallInstrs)
             }
             case semantics.If(cond, thenB, elseB) => ifStmtGenerate(cond, thenB, elseB)
@@ -513,17 +531,18 @@ object CodeGenerator {
 
             val fpSpOffset = FP.size + LR.size
             val spOffset = fpOffset - fpSpOffset
-            
+
             CallWithSaveArgs(
-                SubImm(SP, SP, Imm(spOffset)) ++
-                regExprs.zip(regs).flatMap(generateFromExpr(_, _)) ++
-                mems.map {
-                    case Mem(FP, Some(Imm(offset))) => Mem(SP, Imm(offset - fpSpOffset))
-                    case _ => throw new MatchError("Unmatched case in getParamsMemory")
-                }.zip(memExprs).flatMap { case (mem, expr) =>
-                    generateFromExpr(expr, calcReg1) ++ StoreSafe(calcReg1, mem, expr.semType)
-                },
-                ListBuffer(Call(LocalLabel(id)))
+              SubImm(SP, SP, Imm(spOffset)) ++
+                  regExprs.zip(regs).flatMap(generateFromExpr(_, _)) ++
+                  mems.map {
+                      case Mem(FP, Some(Imm(offset))) => Mem(SP, Imm(offset - fpSpOffset))
+                      case _ => throw new MatchError("Unmatched case in getParamsMemory")
+                  }.zip(memExprs)
+                      .flatMap { case (mem, expr) =>
+                          generateFromExpr(expr, calcReg1) ++ StoreSafe(calcReg1, mem, expr.semType)
+                      },
+              ListBuffer(Call(LocalLabel(id)))
             )
         }
 
@@ -545,19 +564,19 @@ object CodeGenerator {
             // Pre: Array base pointer already stored in X8
             def storeExprToMem(expr: Expr): ListBuffer[Instruction] =
                 ListBuffer(Push(tempReg)) ++
-                generateFromExpr(expr, calcReg1) ++
-                ListBuffer(
-                    Pop(tempReg),
-                    Store(calcReg1, Mem(tempReg), expr.semType), // Store expr to array
-                    codegen.Add(tempReg, tempReg, Imm(elemT.size)) // Increment by elemT size
-                )
+                    generateFromExpr(expr, calcReg1) ++
+                    ListBuffer(
+                      Pop(tempReg),
+                      Store(calcReg1, Mem(tempReg), expr.semType), // Store expr to array
+                      codegen.Add(tempReg, tempReg, Imm(elemT.size)) // Increment by elemT size
+                    )
 
             CallWithSaveArgs(
-                // 4 bytes for size + array length * elem size
-                Move.moveImmediate(IntST.size + exprs.size * elemT.size, argRegs(0)),
-                ListBuffer(Call(Malloc.label))
+              // 4 bytes for size + array length * elem size
+              Move.moveImmediate(IntST.size + exprs.size * elemT.size, argRegs(0)),
+              ListBuffer(Call(Malloc.label))
             ) ++
-            ListBuffer(Move(tempReg, retReg)) ++ // Move array base pointer to temp reg
+                ListBuffer(Move(tempReg, retReg)) ++ // Move array base pointer to temp reg
                 Move.moveImmediate(exprs.size, calcReg1) ++
                 ListBuffer(
                   Store(calcReg1.toW, Mem(tempReg)), // Store the length to the first 4 bytes
@@ -566,7 +585,7 @@ object CodeGenerator {
                 ) ++
                 exprs.flatMap(storeExprToMem) ++
                 ListBuffer(
-                  Move(targetReg, retReg), // Move the array base pointer to target
+                  Move(targetReg, retReg) // Move the array base pointer to target
                 )
         }
 
@@ -578,8 +597,8 @@ object CodeGenerator {
                 )
 
             CallWithSaveArgs(
-                ListBuffer(Move(argRegs(0), Imm(PairST(?, ?).size))),
-                ListBuffer(Call(Malloc.label))
+              ListBuffer(Move(argRegs(0), Imm(PairST(?, ?).size))),
+              ListBuffer(Call(Malloc.label))
             ) ++
                 storeExprToMem(literal.firstV, true) ++
                 storeExprToMem(literal.secondV, false) ++

@@ -310,8 +310,12 @@ object Branch {
 case class Call(function: FunLabel) extends Instruction("bl")
 
 object CallWithSaveArgs {
-    def apply(argsEvaluationInstrs: ListBuffer[Instruction], callInstrs: ListBuffer[Instruction])(implicit functionCtx: FunctionCtx, varToMem: VarMemMap): ListBuffer[Instruction] = {
-        CodeGenerator.saveCallerSavedArgs() ++ argsEvaluationInstrs ++ callInstrs ++ CodeGenerator.restoreCallerSavedArgs()
+    def apply(
+        argsEvaluationInstrs: ListBuffer[Instruction],
+        callInstrs: ListBuffer[Instruction]
+    )(implicit functionCtx: FunctionCtx, varToMem: VarMemMap): ListBuffer[Instruction] = {
+        CodeGenerator.saveCallerSavedArgs() ++ argsEvaluationInstrs ++ callInstrs ++ CodeGenerator
+            .restoreCallerSavedArgs()
     }
 }
 
