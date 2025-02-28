@@ -5,8 +5,10 @@ import cats.data.NonEmptyList
 import scala.language.implicitConversions
 import scala.collection.mutable.ListBuffer
 import scala.collection.mutable
+import java.nio.file.{Files, Path}
 
 import wacc.backend.{codegen}
+import wacc.{writeToFile, Qemu, CrossCompiler}
 import wacc.frontend.semantics.*
 import wacc.frontend.{semantics}
 
@@ -15,6 +17,18 @@ class CodeGenTest extends AnyFunSpec {
     implicit def insertPos[T](f: ((Int, Int)) => T): T = f((0, 0))
 
     val codeGenerator = CodeGenerator
+
+    def assertAssemblyCompiles(assembly: String): Unit = {
+        val tempAsm: Path = Files.createTempFile("asm-", ".s")
+        writeToFile(tempAsm.toString(), assembly)
+        val tempExe: Path = Files.createTempFile("exe-", "")
+
+        val compileExitCode = CrossCompiler.compile(tempAsm.toString, tempExe.toString())
+        assert(compileExitCode == 0, "Cross Compilation Failed")
+
+        val (output, exitCode) = Qemu.run(tempExe.toString(), List())
+        assert(exitCode == 0)
+    }
 
     it("should have main label") {
         val waccCode = Program(
@@ -112,25 +126,201 @@ class CodeGenTest extends AnyFunSpec {
     }
 
     it("should be able to generate functions without parameters") {
-        pending
+        // some arguments should be pushed to the stack.
+        val fun = Fun(
+          retT = IntST,
+          name = Id("fivePlusFive", IntST),
+          params = List(),
+          body = NonEmptyList.of(Return(semantics.Add(IntL(5), IntL(5), IntST)))
+        )
+      
+      val waccCode = Program(
+        List(
+          fun
+        ),
+        NonEmptyList.of(
+          VarDeclaration(
+              IntST,
+              Id("x", IntST),
+              semantics.FunCall(Id("fivePlusFive", IntST), List(), IntST)
+            )
+        )
+      )
+
+      val result = codeGenerator.generateAssembly(waccCode)
+
+      assertAssemblyCompiles(result.map(_.format())
+                                  .mkString)
     }
 
     it("should be able to generate functions with maximum parameters") {
-        // some arguments should be pushed to the stack.
-        pending
+
+      val fun = Fun(
+          retT = IntST,
+          name = Id("bigAdd", IntST),
+          params = List(Parameter(IntST, Id("a", IntST)),
+                      Parameter(IntST, Id("b", IntST)),
+                      Parameter(IntST, Id("c", IntST)),
+                      Parameter(IntST, Id("d", IntST)),
+                      Parameter(IntST, Id("e", IntST)),
+                      Parameter(IntST, Id("f", IntST)),
+                      Parameter(IntST, Id("g", IntST)),
+                      Parameter(IntST, Id("h", IntST)),
+                      Parameter(IntST, Id("i", IntST)),
+                      Parameter(IntST, Id("j", IntST)),
+                      Parameter(IntST, Id("k", IntST)),
+                      Parameter(IntST, Id("l", IntST)),
+                      Parameter(IntST, Id("m", IntST)),
+                      Parameter(IntST, Id("n", IntST)),
+                      Parameter(IntST, Id("o", IntST)),
+                      Parameter(IntST, Id("p", IntST))),
+          body = NonEmptyList.of(Return(semantics.Add(IntL(5), IntL(5), IntST)))
+        )
+      
+      val waccCode = Program(
+        List(
+          fun
+        ),
+        NonEmptyList.of(
+          VarDeclaration(
+              IntST,
+              Id("x", IntST),
+              semantics.FunCall(Id("bigAdd", IntST), List(IntL(1),
+                                                          IntL(1),
+                                                          IntL(1),
+                                                          IntL(1),
+                                                          IntL(1),
+                                                          IntL(1),
+                                                          IntL(1),
+                                                          IntL(1),
+                                                          IntL(1),
+                                                          IntL(1),
+                                                          IntL(1),
+                                                          IntL(1),
+                                                          IntL(1),
+                                                          IntL(1),
+                                                          IntL(1)
+                                                        ), IntST)
+            )
+        )
+      )
+
+      val result = codeGenerator.generateAssembly(waccCode)
+
+      assertResult(7)(
+        result.filter {
+            case Store(w: WReg, Mem(SP, Some(Imm(_ : Int)))) => true
+            case _                                     => false
+          }.size
+    )
+
+      assertAssemblyCompiles(result.map(_.format())
+                                  .mkString)
     }
 
     it("should not have variables that shadow a seperate scope") {
-        pending
+        // some arguments should be pushed to the stack.
+        val fun = Fun(
+          retT = StringST,
+          name = Id("five", StringST),
+          params = List(),
+          body = NonEmptyList.of(VarDeclaration(
+                StringST,
+                Id("x", StringST),
+                StringL("test")
+              ),
+              Return(Id("x", StringST))
+            )
+        )
+      
+        val waccCode = Program(
+          List(
+            fun
+          ),
+          NonEmptyList.of(
+            VarDeclaration(
+                IntST,
+                Id("x", IntST),
+                IntL(6)
+              ),
+            VarDeclaration(
+                IntST,
+                Id("y", StringST),
+                semantics.FunCall(Id("five", StringST), List(), StringST)
+              )
+          )
+        )
+
+        val result = codeGenerator.generateAssembly(waccCode)
+
+
+        // through checking the assembly compiles,
+        // we know its using the correct x since the type is correct
+        assertAssemblyCompiles(result.map(_.format())
+                                  .mkString)
     }
 
     it("should handle the case for deeply nested conditionals and loops") {
-        pending
+        def cond(e: Stmts): Stmts = NonEmptyList.of(If(BoolL(true), e, e))
+      
+        val waccCode = Program(
+          List(),
+          cond(cond(cond(cond(cond(cond(cond(NonEmptyList.of(VarDeclaration(IntST, Id("x", IntST), IntL(5))))))))))
+        )
+
+        val result = codeGenerator.generateAssembly(waccCode)
+
+        assertAssemblyCompiles(result.map(_.format())
+                                  .mkString)
     }
 
     it("should handle recursive functions") {
         // fibonacci or factorial
-        pending
+        val fun = Fun(
+          retT = IntST,
+          name = Id("fiveRecurse", IntST),
+          params = List(Parameter(IntST, Id("n", IntST))),
+          body = NonEmptyList.of(
+                  If(
+                      Eq(Id("n", IntST), IntL(5), BoolST),
+                      NonEmptyList.of(
+                        Return(Id("n", IntST))
+                      ),
+                      NonEmptyList.of(
+                        VarDeclaration(IntST,
+                          Id("x", IntST),
+                            semantics.FunCall(
+                              Id("fiveRecurse", IntST),
+                              List(semantics.Add(Id("n", IntST), IntL(1), IntST)),
+                              IntST
+                            )
+                        ),
+                        Return(Id("x", StringST))
+                      )
+                    )
+                  )
+            )
+
+        val waccCode = Program(
+          List(
+            fun
+          ),
+          NonEmptyList.of(
+            VarDeclaration(IntST,
+                          Id("x", IntST),
+                            semantics.FunCall(
+                              Id("fiveRecurse", IntST),
+                              List(IntL(0)),
+                              IntST
+                            )
+                        ),
+          )
+        )
+
+        val result = codeGenerator.generateAssembly(waccCode)
+
+        assertAssemblyCompiles(result.map(_.format())
+                                  .mkString)
     }
 
     it("should be able to handle large numbers of local variables") {
