@@ -38,7 +38,10 @@ class ValidProgramTest extends AnyFunSpec {
                 val (inputs, expectedOutput, expectedExitCode) = getFileIO(filepath.toString())
                 val (output, exitCode) = Qemu.run(tempExe.toString(), inputs)
                 assert(exitCode == expectedExitCode)
-                assert(output == expectedOutput)
+                assert(
+                  matchesFormat(expectedOutput, output),
+                  s"\nExpected: $expectedOutput\ngot: $output"
+                )
             }
         }
     }
