@@ -229,16 +229,18 @@ object CodeGenerator {
                 case _      => throw new MatchError("Unmatched case in readGenerate")
             }
 
-            val assignInstrs = varStoredInReg(target) match {
-                case Some(reg) => ListBuffer(Move(reg, retReg))
+
+            val (defaultValInstrs, assignInstrs) = varStoredInReg(target) match {
+                case Some(reg) => (ListBuffer(Move(argRegs(0), reg)), ListBuffer(Move(reg, retReg)))
                 case None =>
-                    generateFromLValue(target, calcReg1) ++
+                    (generateFromLValue(target, calcReg1) ++ ListBuffer(Load(argRegs(0), Mem(calcReg1), target.semType), Push(calcReg1)), 
                         ListBuffer(
+                          Pop(calcReg1),
                           Store(retReg, Mem(calcReg1), target.semType)
-                        )
+                        ))
             }
 
-            ListBuffer(Call(func.label)) ++ assignInstrs
+            defaultValInstrs ++ ListBuffer(Call(func.label)) ++ assignInstrs
         }
 
         def generateStmtFromSingleExpr(
@@ -475,7 +477,7 @@ object CodeGenerator {
                 } ++
                 regs.zip(regExprs).flatMap { case (reg, expr) =>
                     generateFromExpr(expr, calcReg1) ++ ListBuffer(Push(calcReg1))
-                } ++ regs.reverse.map(Pop(_))
+                } ++ regs.reverse.map(Pop(_)) ++ ListBuffer(Call(LocalLabel(id)))
         }
 
         def pairElemGenerate(pairElem: PairElem): ListBuffer[Instruction] =
