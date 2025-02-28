@@ -85,9 +85,9 @@ object CodeGenerator {
 
     extension (semType: SemType) {
         private def size: Int = (semType: @unchecked) match {
-            case BoolST | CharST                      => 1
-            case IntST                                => 4
-            case StringST | ArrayST(_) | PairST(_, _) => 8 // Pointer type
+            case BoolST | CharST                          => 1
+            case IntST                                    => 4
+            case StringST | ? | ArrayST(_) | PairST(_, _) => 8 // Pointer type
         }
     }
 
@@ -480,7 +480,7 @@ object CodeGenerator {
             generateFromLValue(pairElem, targetReg) ++
                 // Dereference the pointer and load the value
                 ListBuffer(
-                  Load(targetReg, Mem(targetReg, Imm(pairElem.offset)), pairElem.semType)
+                  Load(targetReg, Mem(targetReg), pairElem.semType)
                 )
 
         def arrayLiteralGenerate(literal: ArrayL): ListBuffer[Instruction] = {
@@ -604,7 +604,8 @@ object CodeGenerator {
             case _: semantics.Not => ListBuffer(Eor(targetReg.toW, targetReg.toW, Imm(true)))
             case _: semantics.Neg => NegWithOverFlow(targetReg.toW, targetReg.toW)
             // Array size stored in the header of the pointer
-            case _: semantics.Len => ListBuffer(Load(targetReg.toW, Mem(targetReg)))
+            case _: semantics.Len =>
+                ListBuffer(Load(targetReg.toW, Mem(targetReg, Imm(-IntST.size))))
             // No-op becuase chars and int are stores in the same way internally
             case _: semantics.Chr =>
                 ListBuffer(
