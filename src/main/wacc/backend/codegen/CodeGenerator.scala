@@ -154,7 +154,7 @@ object CodeGenerator {
             case Some(params) =>
                 var offset = ((params.size + 1) / 2) * (2 * XReg.size)
 
-                val pushInstrs = params.zip(argRegs).sliding(2).map {
+                val pushInstrs = params.zip(argRegs).grouped(2).map {
                     case List(
                           (Parameter(_, Id(name1, _)), reg1),
                           ((Parameter(_, Id(name2, _))), reg2)
@@ -184,7 +184,7 @@ object CodeGenerator {
         functionCtx.params match {
             case None => ListBuffer.empty
             case Some(params) =>
-                val popInstrs = params.zip(argRegs).sliding(2).map {
+                val popInstrs = params.zip(argRegs).grouped(2).map {
                     case List(
                           (Parameter(_, Id(name1, _)), reg1),
                           ((Parameter(_, Id(name2, _))), reg2)
@@ -542,7 +542,7 @@ object CodeGenerator {
                       .flatMap { case (mem, expr) =>
                           generateFromExpr(expr, calcReg1) ++ StoreSafe(calcReg1, mem, expr.semType)
                       },
-              ListBuffer(Call(LocalLabel(id)))
+              ListBuffer(Call(LocalLabel(id)), Move(targetReg, retReg))
             )
         }
 
