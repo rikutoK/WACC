@@ -493,12 +493,24 @@ class CodeGenTest extends AnyFunSpec {
             Assign(
               Id("p2", PairST(IntST, IntST)),
               Id("p1", PairST(IntST, IntST))
-            )
+            ),
+            VarDeclaration(
+              IntST,
+              Id("x", IntST),
+              FstPairElem(Id("p2", PairST(IntST, IntST)), IntST)
+            ),
+            VarDeclaration(
+              IntST,
+              Id("y", IntST),
+              SndPairElem(Id("p2", PairST(IntST, IntST)), IntST)
+            ),
+            Print(false, Id("x", IntST)),
+            Print(false, Id("y", IntST))
           )
         )
         val result = codeGenerator.generateAssembly(waccCode)
 
-        assertAssemblyCompiles(result.map(_.format()).mkString)
+        assertPrintOutput(result.map(_.format()).mkString, "12")
     }
 
     it("should be able to reuse the memory that was freed.") {
