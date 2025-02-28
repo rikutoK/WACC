@@ -393,7 +393,29 @@ class CodeGenTest extends AnyFunSpec {
     }
 
     it("should be able to create nested pairs") {
-        pending
+        val waccCode = Program(
+          List(),
+          NonEmptyList.of(
+            VarDeclaration(
+              PairST(IntST, IntST),
+              Id("p1", PairST(IntST, IntST)),
+              PairL(IntL(1), IntL(2), PairST(IntST, IntST))
+            ),
+            VarDeclaration(
+              IntST,
+              Id("x", IntST),
+              IntL(4)
+            ),
+            VarDeclaration(
+              PairST(IntST, ?),
+              Id("p2", PairST(IntST, ?)),
+              PairL(Id("x", IntST), Id("p1", PairST(IntST, IntST)), PairST(IntST, ?))
+            )
+          )
+        )
+        val result = codeGenerator.generateAssembly(waccCode)
+
+        assertAssemblyCompiles(result.map(_.format()).mkString)
     }
 
     it("should have correct pairElem assignments") {
@@ -423,7 +445,6 @@ class CodeGenTest extends AnyFunSpec {
         val waccCode = Program(
           List(),
           NonEmptyList.of(
-            // more variables than registers tests that we correctly use stack
             VarDeclaration(
               ArrayST(IntST),
               Id("x1", ArrayST(IntST)),
