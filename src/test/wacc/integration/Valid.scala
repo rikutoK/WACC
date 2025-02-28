@@ -53,7 +53,7 @@ class ValidProgramTest extends AnyFunSpec {
         }
     }
 
-    val testDirs = List("basic", "sequence", "IO", "variables", "if", "expressions")
+    val testDirs = List("basic", "sequence", "IO", "variables", "if", "expressions", "while")
 
     describe("Expects correct output") {
         val testDir = "src/test/wacc/wacc_examples/valid"
