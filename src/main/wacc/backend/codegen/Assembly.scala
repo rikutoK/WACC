@@ -8,6 +8,7 @@ import wacc.frontend.semantics.IntST
 import wacc.frontend.semantics.CharST
 import wacc.frontend.semantics.BoolST
 import wacc.frontend.semantics.StringST
+import wacc.frontend.semantics.?
 
 // string representation of an object
 sealed trait Representable {
@@ -178,11 +179,10 @@ case class Load(dst: Reg, src: MemOperand) extends Instruction("ldr")
 object Load {
     def apply(dst: Reg, src: MemOperand, semType: SemType): Instruction =
         semType match {
-            case _: (ArrayST | PairST) => Load(dst.toX, src)
-            case StringST              => Load(dst.toX, src)
-            case IntST                 => Load(dst.toW, src)
-            case CharST | BoolST       => LoadByte(dst.toW, src)
-            case _                     => throw new MatchError("Unmatched case in store")
+            case StringST | ? | ArrayST(_) | PairST(_, _) => Load(dst.toX, src)
+            case IntST                                    => Load(dst.toW, src)
+            case CharST | BoolST                          => LoadByte(dst.toW, src)
+            case _ => throw new MatchError("Unmatched case in store")
         }
 }
 
@@ -192,11 +192,10 @@ case class LoadUnscaled(dst: Reg, src: MemOperand) extends Instruction("ldur")
 object LoadUnscaled {
     def apply(dst: Reg, src: MemOperand, semType: SemType): Instruction =
         semType match {
-            case _: (ArrayST | PairST) => LoadUnscaled(dst.toX, src)
-            case StringST              => LoadUnscaled(dst.toX, src)
-            case IntST                 => LoadUnscaled(dst.toW, src)
-            case CharST | BoolST       => LoadUnscaledByte(dst.toW, src)
-            case _                     => throw new MatchError("Unmatched case in store")
+            case StringST | ? | ArrayST(_) | PairST(_, _) => LoadUnscaled(dst.toX, src)
+            case IntST                                    => LoadUnscaled(dst.toW, src)
+            case CharST | BoolST                          => LoadUnscaledByte(dst.toW, src)
+            case _ => throw new MatchError("Unmatched case in store")
         }
 }
 
@@ -226,11 +225,10 @@ case class Store(src: Reg, dst: MemOperand) extends Instruction("str")
 object Store {
     def apply(src: Reg, dst: MemOperand, semType: SemType): Instruction =
         semType match {
-            case _: (ArrayST | PairST) => Store(src.toX, dst)
-            case StringST              => Store(src.toX, dst)
-            case IntST                 => Store(src.toW, dst)
-            case CharST | BoolST       => StoreByte(src.toW, dst)
-            case _                     => throw new MatchError("Unmatched case in store")
+            case StringST | ? | ArrayST(_) | PairST(_, _) => Store(src.toX, dst)
+            case IntST                                    => Store(src.toW, dst)
+            case CharST | BoolST                          => StoreByte(src.toW, dst)
+            case _ => throw new MatchError("Unmatched case in store")
         }
 }
 
@@ -240,11 +238,10 @@ case class StoreUnscaled(dst: Reg, src: MemOperand) extends Instruction("stur")
 object StoreUnscaled {
     def apply(src: Reg, dst: MemOperand, semType: SemType): Instruction =
         semType match {
-            case _: (ArrayST | PairST) => StoreUnscaled(src.toX, dst)
-            case StringST              => StoreUnscaled(src.toX, dst)
-            case IntST                 => StoreUnscaled(src.toW, dst)
-            case CharST | BoolST       => StoreUnscaledByte(src.toW, dst)
-            case _                     => throw new MatchError("Unmatched case in store")
+            case StringST | ? | ArrayST(_) | PairST(_, _) => StoreUnscaled(src.toX, dst)
+            case IntST                                    => StoreUnscaled(src.toW, dst)
+            case CharST | BoolST                          => StoreUnscaledByte(src.toW, dst)
+            case _ => throw new MatchError("Unmatched case in store")
         }
 }
 

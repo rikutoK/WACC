@@ -85,9 +85,9 @@ object CodeGenerator {
 
     extension (semType: SemType) {
         private def size: Int = (semType: @unchecked) match {
-            case BoolST | CharST                      => 1
-            case IntST                                => 4
-            case StringST | ArrayST(_) | PairST(_, _) => 8 // Pointer type
+            case BoolST | CharST                          => 1
+            case IntST                                    => 4
+            case StringST | ? | ArrayST(_) | PairST(_, _) => 8 // Pointer type
         }
     }
 
@@ -480,7 +480,7 @@ object CodeGenerator {
             generateFromLValue(pairElem, targetReg) ++
                 // Dereference the pointer and load the value
                 ListBuffer(
-                  Load(targetReg, Mem(targetReg, Imm(pairElem.offset)), pairElem.semType)
+                  Load(targetReg, Mem(targetReg), pairElem.semType)
                 )
 
         def arrayLiteralGenerate(literal: ArrayL): ListBuffer[Instruction] = {
