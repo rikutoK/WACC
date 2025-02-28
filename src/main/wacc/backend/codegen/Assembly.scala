@@ -7,6 +7,7 @@ import wacc.frontend.semantics.PairST
 import wacc.frontend.semantics.IntST
 import wacc.frontend.semantics.CharST
 import wacc.frontend.semantics.BoolST
+import wacc.frontend.semantics.StringST
 
 // string representation of an object
 sealed trait Representable {
@@ -152,11 +153,10 @@ case class Move(dst: Reg, src: Operand) extends Instruction("mov")
 object Move {
     /* Move can only hold 16 bit immediates so shifts must be used for large values */
     def moveImmediate(imm: Int, dst: Reg): ListBuffer[Instruction] = {
-        val upperMask = 0xffff0000
         val lowerMask = 0x0000ffff
 
-        if ((imm & upperMask) == 0) {
-            ListBuffer(Move(dst, Imm(imm & lowerMask)))
+        if (imm.fitsInSigned(17)) {
+            ListBuffer(Move(dst, Imm(imm)))
         } else {
             ListBuffer(
               MoveWithZero(dst, ShiftedImm(Imm((imm >> 16) & lowerMask), Shift.LSL, Imm(16))),
@@ -179,6 +179,7 @@ object Load {
     def apply(dst: Reg, src: MemOperand, semType: SemType): Instruction =
         semType match {
             case _: (ArrayST | PairST) => Load(dst.toX, src)
+            case StringST              => Load(dst.toX, src)
             case IntST                 => Load(dst.toW, src)
             case CharST | BoolST       => LoadByte(dst.toW, src)
             case _                     => throw new MatchError("Unmatched case in store")
@@ -188,22 +189,34 @@ object Load {
 case class LoadByte(dst: Reg, src: MemOperand) extends Instruction("ldrb")
 
 case class LoadUnscaled(dst: Reg, src: MemOperand) extends Instruction("ldur")
+object LoadUnscaled {
+    def apply(dst: Reg, src: MemOperand, semType: SemType): Instruction =
+        semType match {
+            case _: (ArrayST | PairST) => LoadUnscaled(dst.toX, src)
+            case StringST              => LoadUnscaled(dst.toX, src)
+            case IntST                 => LoadUnscaled(dst.toW, src)
+            case CharST | BoolST       => LoadUnscaledByte(dst.toX, src)
+            case _                     => throw new MatchError("Unmatched case in store")
+        }
+}
+
+case class LoadUnscaledByte(dst: Reg, src: MemOperand) extends Instruction("ldurb")
 
 case class LoadPair(dst1: Reg, dst2: Reg, addr: MemOperand) extends Instruction("ldp")
 
 object LoadSafe {
     def apply(dst: Reg, src: Mem, semType: SemType): ListBuffer[Instruction] =
         (src: @unchecked) match {
-            case Mem(_, Some(Imm(imm))) =>
+            case Mem(reg, Some(Imm(imm))) =>
                 if (imm.fitsInUnSigned(12))
                     ListBuffer(Load(dst, src, semType))
-                // else if (imm.fitsInSigned(9))
-                //     ListBuffer(LoadUnscaled(dst, src))
+                else if (imm.fitsInSigned(9))
+                    ListBuffer(LoadUnscaled(dst, src, semType))
                 else
                     ListBuffer(Push(tempReg)) ++
                         Move.moveImmediate(imm, tempReg) ++
                         ListBuffer(
-                          Load(dst, Mem(tempReg), semType),
+                          Load(dst, Mem(reg, tempReg), semType),
                           Pop(tempReg)
                         )
         }
@@ -214,6 +227,7 @@ object Store {
     def apply(src: Reg, dst: MemOperand, semType: SemType): Instruction =
         semType match {
             case _: (ArrayST | PairST) => Store(src.toX, dst)
+            case StringST              => Store(src.toX, dst)
             case IntST                 => Store(src.toW, dst)
             case CharST | BoolST       => StoreByte(src.toW, dst)
             case _                     => throw new MatchError("Unmatched case in store")
@@ -223,22 +237,34 @@ object Store {
 case class StoreByte(src: Reg, dst: MemOperand) extends Instruction("strb")
 
 case class StoreUnscaled(dst: Reg, src: MemOperand) extends Instruction("stur")
+object StoreUnscaled {
+    def apply(src: Reg, dst: MemOperand, semType: SemType): Instruction =
+        semType match {
+            case _: (ArrayST | PairST) => StoreUnscaled(src.toX, dst)
+            case StringST              => StoreUnscaled(src.toX, dst)
+            case IntST                 => StoreUnscaled(src.toW, dst)
+            case CharST | BoolST       => StoreUnscaledByte(src.toW, dst)
+            case _                     => throw new MatchError("Unmatched case in store")
+        }
+}
+
+case class StoreUnscaledByte(dst: Reg, src: MemOperand) extends Instruction("sturb")
 
 case class StorePair(src1: Reg, src2: Reg, addr: MemOperand) extends Instruction("stp")
 
 object StoreSafe {
     def apply(src: Reg, dst: Mem, semType: SemType): ListBuffer[Instruction] =
         (dst: @unchecked) match {
-            case Mem(_, Some(Imm(imm))) =>
+            case Mem(reg, Some(Imm(imm))) =>
                 if (imm.fitsInUnSigned(12))
                     ListBuffer(Store(src, dst, semType))
-                // else if (imm.fitsInSigned(9))
-                //     ListBuffer(StoreUnscaled(src, dst))
+                else if (imm.fitsInSigned(9))
+                    ListBuffer(StoreUnscaled(src, dst, semType))
                 else
                     ListBuffer(Push(tempReg)) ++
                         Move.moveImmediate(imm, tempReg) ++
                         ListBuffer(
-                          Store(src, Mem(tempReg), semType),
+                          Store(src, Mem(reg, tempReg), semType),
                           Pop(tempReg)
                         )
         }
@@ -267,7 +293,7 @@ case class Cset(dst: Reg, cond: Cond) extends Instruction("cset")
 
 case class CondSelect(dst: Reg, regTrue: Reg, regFalse: Reg, cond: Cond) extends Instruction("csel")
 
-enum Cond {
+enum Cond extends Representable {
     case EQ, NE, GT, GE, LT, LE, VS
 
     def repr(): String = this.toString().toLowerCase()
@@ -305,7 +331,9 @@ object AddWithOverFlow {
 object AddImm {
     def apply(dst: Reg, op1: Reg, op2: Operand): ListBuffer[Instruction] = (op2: @unchecked) match {
         case Imm(imm) =>
-            if (imm.fitsInUnSigned(12))
+            if (imm < 0)
+                SubImm(dst, op1, Imm(-imm))
+            else if (imm.fitsInUnSigned(12))
                 ListBuffer(Add(dst, op1, op2))
             else
                 ListBuffer(Push(tempReg)) ++
@@ -335,7 +363,9 @@ object SubWithOverFlow {
 object SubImm {
     def apply(dst: Reg, op1: Reg, op2: Operand): ListBuffer[Instruction] = (op2: @unchecked) match {
         case Imm(imm) =>
-            if (imm.fitsInUnSigned(12))
+            if (imm < 0)
+                SubImm(dst, op1, Imm(-imm))
+            else if (imm.fitsInUnSigned(12))
                 ListBuffer(Sub(dst, op1, op2))
             else
                 ListBuffer(Push(tempReg)) ++

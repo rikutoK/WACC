@@ -77,6 +77,7 @@ object CodeGenerator {
 
         val epilogue = ListBuffer(
           Move(retReg, Imm(0)),
+          Move(SP, FP),
           Pop(FP, LR),
           codegen.Return
         )
