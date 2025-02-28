@@ -457,7 +457,23 @@ class CodeGenTest extends AnyFunSpec {
     }
 
     it("should have proper memory alignemnt in pairs") {
-        pending
+        val waccCode = Program(
+          List(),
+          NonEmptyList.of(
+            VarDeclaration(IntST, Id("x", IntST), IntL(1)),
+            VarDeclaration(
+              PairST(IntST, IntST),
+              Id("p", PairST(IntST, IntST)),
+              PairL(IntL(1), IntL(2), PairST(IntST, IntST))
+            )
+          )
+        )
+        implicit val varToMem: CodeGenerator.VarMemMap = mutable.Map()
+        val offset = CodeGenerator.mapVarToMem(waccCode.main)(varToMem)
+
+        assert(varToMem.contains("x"))
+        assert(varToMem.contains("p"))
+        assert(offset % 16 == 0, "should be 16-byte aligned.")
     }
 
     it("should be able to copy pairs") {
@@ -488,8 +504,6 @@ class CodeGenTest extends AnyFunSpec {
     it("should be able to reuse the memory that was freed.") {
         pending
     }
-
-    // ^^ Above is Sam
 
     it("should be able to handle an array of pairs") {
         pending
