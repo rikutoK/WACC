@@ -416,6 +416,16 @@ object ModWithZeroErr {
 
 case class Neg(dst: Reg, src: Reg) extends Instruction("neg")
 
+case class NegSetFlag(dst: Reg, src: Reg) extends Instruction("negs")
+
+object NegWithOverFlow {
+    def apply(dst: WReg, src: WReg)(using CodeGenerator.PredefinedFuns): ListBuffer[Instruction] =
+        ListBuffer(
+          NegSetFlag(dst, src),
+          Branch(OverflowError.label, Cond.VS)
+        )
+}
+
 case class Eor(dst: Reg, op1: Reg, op2: Operand) extends Instruction("eor")
 
 case class Orr(dst: Reg, op1: Reg, op2: Operand) extends Instruction("orr")
