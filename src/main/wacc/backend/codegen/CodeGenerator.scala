@@ -181,7 +181,7 @@ object CodeGenerator {
         functionCtx: FunctionCtx,
         varToMem: VarMemMap
     ): ListBuffer[Instruction] = {
-        functionCtx.params match {
+        val popInstrs = functionCtx.params match {
             case None => ListBuffer.empty
             case Some(params) =>
                 val popInstrs = params.zip(argRegs).grouped(2).map {
@@ -200,10 +200,10 @@ object CodeGenerator {
                     case _ => throw new MatchError("Unmatched case restoreCallerSavedArgs")
                 }
 
-                ListBuffer(Move(ip0, retReg)) ++
-                    ListBuffer.from(popInstrs).reverse ++
-                    ListBuffer(Move(retReg, ip0))
+                ListBuffer.from(popInstrs).reverse
         }
+
+        ListBuffer(Move(ip0, retReg)) ++ popInstrs
     }
 
     private def generateFromFun(fun: Fun)(implicit
@@ -285,7 +285,7 @@ object CodeGenerator {
             }
 
             val (defaultValInstrs, assignInstrs) = varStoredInReg(target) match {
-                case Some(reg) => (ListBuffer(Move(argRegs(0), reg)), ListBuffer(Move(reg, retReg)))
+                case Some(reg) => (ListBuffer(Move(argRegs(0), reg)), ListBuffer(Move(reg, ip0)))
                 case None =>
                     (
                       generateFromLValue(target, calcReg1) ++ ListBuffer(
@@ -294,7 +294,7 @@ object CodeGenerator {
                       ),
                       ListBuffer(
                         Pop(calcReg1),
-                        Store(retReg, Mem(calcReg1), target.semType)
+                        Store(ip0, Mem(calcReg1), target.semType)
                       )
                     )
             }
@@ -359,11 +359,11 @@ object CodeGenerator {
                     case _: PairST                  => PrintPointer
                     case _: ArrayST                 => PrintPointer
                 }
-                val funcCallInstrs =
+                val funCallInstrs =
                     ListBuffer[Instruction](Call(fun.label)) ++ (if (ln)
                                                                      ListBuffer(Call(Println.label))
                                                                  else ListBuffer())
-                CallWithSaveArgs(generateFromExpr(expr, argRegs(0)), funcCallInstrs)
+                CallWithSaveArgs(generateFromExpr(expr, argRegs(0)), funCallInstrs)
             }
             case semantics.If(cond, thenB, elseB) => ifStmtGenerate(cond, thenB, elseB)
             case semantics.While(cond, body)      => whileStmtGenerate(cond, body)
@@ -542,8 +542,8 @@ object CodeGenerator {
                       .flatMap { case (mem, expr) =>
                           generateFromExpr(expr, calcReg1) ++ StoreSafe(calcReg1, mem, expr.semType)
                       },
-              ListBuffer(Call(LocalLabel(id)), Move(targetReg, retReg))
-            )
+              ListBuffer(Call(LocalLabel(id)))
+            ) ++ ListBuffer(Move(targetReg, ip0))
         }
 
         def pairElemGenerate(pairElem: PairElem): ListBuffer[Instruction] =
@@ -576,24 +576,24 @@ object CodeGenerator {
               Move.moveImmediate(IntST.size + exprs.size * elemT.size, argRegs(0)),
               ListBuffer(Call(Malloc.label))
             ) ++
-                ListBuffer(Move(tempReg, retReg)) ++ // Move array base pointer to temp reg
+                ListBuffer(Move(tempReg, ip0)) ++ // Move array base pointer to temp reg
                 Move.moveImmediate(exprs.size, calcReg1) ++
                 ListBuffer(
                   Store(calcReg1.toW, Mem(tempReg)), // Store the length to the first 4 bytes
                   codegen.Add(tempReg, tempReg, Imm(IntST.size)),
-                  Move(retReg, tempReg)
+                  Push(tempReg)
                 ) ++
                 exprs.flatMap(storeExprToMem) ++
                 ListBuffer(
-                  Move(targetReg, retReg) // Move the array base pointer to target
+                  Pop(targetReg) // Move the array base pointer to target
                 )
         }
 
         def pairLiteralGenerate(literal: PairL): ListBuffer[Instruction] = {
-            // Pre: Memory location of pair already stored in retReg and assuming retReg doesn't get modified
+            // Pre: Memory location of pair already stored in ip0
             def storeExprToMem(expr: Expr, isFst: Boolean): ListBuffer[Instruction] =
                 generateFromExpr(expr, calcReg1) ++ ListBuffer(
-                  Store(calcReg1, Mem(retReg, Imm(if (isFst) 0 else 8)))
+                  Store(calcReg1, Mem(ip0, Imm(if (isFst) 0 else 8)))
                 )
 
             CallWithSaveArgs(
@@ -604,7 +604,7 @@ object CodeGenerator {
                 storeExprToMem(literal.secondV, false) ++
                 ListBuffer(
                   // Store the pair pointer to return register
-                  Move(targetReg, retReg)
+                  Move(targetReg, ip0)
                 )
         }
 

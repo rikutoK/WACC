@@ -54,14 +54,14 @@ sealed trait Reg extends RegOrMem with Operand {
     def toW: WReg = WReg(id)
     val size: Int
 }
-object Reg {
+case object Reg {
     val numOfRegs: Int = 32
 }
 
 case class Imm(imm: Int) extends Operand {
     def repr(): String = s"#$imm"
 }
-object Imm {
+case object Imm {
     def apply(b: Boolean): Imm = Imm(if (b) 1 else 0)
     def apply(c: Character): Imm = Imm(c.toInt)
 }
@@ -152,7 +152,7 @@ case object Return extends Instruction("ret")
 /* ----------------------------Move Instructions----------------------------- */
 
 case class Move(dst: Reg, src: Operand) extends Instruction("mov")
-object Move {
+case object Move {
     /* Move can only hold 16 bit immediates so shifts must be used for large values */
     def moveImmediate(imm: Int, dst: Reg): ListBuffer[Instruction] = {
         val lowerMask = 0x0000ffff
@@ -177,7 +177,7 @@ case class MoveNot(dst: Reg, src: Reg) extends Instruction("mvn")
 /* ------------------------Load & Store Instructions------------------------- */
 
 case class Load(dst: Reg, src: MemOperand) extends Instruction("ldr")
-object Load {
+case object Load {
     def apply(dst: Reg, src: MemOperand, semType: SemType): Instruction =
         semType match {
             case StringST | ? | ArrayST(_) | PairST(_, _) => Load(dst.toX, src)
@@ -190,7 +190,7 @@ object Load {
 case class LoadByte(dst: Reg, src: MemOperand) extends Instruction("ldrb")
 
 case class LoadUnscaled(dst: Reg, src: MemOperand) extends Instruction("ldur")
-object LoadUnscaled {
+case object LoadUnscaled {
     def apply(dst: Reg, src: MemOperand, semType: SemType): Instruction =
         semType match {
             case StringST | ? | ArrayST(_) | PairST(_, _) => LoadUnscaled(dst.toX, src)
@@ -204,7 +204,7 @@ case class LoadUnscaledByte(dst: Reg, src: MemOperand) extends Instruction("ldur
 
 case class LoadPair(dst1: Reg, dst2: Reg, addr: MemOperand) extends Instruction("ldp")
 
-object LoadSafe {
+case object LoadSafe {
     def apply(dst: Reg, src: Mem, semType: SemType): ListBuffer[Instruction] =
         (src: @unchecked) match {
             case Mem(reg, Some(Imm(imm))) =>
@@ -223,7 +223,7 @@ object LoadSafe {
 }
 
 case class Store(src: Reg, dst: MemOperand) extends Instruction("str")
-object Store {
+case object Store {
     def apply(src: Reg, dst: MemOperand, semType: SemType): Instruction =
         semType match {
             case StringST | ? | ArrayST(_) | PairST(_, _) => Store(src.toX, dst)
@@ -236,7 +236,7 @@ object Store {
 case class StoreByte(src: Reg, dst: MemOperand) extends Instruction("strb")
 
 case class StoreUnscaled(dst: Reg, src: MemOperand) extends Instruction("stur")
-object StoreUnscaled {
+case object StoreUnscaled {
     def apply(src: Reg, dst: MemOperand, semType: SemType): Instruction =
         semType match {
             case StringST | ? | ArrayST(_) | PairST(_, _) => StoreUnscaled(src.toX, dst)
@@ -250,7 +250,7 @@ case class StoreUnscaledByte(dst: Reg, src: MemOperand) extends Instruction("stu
 
 case class StorePair(src1: Reg, src2: Reg, addr: MemOperand) extends Instruction("stp")
 
-object StoreSafe {
+case object StoreSafe {
     def apply(src: Reg, dst: Mem, semType: SemType): ListBuffer[Instruction] =
         (dst: @unchecked) match {
             case Mem(reg, Some(Imm(imm))) =>
@@ -268,12 +268,12 @@ object StoreSafe {
         }
 }
 
-object Push {
+case object Push {
     def apply(reg: Reg): StorePair = StorePair(reg, XZR, MemPre(SP, Imm(-16)))
     def apply(reg1: Reg, reg2: Reg): StorePair = StorePair(reg1, reg2, MemPre(SP, Imm(-16)))
 }
 
-object Pop {
+case object Pop {
     def apply(reg: Reg): LoadPair = LoadPair(reg, XZR, MemPost(SP, Imm(16)))
     def apply(reg1: Reg, reg2: Reg): LoadPair = LoadPair(reg1, reg2, MemPost(SP, Imm(16)))
 }
@@ -301,7 +301,7 @@ case class Branch private (label: Branchable, condition: Option[Cond])
     extends Instruction(condition.map(c => s"b.${c.repr()}").getOrElse("b")) {
     override lazy val args = List(label)
 }
-object Branch {
+case object Branch {
     def apply(label: Branchable): Branch = Branch(label, None)
     def apply(label: Branchable, condition: Cond): Branch =
         Branch(label, Some(condition))
@@ -309,10 +309,10 @@ object Branch {
 
 case class Call(function: FunLabel) extends Instruction("bl")
 
-object CallWithSaveArgs {
+case object CallWithSaveArgs {
     def apply(
-        argsEvaluationInstrs: ListBuffer[Instruction],
-        callInstrs: ListBuffer[Instruction]
+        argsEvaluationInstrs: => ListBuffer[Instruction],
+        callInstrs: => ListBuffer[Instruction]
     )(implicit functionCtx: FunctionCtx, varToMem: VarMemMap): ListBuffer[Instruction] = {
         CodeGenerator.saveCallerSavedArgs() ++ argsEvaluationInstrs ++ callInstrs ++ CodeGenerator
             .restoreCallerSavedArgs()
@@ -325,7 +325,7 @@ case class Add(dst: Reg, op1: Reg, op2: Operand) extends Instruction("add")
 
 case class AddSetFlag(dst: Reg, op1: Reg, op2: Operand) extends Instruction("adds")
 
-object AddWithOverFlow {
+case object AddWithOverFlow {
     def apply(dst: Reg, op1: Reg, op2: Operand)(using
         CodeGenerator.PredefinedFuns
     ): ListBuffer[Instruction] = {
@@ -336,7 +336,7 @@ object AddWithOverFlow {
     }
 }
 
-object AddImm {
+case object AddImm {
     def apply(dst: Reg, op1: Reg, op2: Operand): ListBuffer[Instruction] = (op2: @unchecked) match {
         case Imm(imm) =>
             if (imm < 0)
@@ -359,7 +359,7 @@ case class Sub(dst: Reg, op1: Reg, op2: Operand) extends Instruction("sub")
 
 case class SubSetFlag(dst: Reg, op1: Reg, op2: Operand) extends Instruction("subs")
 
-object SubWithOverFlow {
+case object SubWithOverFlow {
     def apply(dst: Reg, op1: Reg, op2: Operand)(using
         CodeGenerator.PredefinedFuns
     ): ListBuffer[Instruction] = {
@@ -370,7 +370,7 @@ object SubWithOverFlow {
     }
 }
 
-object SubImm {
+case object SubImm {
     def apply(dst: Reg, op1: Reg, op2: Operand): ListBuffer[Instruction] = (op2: @unchecked) match {
         case Imm(imm) =>
             if (imm < 0)
@@ -391,7 +391,7 @@ object SubImm {
 
 // Sign extended multiply
 case class SMull(dst: Reg, op1: Reg, op2: Reg) extends Instruction("smull")
-object MulWithOverFlow {
+case object MulWithOverFlow {
     def apply(dst: WReg, op1: WReg, op2: WReg)(using
         CodeGenerator.PredefinedFuns
     ): ListBuffer[Instruction] = {
@@ -404,7 +404,7 @@ object MulWithOverFlow {
 }
 
 case class SDiv(dst: Reg, op1: Reg, op2: Reg) extends Instruction("sdiv")
-object DivWithZeroErr {
+case object DivWithZeroErr {
     def apply(dst: WReg, op1: WReg, op2: WReg)(using
         CodeGenerator.PredefinedFuns
     ): ListBuffer[Instruction] = {
@@ -419,7 +419,7 @@ object DivWithZeroErr {
 // dst = (op1 * op2) - op3
 case class Msub(dst: Reg, op1: Reg, op2: Reg, op3: Reg) extends Instruction("msub")
 
-object ModWithZeroErr {
+case object ModWithZeroErr {
     // DOES NOT WORK IF OP1 = OP2
     def apply(dst: WReg, op1: WReg, op2: WReg)(using
         CodeGenerator.PredefinedFuns
@@ -435,7 +435,7 @@ case class Neg(dst: Reg, src: Reg) extends Instruction("neg")
 
 case class NegSetFlag(dst: Reg, src: Reg) extends Instruction("negs")
 
-object NegWithOverFlow {
+case object NegWithOverFlow {
     def apply(dst: WReg, src: WReg)(using CodeGenerator.PredefinedFuns): ListBuffer[Instruction] =
         ListBuffer(
           NegSetFlag(dst, src),
@@ -457,7 +457,7 @@ case class Mem private (reg: Reg, offset: Option[Operand]) extends MemOperand wi
         case None          => s"[${reg.repr()}]"
     }
 }
-object Mem {
+case object Mem {
     def apply(reg: Reg, offset: Operand): Mem = Mem(reg, Some(offset))
     def apply(reg: Reg): Mem = Mem(reg, None)
 }
@@ -490,7 +490,7 @@ sealed trait Branchable extends Label
 sealed trait FunLabel extends Branchable
 
 case class BranchLabel private (name: String) extends Branchable
-object BranchLabel {
+case object BranchLabel {
     def apply()(implicit ctx: BranchCtx): BranchLabel = {
         val scopeStr = if ctx.scope == GlobalLabel.main then "" else ctx.scope.name
         val label = BranchLabel(s".L$scopeStr${ctx.counter}")
@@ -500,18 +500,18 @@ object BranchLabel {
 }
 
 case class LocalLabel private (name: String) extends FunLabel
-object LocalLabel {
+case object LocalLabel {
     def apply(name: String): LocalLabel = new LocalLabel(s"wacc_$name")
 }
 
 case class StrLabel private (name: String) extends Label
-object StrLabel {
+case object StrLabel {
     def apply(literal: String)(implicit ctx: StringLabelCtx): StrLabel =
         ctx.getOrElseUpdate(literal, new StrLabel(s".L._${ctx.scope}_str${ctx.size}"))
 }
 
 case class GlobalLabel(name: String) extends FunLabel
-object GlobalLabel {
+case object GlobalLabel {
     val main = GlobalLabel("main")
     val scanf = GlobalLabel("scanf")
     val printf = GlobalLabel("printf")
@@ -523,7 +523,7 @@ object GlobalLabel {
 }
 
 case class PredefinedLabel private (name: String) extends FunLabel
-object PredefinedLabel {
+case object PredefinedLabel {
     def apply(name: String): PredefinedLabel = new PredefinedLabel(s"_$name")
 }
 
@@ -531,7 +531,7 @@ sealed trait XReg extends Reg {
     val size = XReg.size
     def repr(): String = s"X$id"
 }
-object XReg {
+case object XReg {
     val size = 8
 
     private val registers: Array[XReg] =
@@ -552,7 +552,7 @@ sealed trait WReg extends Reg {
     val size = WReg.size
     def repr(): String = s"W$id"
 }
-object WReg {
+case object WReg {
     val size = 4
 
     private val registers: Array[WReg] =

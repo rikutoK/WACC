@@ -148,7 +148,7 @@ object Qemu {
         val stdout: InputStream = process.getInputStream
 
         inputs.foreach(input => {
-            stdin.write(input.getBytes)
+            stdin.write(s"$input\n".getBytes)
             stdin.flush()
         })
         stdin.close()
