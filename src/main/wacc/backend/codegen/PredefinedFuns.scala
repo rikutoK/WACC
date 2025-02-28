@@ -23,11 +23,11 @@ sealed trait PredefinedRead(val name: String, specifier: String) extends Predefi
     def instructions(using CodeGenerator.PredefinedFuns) =
         ctx.generateLiterals() ++ ListBuffer(
           DefLabel(label),
-          Push(LR, argRegs(0)),
+          Push(argRegs(0), LR),
           Move(argRegs(1), SP),
           Address(argRegs(0), specifierLabel),
           Call(GlobalLabel.scanf),
-          Pop(LR, retReg),
+          Pop(retReg, LR),
           Return
         )
 }

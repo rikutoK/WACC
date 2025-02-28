@@ -416,6 +416,16 @@ object ModWithZeroErr {
 
 case class Neg(dst: Reg, src: Reg) extends Instruction("neg")
 
+case class NegSetFlag(dst: Reg, src: Reg) extends Instruction("negs")
+
+object NegWithOverFlow {
+    def apply(dst: WReg, src: WReg)(using CodeGenerator.PredefinedFuns): ListBuffer[Instruction] =
+        ListBuffer(
+          NegSetFlag(dst, src),
+          Branch(OverflowError.label, Cond.VS)
+        )
+}
+
 case class Eor(dst: Reg, op1: Reg, op2: Operand) extends Instruction("eor")
 
 case class Orr(dst: Reg, op1: Reg, op2: Operand) extends Instruction("orr")
@@ -502,7 +512,7 @@ object PredefinedLabel {
 
 sealed trait XReg extends Reg {
     val size = 8
-    def repr(): String = s"x$id"
+    def repr(): String = s"X$id"
 }
 object XReg {
     private val registers: Array[XReg] =
@@ -513,12 +523,15 @@ object XReg {
                 }
             )
             .toArray
-    def apply(id: Int) = registers(id)
+    def apply(id: Int) = id match {
+        case id if id == Reg.numOfRegs => XZR
+        case _                         => registers(id)
+    }
 }
 
 sealed trait WReg extends Reg {
     val size = 4
-    def repr(): String = s"w$id"
+    def repr(): String = s"W$id"
 }
 object WReg {
     private val registers: Array[WReg] =
@@ -529,7 +542,10 @@ object WReg {
                 }
             )
             .toArray
-    def apply(id: Int) = registers(id)
+    def apply(id: Int) = id match {
+        case id if id == Reg.numOfRegs => WZR
+        case _                         => registers(id)
+    }
 }
 
 case object XZR extends XReg {

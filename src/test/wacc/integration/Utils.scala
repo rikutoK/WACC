@@ -43,14 +43,13 @@ def get_compilation_result(filename: String): (Option[String], Int) = {
             SemanticsAnalyzer.analyze(program) match
                 case Right(correctProgram) =>
                     (
-                        None,
-                        // Some(
-                        // CodeGenerator
-                        //     .generateAssembly(correctProgram)
-                        //     .map(_.format())
-                        //     .mkString
-                        // ),
-                        SuccessCode
+                      Some(
+                        CodeGenerator
+                            .generateAssembly(correctProgram)
+                            .map(_.format())
+                            .mkString
+                      ),
+                      SuccessCode
                     )
                 case Left(errors) =>
                     (None, ErrorCode.SemanticError)
