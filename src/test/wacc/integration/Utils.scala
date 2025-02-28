@@ -8,6 +8,7 @@ import scala.util.{Success, Failure}
 import scala.util.control.Breaks._
 import scala.sys.process.stringSeqToProcess
 import scala.collection.mutable.ListBuffer
+import scala.util.matching.Regex
 
 import parsley.{Result, Success => ParsleySuccess, Failure => ParsleyFailure}
 
@@ -95,6 +96,27 @@ def getFileIO(filename: String): (List[String], String, Int) = {
     source.close()
 
     (inputs, output.init.mkString("\n"), exitCode)
+}
+
+def matchesFormat(expected: String, actual: String): Boolean = {
+    val placeholderRegex = "#[^\\s#]+#"
+    val parts = expected.split(placeholderRegex)
+    val escapedParts = parts.map(Regex.quote)
+
+    val placeholders = placeholderRegex.r.findAllIn(expected).toList
+    val regexParts = escapedParts
+        .zipAll(
+          placeholders.map {
+              case "#runtime_error#" => "fatal error: .*\n"
+              case _                 => ".*"
+          },
+          "",
+          ""
+        )
+        .flatMap { case (escaped, placeholder) => Seq(escaped, placeholder) }
+    val regex = regexParts.mkString
+
+    actual.matches(s"^$regex$$")
 }
 
 object CrossCompiler {

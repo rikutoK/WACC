@@ -407,7 +407,10 @@ object CodeGenerator {
                                   Imm(Integer.numberOfTrailingZeros(elemType.size))
                                 )
                               )
-                            )
+                            ) ++ (es match {
+                                case Nil => ListBuffer.empty
+                                case _   => ListBuffer(Load(calcReg1, Mem(calcReg1)))
+                            })
 
                         arrayElemGenerateHelper(
                           acc ++ unfoldInstrs,

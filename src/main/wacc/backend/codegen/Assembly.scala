@@ -35,7 +35,7 @@ private class StringRepresentable(val value: String) extends Representable {
             .replace("\r", "\\r")
             .replace("\"", "\\\"")
             .replace("\'", "\\\'")
-            .replace("\u0000", "\\0")++
+            .replace("\u0000", "\\0") ++
         "\""
 }
 
