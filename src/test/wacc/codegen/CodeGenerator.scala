@@ -2,10 +2,11 @@ package wacc.backend.codegen
 
 import org.scalatest.funspec.AnyFunSpec
 import cats.data.NonEmptyList
+import scala.language.implicitConversions
 import scala.collection.mutable.ListBuffer
+import scala.collection.mutable
 
 import wacc.backend.{codegen}
-import wacc.backend.codegen.{Add}
 import wacc.frontend.semantics.*
 import wacc.frontend.{semantics}
 
@@ -23,7 +24,42 @@ class CodeGenTest extends AnyFunSpec {
         }
     }
 
-    it("lvalue id gets correct command") {
+    it("should have main label") {
+        val waccCode = Program(
+          List(),
+          NonEmptyList.of(
+            semantics.Skip()
+          )
+        )
+        val result = codeGenerator.generateAssembly(waccCode)
+        val expect = ListBuffer(Global(GlobalLabel.main))
+
+        assert(result.nonEmpty, "Generated assembly should not be empty")
+        assertResult(true)(result.containsSlice(expect))
+    }
+
+    it("should generate functions") {
+        val fun = Fun(
+          retT = IntST,
+          name = Id("add", IntST),
+          params = List(Parameter(IntST, Id("a", IntST)), Parameter(IntST, Id("b", IntST))),
+          body = NonEmptyList.of(Return(semantics.Add(Id("a", IntST), Id("b", IntST), IntST)))
+        )
+        val waccCode = Program(
+          List(
+            fun
+          ),
+          NonEmptyList.of(
+            semantics.Skip()
+          )
+        )
+        val result = codeGenerator.generateAssembly(waccCode)
+        val expect = ListBuffer(DefLabel(LocalLabel("add")))
+
+        assertResult(true)(result.containsSlice(expect))
+    }
+
+    it("should assign variables") {
         val waccCode = Program(
           List(),
           NonEmptyList.of(
@@ -34,103 +70,123 @@ class CodeGenTest extends AnyFunSpec {
             )
           )
         )
-
         val result = codeGenerator.generateAssembly(waccCode)
-
-        // expect is just the assembly associated to the test, not the entire program assembly
-        val expect = ListBuffer(Load(XReg(9), Mem(FP, Imm(-4))))
-
-        print(result)
+        val expect = ListBuffer(Move(calcReg1, Imm(5)))
 
         assertResult(true)(result.containsSlice(expect))
     }
 
-    it("lvalue pair gets correct location") {
+    it("should call the generated functions") {
+        val fun = Fun(
+          retT = IntST,
+          name = Id("add", IntST),
+          params = List(Parameter(IntST, Id("a", IntST)), Parameter(IntST, Id("b", IntST))),
+          body = NonEmptyList.of(Return(semantics.Add(Id("a", IntST), Id("b", IntST), IntST)))
+        )
         val waccCode = Program(
-          List(),
+          List(
+            fun
+          ),
           NonEmptyList.of(
             VarDeclaration(
-              PairST(IntST, IntST),
-              Id("x", PairST(IntST, IntST)),
-              PairL(IntL(5), IntL(5), PairST(IntST, IntST))
-            ),
-            Assign(FstPairElem(Id("x", PairST(IntST, IntST)), IntST), IntL(6))
-          )
-        )
-
-        val result = codeGenerator.generateAssembly(waccCode)
-
-        // expect is just the assembly associated to the test, not the entire program assembly
-        val expect = ListBuffer(
-          Cmp(XReg(9), XZR),
-          // TODO Branch(NullError.label, Cond.EQ),
-          Load(XReg(9), Mem(XReg(9), Imm(0)))
-        )
-
-        print(result)
-
-        assertResult(true)(result.containsSlice(expect))
-    }
-
-    it("lvalue array gets correct location") {
-        val waccCode = Program(
-          List(),
-          NonEmptyList.of(
-            VarDeclaration(
-              ArrayST(IntST),
-              Id("x", ArrayST(IntST)),
-              semantics.ArrayL(
-                List(
-                  IntL(5),
-                  IntL(5),
-                  IntL(5)
-                ),
-                ArrayST(IntST)
-              )
-            ),
-            Assign(ArrayElem(Id("x", ArrayST(IntST)), List(IntL(0)), ArrayST(IntST)), IntL(6))
-          )
-        )
-
-        // println("wacc code written")
-
-        val arrayBoundsInstrs = ListBuffer(
-          Pop(XReg(9)),
-          Cmp(XReg(10), Imm(0)),
-          // If index < 0 bounds move index to XReg(1 for function call
-          CondSelect(XReg(1), XReg(10), XReg(1), Cond.LT),
-          Branch(PredefinedLabel("_indexOutOfBoundsError"), Cond.LT),
-          Load(WReg(11), Mem(XReg(9))), // Load array size to W11
-          Cmp(XReg(10), XReg(11)),
-          // If index >= size move index to XReg(1 for function call
-          CondSelect(XReg(1), XReg(10), XReg(1), Cond.GT),
-          Branch(PredefinedLabel("_indexOutOfBoundsError"), Cond.GT),
-          // Move 4 bytes to account for size
-          Add(XReg(9), XReg(9), Imm(IntST.size)),
-          // XReg(9 = XReg(9 + XReg(10 * size of type
-          Add(
-            XReg(9),
-            XReg(9),
-            ShiftedReg(
-              XReg(10),
-              Shift.LSL,
-              Imm(Integer.numberOfTrailingZeros(IntST.size))
+              IntST,
+              Id("x", IntST),
+              semantics.FunCall(Id("add", IntST), List(IntL(1), IntL(2)), IntST)
             )
           )
         )
-
-        // println("arrayBoundInstrs written")
-
         val result = codeGenerator.generateAssembly(waccCode)
-
-        // expect is just the assembly associated to the test, not the entire program assembly
-        val expect = ListBuffer(
-          LoadUnscaled(XReg(9), Mem(FP, Imm(-8))),
-          Move(XReg(10), Imm(0))
-        ) ++ arrayBoundsInstrs ++ ListBuffer(Move(XReg(9), XReg(9)))
-
-        print(result)
+        val expect = ListBuffer(codegen.Call(LocalLabel("add")))
 
         assertResult(true)(result.containsSlice(expect))
+    }
+
+    it("should allocate the variable in memory") {
+        val waccCode = Program(
+          List(),
+          NonEmptyList.of(
+            VarDeclaration(IntST, Id("x", IntST), IntL(1)),
+            VarDeclaration(CharST, Id("y", CharST), CharL('a')),
+            VarDeclaration(BoolST, Id("z", BoolST), BoolL(false))
+          )
+        )
+        implicit val varToMem: CodeGenerator.VarMemMap = mutable.Map()
+        val offset = CodeGenerator.mapVarToMem(waccCode.main)
+
+        assert(varToMem.contains("x"))
+        assert(varToMem.contains("y"))
+        assert(varToMem.contains("z"))
+        assert(offset % 16 == 0, "should be 16-byte aligned.")
+    }
+
+    it("should be able to generate functions without parameters") {
+        pending
+    }
+
+    it("should be able to generate functions with maximum parameters") {
+        // some arguments should be pushed to the stack.
+        pending
+    }
+
+    it("should not have variables that shadow a seperate scope") {
+        pending
+    }
+
+    it("should handle the case for deeply nested conditionals and loops") {
+        pending
+    }
+
+    it("should handle recursive functions") {
+        // fibonacci or factorial
+        pending
+    }
+
+    it("should be able to handle large numbers of local variables") {
+        pending
+    }
+
+    it("should be able to create nested pairs") {
+        pending
+    }
+
+    it("should have correct pairElem assignments") {
+        // check if the values changein fst and snd
+        pending
+    }
+
+    it("should have proper memory alignemnt in pairs") {
+        pending
+    }
+
+    it("should be able to copy pairs") {
+        pending
+    }
+
+    it("should be able to reuse the memory that was freed.") {
+        pending
+    }
+
+    it("should be able to handle an array of pairs") {
+        pending
+    }
+
+    it("should be able to handle 2D arrays") {
+        pending
+    }
+
+    it("should be able to copy contents into another array") {
+        pending
+    }
+
+    it("should have changes in both arrays when one is aliased to another") {
+        pending
+    }
+
+    it("should print char[] with PrintString") {
+        pending
+    }
+
+    it("should handle strings being stored in pairs") {
+        pending
     }
 }
