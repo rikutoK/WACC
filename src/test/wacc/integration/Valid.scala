@@ -56,7 +56,7 @@ class ValidProgramTest extends AnyFunSpec {
         }
     }
 
-    val excludeDirs = List("advanced", "function")
+    val excludeDirs = List("advanced")
 
     describe("Expects correct output") {
         val testDir = "src/test/wacc/wacc_examples/valid"
