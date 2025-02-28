@@ -27,7 +27,7 @@ class ValidProgramTest extends AnyFunSpec {
                     case Some(asm) => asm
                     case None      => fail("An assembly should have been produced.")
                 }
-                println(assembly)
+                // println(assembly)
                 val tempAsm: Path = Files.createTempFile("asm-", ".s")
                 writeToFile(tempAsm.toString(), assembly)
                 val tempExe: Path = Files.createTempFile("exe-", "")
@@ -53,7 +53,7 @@ class ValidProgramTest extends AnyFunSpec {
         }
     }
 
-    val testDirs = List("basic")
+    val testDirs = List("basic", "sequence", "IO", "variables", "if", "expressions")
 
     describe("Expects correct output") {
         val testDir = "src/test/wacc/wacc_examples/valid"
