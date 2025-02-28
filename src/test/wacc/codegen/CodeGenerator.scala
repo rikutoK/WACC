@@ -8,7 +8,7 @@ import scala.collection.mutable
 import java.nio.file.{Files, Path}
 
 import wacc.backend.{codegen}
-import wacc.{writeToFile, Qemu, CrossCompiler}
+import wacc.{writeToFile, Qemu, CrossCompiler, matchesFormat}
 import wacc.frontend.semantics.*
 import wacc.frontend.{semantics}
 
@@ -28,6 +28,19 @@ class CodeGenTest extends AnyFunSpec {
 
         val (output, exitCode) = Qemu.run(tempExe.toString(), List())
         assert(exitCode == 0)
+    }
+
+    def assertPrintOutput(assembly: String, output: String): Unit = {
+        val tempAsm: Path = Files.createTempFile("asm-", ".s")
+        writeToFile(tempAsm.toString(), assembly)
+        val tempExe: Path = Files.createTempFile("exe-", "")
+
+        val compileExitCode = CrossCompiler.compile(tempAsm.toString, tempExe.toString())
+        assert(compileExitCode == 0, "Cross Compilation Failed")
+
+        val (output_, exitCode) = Qemu.run(tempExe.toString(), List())
+        assert(exitCode == 0)
+        assertResult(true)(output_.contains(output))
     }
 
     it("should have main label") {
@@ -400,6 +413,8 @@ class CodeGenTest extends AnyFunSpec {
         pending
     }
 
+    // ^^ Above is Sam
+
     it("should be able to handle an array of pairs") {
         pending
     }
@@ -443,7 +458,21 @@ class CodeGenTest extends AnyFunSpec {
     }
 
     it("should print char[] with PrintString") {
-        pending
+        val waccCode = Program(
+          List(),
+          NonEmptyList.of(
+            VarDeclaration(
+              StringST,
+              Id("x", ArrayST(CharST)),
+              ArrayL(List(CharL('a'), CharL('b'), CharL('c')), StringST)
+            ),
+            Print(false, semantics.Id("x", ArrayST(CharST)))
+          )
+        )
+
+        val result = codeGenerator.generateAssembly(waccCode)
+
+        assertPrintOutput(result.map(_.format()).mkString, "abc")
     }
 
     it("should handle strings being stored in pairs") {
