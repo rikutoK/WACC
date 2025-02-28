@@ -600,7 +600,7 @@ object CodeGenerator {
 
         val unOpInstrs = unOp match {
             case _: semantics.Not => ListBuffer(Eor(targetReg.toW, targetReg.toW, Imm(true)))
-            case _: semantics.Neg => ListBuffer(MoveNot(targetReg.toW, targetReg.toW))
+            case _: semantics.Neg => ListBuffer(codegen.Neg(targetReg.toW, targetReg.toW))
             // Array size stored in the header of the pointer
             case _: semantics.Len => ListBuffer(Load(targetReg.toW, Mem(targetReg)))
             // No-op becuase chars and int are stores in the same way internally

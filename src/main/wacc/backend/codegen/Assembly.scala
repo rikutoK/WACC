@@ -31,10 +31,6 @@ private class StringRepresentable(val value: String) extends Representable {
         .replace("\b", "\\b")
 }
 
-private class CondRepresentable(val value: Cond) extends Representable {
-    def repr(): String = s"$value"
-}
-
 // Memory access modes pre-index, post-index and offset
 sealed trait MemOperand extends Representable
 
@@ -110,7 +106,6 @@ sealed trait Instruction(mnemonic: String) extends Formattable, Product {
         case r: Representable => r
         case i: Int           => IntRepresentable(i)
         case s: String        => StringRepresentable(s)
-        case c: Cond          => CondRepresentable(c)
     }.toList
 
     def repr(): String = args match {
@@ -195,7 +190,7 @@ object LoadUnscaled {
             case _: (ArrayST | PairST) => LoadUnscaled(dst.toX, src)
             case StringST              => LoadUnscaled(dst.toX, src)
             case IntST                 => LoadUnscaled(dst.toW, src)
-            case CharST | BoolST       => LoadUnscaledByte(dst.toX, src)
+            case CharST | BoolST       => LoadUnscaledByte(dst.toW, src)
             case _                     => throw new MatchError("Unmatched case in store")
         }
 }
@@ -378,13 +373,13 @@ object SubImm {
 }
 
 // Sign extended multiply
-case class SMul(dst: Reg, op1: Reg, op2: Reg) extends Instruction("smul")
+case class SMull(dst: Reg, op1: Reg, op2: Reg) extends Instruction("smull")
 object MulWithOverFlow {
     def apply(dst: WReg, op1: WReg, op2: WReg)(using
         CodeGenerator.PredefinedFuns
     ): ListBuffer[Instruction] = {
         ListBuffer(
-          SMul(dst.toX, op1, op2),
+          SMull(dst.toX, op1, op2),
           Cmp(dst.toX, ExtendedReg(dst, Extension.sxtw)),
           Branch(OverflowError.label, Cond.NE)
         )
@@ -413,11 +408,13 @@ object ModWithZeroErr {
         CodeGenerator.PredefinedFuns
     ): ListBuffer[Instruction] = {
         ListBuffer(Push(tempReg)) ++ DivWithZeroErr(tempReg.toW, op1, op2) ++ ListBuffer(
-          Msub(dst, tempReg.toW, op1, op2),
+          Msub(dst, tempReg.toW, op2, op1),
           Pop(tempReg)
         )
     }
 }
+
+case class Neg(dst: Reg, src: Reg) extends Instruction("neg")
 
 case class Eor(dst: Reg, op1: Reg, op2: Operand) extends Instruction("eor")
 
