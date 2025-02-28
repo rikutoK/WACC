@@ -56,7 +56,7 @@ class ValidProgramTest extends AnyFunSpec {
         }
     }
 
-    val excludeDirs = List("advanced", "function", "array", "scope", "runtimeErr", "pairs", "while")
+    val excludeDirs = List("advanced", "function", "runtimeErr", "while")
 
     describe("Expects correct output") {
         val testDir = "src/test/wacc/wacc_examples/valid"
@@ -68,6 +68,15 @@ class ValidProgramTest extends AnyFunSpec {
             } else {
                 it(subDir) { pending }
             }
+        }
+    }
+
+    it("assignment") {
+        val filename = "src/test/wacc/wacc_examples/valid/array/lenArrayIndex.wacc"
+        val (result, code) = get_compilation_result(filename)
+        result match {
+            case Some(value) => println(value)
+            case None        => println("failed")
         }
     }
 }
