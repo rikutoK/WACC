@@ -92,6 +92,10 @@ object CodeGenerator {
             case IntST                                    => 4
             case StringST | ? | ArrayST(_) | PairST(_, _) => 8 // Pointer type
         }
+        private def regMode: (Reg) => Reg = (semType: @unchecked) match {
+            case BoolST | CharST | IntST                  => _.toW
+            case StringST | ? | ArrayST(_) | PairST(_, _) => _.toX // Pointer type
+        }
     }
 
     extension (pairElem: PairElem) {
@@ -418,7 +422,7 @@ object CodeGenerator {
                 case Mem(reg, Some(offset: Imm)) =>
                     AddImm(targetReg, reg, offset)
                 case Mem(reg, Some(offset: Reg)) => ListBuffer(codegen.Add(targetReg, reg, offset))
-                case _ => throw new MatchError("Unmatched case in idGenerate")
+                case x => throw new MatchError(s"${x.repr()}")
             }
 
         def arrayElemGenerate(arrayElem: ArrayElem): ListBuffer[Instruction] = {
@@ -497,7 +501,7 @@ object CodeGenerator {
                   codegen.Add(targetReg, reg, Imm(pairElem.offset))
                 )
 
-            varStoredInReg(pairElem) match {
+            varStoredInReg(pairElem.arg) match {
                 case Some(reg) => pairInstrs(reg)
                 case None =>
                     generateFromLValue(pairElem.arg, calcReg1) ++ ListBuffer(
@@ -649,8 +653,8 @@ object CodeGenerator {
             case _: semantics.Geq => cmpFlagsToRegVal(Cond.GE, _.toW)
             case _: semantics.Lt  => cmpFlagsToRegVal(Cond.LT, _.toW)
             case _: semantics.Leq => cmpFlagsToRegVal(Cond.LE, _.toW)
-            case _: semantics.Eq  => cmpFlagsToRegVal(Cond.EQ, _.toX)
-            case _: semantics.Neq => cmpFlagsToRegVal(Cond.NE, _.toX)
+            case _: semantics.Eq  => cmpFlagsToRegVal(Cond.EQ, binOp.arg1.semType.regMode)
+            case _: semantics.Neq => cmpFlagsToRegVal(Cond.NE, binOp.arg1.semType.regMode)
             case _: semantics.And =>
                 ListBuffer(codegen.And(targetReg.toW, calcReg1.toW, calcReg2.toW))
             case _: semantics.Or =>
