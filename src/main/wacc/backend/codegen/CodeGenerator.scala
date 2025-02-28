@@ -385,7 +385,7 @@ object CodeGenerator {
                               ),
                               Branch(OutOfBoundsError.label, Cond.LT),
                               Load(tempReg.toW, Mem(calcReg1)), // Load array size to W8
-                              Cmp(calcReg2, tempReg.toW),
+                              Cmp(calcReg2.toW, tempReg.toW),
                               // If index >= size move index to X1 for function call
                               CondSelect(
                                 argRegs(1),
@@ -489,7 +489,28 @@ object CodeGenerator {
                 )
 
         def arrayLiteralGenerate(literal: ArrayL): ListBuffer[Instruction] = {
-            val ArrayL(exprs, ArrayST(elemT)) = literal: @unchecked
+
+            val (exprs, elemT, isCharArrayToString) = literal match {
+                case ArrayL(ex, ArrayST(el)) => (ex, el, false)
+                case ArrayL(ex, StringST)    => (ex, CharST, true)
+            }
+
+            if (isCharArrayToString) {
+                return ListBuffer(Push(argRegs(0))) ++
+                    // (no. chars + 1) * elem size
+                    // +1 is for null terminator
+                    Move.moveImmediate((exprs.size + 1) * elemT.size, argRegs(0)) ++
+                    ListBuffer(
+                        Call(Malloc.label),
+                        Move(tempReg, retReg) // Move array base pointer to temp reg
+                    ) ++
+                    Move.moveImmediate(exprs.size, calcReg1) ++
+                    exprs.flatMap(storeExprToMem) ++
+                    ListBuffer(
+                        Move(targetReg, retReg), // Move the array base pointer to target
+                        Pop(argRegs(0)) // Restore the caller saved arg 0
+                    )
+            }
 
             // Pre: Array base pointer already stored in X8 and assuming X8 doesn't get modified
             def storeExprToMem(expr: Expr): ListBuffer[Instruction] =
