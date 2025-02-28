@@ -513,7 +513,10 @@ object XReg {
                 }
             )
             .toArray
-    def apply(id: Int) = registers(id)
+    def apply(id: Int) = id match {
+        case id if id == Reg.numOfRegs => XZR
+        case _ => registers(id)
+    }
 }
 
 sealed trait WReg extends Reg {
@@ -529,7 +532,10 @@ object WReg {
                 }
             )
             .toArray
-    def apply(id: Int) = registers(id)
+    def apply(id: Int) = id match {
+        case id if id == Reg.numOfRegs => WZR
+        case _ => registers(id)
+    }
 }
 
 case object XZR extends XReg {
