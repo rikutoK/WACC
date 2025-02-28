@@ -42,7 +42,15 @@ def get_compilation_result(filename: String): (Option[String], Int) = {
         case Success(ParsleySuccess(program)) =>
             SemanticsAnalyzer.analyze(program) match
                 case Right(correctProgram) =>
-                    (None, SuccessCode)
+                    (
+                      Some(
+                        CodeGenerator
+                            .generateAssembly(correctProgram)
+                            .map(_.format())
+                            .mkString
+                      ),
+                      SuccessCode
+                    )
                 case Left(errors) =>
                     (None, ErrorCode.SemanticError)
         case Success(ParsleyFailure(error)) =>
