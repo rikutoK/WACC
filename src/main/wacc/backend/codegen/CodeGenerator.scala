@@ -422,7 +422,7 @@ object CodeGenerator {
                 case Mem(reg, Some(offset: Imm)) =>
                     AddImm(targetReg, reg, offset)
                 case Mem(reg, Some(offset: Reg)) => ListBuffer(codegen.Add(targetReg, reg, offset))
-                case x => throw new MatchError(s"${x.repr()}")
+                case x                           => throw new MatchError(s"${x.repr()}")
             }
 
         def arrayElemGenerate(arrayElem: ArrayElem): ListBuffer[Instruction] = {
