@@ -46,7 +46,7 @@ class ValidProgramTest extends AnyFunSpec {
         }
     }
 
-    ignore("Expects no errors") {
+    describe("Expects no errors") {
         val testDir = "src/test/wacc/wacc_examples/valid"
         for (subDir <- getDirs(testDir)) {
             describe(subDir) {
