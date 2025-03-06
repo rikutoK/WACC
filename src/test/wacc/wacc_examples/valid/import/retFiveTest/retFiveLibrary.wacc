@@ -1,0 +1,10 @@
+# A library file that shouldn't be run, rather called by retFiveMain.wacc
+
+# Program:
+
+begin
+  public int retFive() is
+    return 5
+  end
+  skip
+end

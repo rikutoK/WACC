@@ -1,0 +1,15 @@
+# A Main File that will run the 'retXPlusOne(int x)' function from 'retXPlusOneLibrary.wacc'
+
+# Output:
+# 6
+#
+
+# Program:
+
+import retXPlusOneLibrary
+
+begin
+  int x = 5
+  int y = call retXPlusOne(x)
+  println y
+end

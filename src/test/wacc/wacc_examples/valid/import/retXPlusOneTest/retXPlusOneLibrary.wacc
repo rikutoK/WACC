@@ -1,0 +1,10 @@
+# A library file that shouldn't be run, rather called by retXPlusOneMain.wacc
+
+# Program:
+
+begin
+  public int retXPlusOneFive(int x) is
+    return x + 1
+  end
+  skip
+end

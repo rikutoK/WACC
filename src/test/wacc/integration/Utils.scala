@@ -133,6 +133,19 @@ object CrossCompiler {
 
         exitCode
     }
+    def compileMultiple(source: List[String], target: String): Int = {
+        val exitCode = Seq(
+          "aarch64-linux-gnu-gcc",
+          "-o",
+          target,
+          "-z",
+          "noexecstack",
+          "-march=armv8-a",
+          source.mkString(" ")
+        ).!
+
+        exitCode
+    }
 }
 
 object Qemu {

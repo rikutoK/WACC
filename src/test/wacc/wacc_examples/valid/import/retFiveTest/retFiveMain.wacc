@@ -1,0 +1,14 @@
+# A Main File that will run the 'retFive()' function from 'retFiveLibrary.wacc'
+
+# Output:
+# 5
+#
+
+# Program:
+
+import retFiveLibrary
+
+begin
+  int x = call retFive()
+  println x
+end
