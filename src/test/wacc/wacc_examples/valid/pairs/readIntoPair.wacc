@@ -1,0 +1,21 @@
+# Read into a pair.
+
+# Input: 0
+
+# Output:
+# 1
+# 0
+# 
+
+# Program:
+
+begin
+  pair(int, int) p = newpair(1, 2);
+
+  int num = fst p;
+  println num;
+  
+  read fst p;
+  num = fst p;
+  println num
+end
