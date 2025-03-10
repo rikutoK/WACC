@@ -130,6 +130,7 @@ class CodeGenTest extends AnyFunSpec {
           )
         )
         implicit val varToMem: CodeGenerator.VarMemMap = mutable.Map()
+        implicit val regCtx: RegisterCtx = RegisterCtx()
         val offset = CodeGenerator.mapVarToMem(waccCode.main)(varToMem)
 
         assert(varToMem.contains("x"))
@@ -469,6 +470,7 @@ class CodeGenTest extends AnyFunSpec {
           )
         )
         implicit val varToMem: CodeGenerator.VarMemMap = mutable.Map()
+        implicit val regCtx: RegisterCtx = RegisterCtx()
         val offset = CodeGenerator.mapVarToMem(waccCode.main)(varToMem)
 
         assert(varToMem.contains("x"))

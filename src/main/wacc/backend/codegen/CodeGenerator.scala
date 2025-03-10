@@ -9,18 +9,59 @@ import wacc.backend.{codegen}
 import scala.annotation.tailrec
 
 class RegisterCtx() {
-    var callerSavedArgs = RegisterCtx.allCallerSavedArgs
-    var callerSavedGeneral = RegisterCtx.allCallerSavedGeneral
-    var calleeSaved = RegisterCtx.allCalleeSaved
-}
+    private val callerSavedArgs = RegisterCtx.allCallerSavedArgs.map((_, ListBuffer[Id]())) // Used for function arguments
+    private var callerSavedArgsIndex = 0
 
-class FunctionCtx(var params: Option[List[Parameter]] = None)
+    private val callerSavedGeneral = RegisterCtx.allCallerSavedGeneral // Used for scratch registers
+    private var callerSavedGeneralIndex = 0
+
+    private val calleeSaved = RegisterCtx.allCalleeSaved // Used for local variables
+    private var calleeSavedIndex = 0
+
+    def getNextCallerSavedArgsReg(): Option[(Reg, ListBuffer[Id])] = {
+        if (callerSavedArgsIndex < callerSavedArgs.size) {
+            val (reg, ids) = callerSavedArgs(callerSavedArgsIndex)
+            callerSavedArgsIndex += 1
+            Some((reg, ids))
+        } else {
+            None
+        }   
+    }
+
+    def dropCallerSavedArgsReg(n: Int): Unit = {
+        callerSavedArgsIndex += n
+    }
+
+    def getNextCalleSavedReg(): Option[Reg] = {
+        if (calleeSavedIndex < calleeSaved.size) {
+            val reg = calleeSaved(calleeSavedIndex)
+            calleeSavedIndex += 1
+            Some(reg)
+        } else {
+            None
+        }
+    }
+
+    private def mapToInstrs(doubleArgBuilder: (Reg, Reg) => Instruction, singleRegBuilder: (Reg) => Instruction): ListBuffer[Instruction] =
+        ListBuffer.from(
+            calleeSaved.take(calleeSavedIndex).grouped(2).map {
+                case Array(r1, r2) => doubleArgBuilder(r1, r2)
+                case Array(r) => singleRegBuilder(r)
+                case _ => throw new MatchError("Unmatched case in mapToInstrs")
+            }
+        )
+
+    def pushCalleSavedRegsInstrs: ListBuffer[Instruction] = mapToInstrs(Push(_, _), Push(_))
+    def popCalleSavedRegsInstrs: ListBuffer[Instruction] = mapToInstrs(Pop(_, _), Pop(_)).reverse
+}
 
 object RegisterCtx {
     val allCallerSavedArgs: Array[Reg] = (0 to 7).map(XReg(_)).toArray
     val allCallerSavedGeneral: Array[Reg] = (9 to 15).map(XReg(_)).toArray
     val allCalleeSaved: Array[Reg] = (19 to 28).map(XReg(_)).toArray
 }
+
+class FunctionCtx(var params: Option[List[Parameter]] = None)
 
 class StringLabelCtx(val scope: String = "") extends mutable.Map[String, StrLabel] {
     private val map: mutable.Map[String, StrLabel] = mutable.Map()
@@ -69,9 +110,9 @@ object CodeGenerator {
           Push(FP, LR),
           Move(FP, SP),
           codegen.Sub(SP, SP, Imm(offset)) // Allocate stack space for local variables
-        )
+        ) ++ regCtx.pushCalleSavedRegsInstrs
 
-        val epilogue = ListBuffer(
+        val epilogue =  regCtx.popCalleSavedRegsInstrs ++ ListBuffer(
           Move(retReg, Imm(0)),
           Move(SP, FP),
           Pop(FP, LR),
@@ -108,12 +149,18 @@ object CodeGenerator {
     /* Traverses through a list of statements to asign memory space to variables
        updated in varMemMap. Returns the 16 bytes aligned offset for the SP to
        decrement by */
-    private[wacc] def mapVarToMem(stmts: Stmts)(implicit varToMem: VarMemMap): Int = {
+    private[wacc] def mapVarToMem(stmts: Stmts)(implicit varToMem: VarMemMap, regCtx: RegisterCtx): Int = {
         def memMapStmt(offset: Int, stmt: Stmt): Int = stmt match {
             case VarDeclaration(varType, Id(name, _), _) => {
-                val byteAlignedOffset = roundUpToAllign(offset + varType.size, varType.size)
-                varToMem(name) = Mem(FP, Imm(-byteAlignedOffset))
-                byteAlignedOffset
+                regCtx.getNextCalleSavedReg() match {
+                    case Some(reg) =>
+                        varToMem(name) = reg
+                        offset
+                    case None =>
+                        val byteAlignedOffset = roundUpToAllign(offset + varType.size, varType.size)
+                        varToMem(name) = Mem(FP, Imm(-byteAlignedOffset))
+                        byteAlignedOffset
+                }
             }
             case wacc.frontend.semantics.If(_, thenB, elseB) => {
                 val _offset = memMapStmts(offset, thenB)
@@ -228,7 +275,7 @@ object CodeGenerator {
             varToMem(name) = regOrMem
         }
 
-        regCtx.callerSavedArgs.drop(params.size)
+        regCtx.dropCallerSavedArgsReg(params.size)
 
         ListBuffer(DefLabel(LocalLabel(name))) ++
             ListBuffer(
@@ -236,6 +283,7 @@ object CodeGenerator {
               Move(FP, SP)
             ) ++
             SubImm(SP, SP, Imm(spOffset)) ++ // Byte allign SP
+            regCtx.pushCalleSavedRegsInstrs ++
             generateFromStmts(body)
     }
 
@@ -348,6 +396,7 @@ object CodeGenerator {
                 )
             case semantics.Return(expr) =>
                 generateFromExpr(expr, retReg) ++
+                    regCtx.popCalleSavedRegsInstrs ++
                     ListBuffer(Move(SP, FP), Pop(FP, LR), codegen.Return)
             case semantics.Exit(expr) =>
                 CallWithSaveArgs(
