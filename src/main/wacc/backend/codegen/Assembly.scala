@@ -9,7 +9,7 @@ import wacc.frontend.semantics.CharST
 import wacc.frontend.semantics.BoolST
 import wacc.frontend.semantics.StringST
 import wacc.frontend.semantics.?
-import wacc.backend.codegen.CodeGenerator.VarMemMap
+import wacc.backend.codegen.VarMemMap
 
 // string representation of an object
 sealed trait Representable {
@@ -308,9 +308,8 @@ case object CallWithSaveArgs {
     def apply(
         argsEvaluationInstrs: => ListBuffer[Instruction],
         callInstrs: => ListBuffer[Instruction]
-    )(implicit functionCtx: FunctionCtx, varToMem: VarMemMap): ListBuffer[Instruction] = {
-        CodeGenerator.saveCallerSavedArgs() ++ argsEvaluationInstrs ++ callInstrs ++ CodeGenerator
-            .restoreCallerSavedArgs()
+    )(implicit regCtx: RegisterCtx, varToMem: VarMemMap): ListBuffer[Instruction] = {
+        regCtx.pushCallerSavedArgs() ++ argsEvaluationInstrs ++ callInstrs ++ regCtx.popCallerSavedArgs()
     }
 }
 
