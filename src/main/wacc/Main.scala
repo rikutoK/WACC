@@ -9,10 +9,13 @@ import parsley.{Result, Success => ParsleySuccess, Failure => ParsleyFailure}
 
 import wacc.frontend.syntax.{parser, SyntaxError}
 import wacc.frontend.semantics.{SemanticsAnalyzer, Program, SemanticError}
-import wacc.backend.codegen.{CodeGenerator}
+import wacc.backend.codegen.{CodeGenerator, FileCtx}
 
 def main(args: Array[String]): Unit = {
-    args.headOption match {
+    val (gdbFlag, otherArgs) = args.partition(_ == "--gdb")
+    val enableGDB = gdbFlag.nonEmpty
+
+    otherArgs.headOption match {
         case Some(filename) =>
             val parseResult = parser.parseFileFromFilename(filename)
 
@@ -23,10 +26,13 @@ def main(args: Array[String]): Unit = {
                             val path: Path = Paths.get(filename)
                             val outFile = path.getFileName().toString.split("\\.")(0) + ".s"
                             val outPath: Path = Paths.get(outFile)
-                            val content: String = CodeGenerator
-                                .generateAssembly(correctProgram)
-                                .map(_.format())
-                                .mkString
+
+                            given mainFileCtx: FileCtx = FileCtx(filename, 1)
+                            val sb = new StringBuilder
+                            CodeGenerator
+                                .generateAssembly(correctProgram, enableGDB)
+                                .foreach(instruction => sb.append(instruction.format()))
+                            val content: String = sb.toString()
                             Files.write(outPath, content.getBytes(StandardCharsets.UTF_8))
                             sys.exit(SuccessCode)
                         case Left(errors) =>

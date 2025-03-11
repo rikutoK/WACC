@@ -8,13 +8,14 @@ import scala.collection.mutable
 import java.nio.file.{Files, Path}
 
 import wacc.backend.{codegen}
-import wacc.{writeToFile, Qemu, CrossCompiler, matchesFormat}
+import wacc.{writeToFile, Qemu, CrossCompiler}
 import wacc.frontend.semantics.*
 import wacc.frontend.{semantics}
 
 class CodeGenTest extends AnyFunSpec {
 
     implicit def insertPos[T](f: ((Int, Int)) => T): T = f((0, 0))
+    given mainFileCtx: FileCtx = FileCtx("DummyCtx", 1)
 
     val codeGenerator = CodeGenerator
 
