@@ -1,0 +1,56 @@
+{
+    "name": "WACC",
+    "scopeName": "source.wacc",
+    "fileTypes": ["wacc"],
+    "patterns": [
+      {
+        "name": "string.quoted.double.wacc",
+        "match": "\"(?:\\\\.|[^\"])*\""
+      },
+      {
+        "name": "constant.character.escape.wacc",
+        "match": "\\\\[\"'\\\\nrtb]"
+      },
+      {
+        "name": "constant.character.wacc",
+        "match": "'(?:\\\\.|[^'])'"
+      },
+      {
+        "name": "keyword.control.wacc",
+        "match": "\\b(if|else|fi|while|done|return|begin|end|is|exit|skip)\\b"
+      },
+      {
+        "name": "keyword.type.wacc",
+        "match": "\\b(int|bool|string|char|pair)\\b"
+      },
+      {
+        "name": "support.function.predefined.wacc",
+        "match": "\\b(println|print|call|chr|ord|len|read|free|newpair|fst|snd)\\b"
+      },
+      {
+        "name": "entity.name.function.wacc",
+        "match": "\\b[a-zA-Z_][a-zA-Z0-9_]*\\s*(?=\\()"
+      },
+      {
+        "name": "variable.other.local.wacc",
+        "match": "\\b[a-zA-Z_][a-zA-Z0-9_]*\\b"
+      },
+      {
+        "name": "constant.numeric.wacc",
+        "match": "\\b\\d+\\.?\\d*\\b"
+      },
+      {
+        "name": "comment.line.number-sign.wacc",
+        "match": "#.*"
+      },
+      {
+        "name": "operator.binary.wacc",
+        "match": "\\b(\\+|-|\\*|/|%|==|!=|<|>|<=|>=|&&|\\|\\|)\\b"
+      },
+      {
+        "name": "operator.unary.wacc",
+        "match": "\\b(!|-)\\b"
+      }
+    ]
+  }
+  
