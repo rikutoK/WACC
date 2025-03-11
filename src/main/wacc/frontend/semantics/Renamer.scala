@@ -6,6 +6,7 @@ import scala.collection.mutable.ListBuffer
 import wacc.ErrorRaw
 import wacc.frontend.{syntax}
 import wacc.frontend.syntax.*
+import wacc.frontend.{_import}
 
 type SymbolTable = Map[String, (SemType, String)]
 type MutableSymbolTable = mutable.Map[String, (SemType, String)]
@@ -46,47 +47,68 @@ object Renamer {
 
     private def uniqueName(name: String, n: Int): String = s"$name-$n"
 
-    def rename(ast: syntax.Program)(implicit
+    def rename(ast: _import.Program)(implicit
         symbolTable: MutableSymbolTable,
         functionTable: MutableFunctionTable,
         errors: ListBuffer[SemanticError]
-    ): syntax.Program = {
+    ): _import.Program = {
         implicit val counter: mutable.Map[String, Int] = mutable.Map()
 
-        val syntax.Program(fs, main) = ast
+        val _import.Program(fs, main) = ast
 
-        fs.map(fun =>
-            val Fun(retT, id @ Id(name: String), params, _) = fun: @unchecked
-            if (functionTable.contains(name)) {
-                errors += SemanticError(
-                  fun.pos,
-                  None,
-                  Set(),
-                  Set("function name already declared")
-                )
-            } else {
-                functionTable(name) = (retT.toSemType(), params.map(_.paramType.toSemType()))
-            }
-        )
+        fs.map {
+            case fun @ _import.Fun(isPublic, retT, id @ Id(name: String), params, _) =>
+                val pos = fun.pos
+                if (functionTable.contains(name)) {
+                    errors += SemanticError(
+                      pos,
+                      None,
+                      Set(),
+                      Set("function name already declared")
+                    )
+                } else {
+                    functionTable(name) = (retT.toSemType(), params.map(_.paramType.toSemType()))
+                }
+            case fun @ _import.ExternalFun(retT, id @ Id(name: String), params, body) =>
+                val pos = fun.pos
+                if (functionTable.contains(name)) {
+                    errors += SemanticError(
+                      pos,
+                      None,
+                      Set(),
+                      Set("function name already declared")
+                    )
+                } else {
+                    functionTable(name) = (retT.toSemType(), params.map(_.paramType.toSemType()))
+                }
+        }
 
         val currentScope: mutable.Map[String, String] = mutable.Map()
         val parentScope: Map[String, String] = Map()
 
-        syntax.Program(fs.map(renameFun), main.map(renameStmt(_, currentScope, parentScope)))(
+        _import.Program(fs.map(renameFun), main.map(renameStmt(_, currentScope, parentScope)))(
           ast.pos
         )
     }
 
-    private def renameFun(fun: syntax.Fun)(implicit
+    private def renameFun(fun: _import.GeneralFun)(implicit
         symbolTable: MutableSymbolTable,
         functionTable: MutableFunctionTable,
         errors: ListBuffer[SemanticError],
         counter: mutable.Map[String, Int]
-    ): syntax.Fun = {
+    ): _import.GeneralFun = {
         val currentScope = mutable.Map[String, String]()
         val parentScope = Map[String, String]()
+        var pos = (0, 0)
 
-        val Fun(retT, id @ Id(name: String), params, body) = fun: @unchecked
+        val (isPublic, retT, id @ Id(name: String), params, body, isLocal) = fun match {
+            case func @ _import.Fun(a, b, c, d, e) =>
+                pos = func.pos
+                (a, b, c, d, e, true): @unchecked
+            case func @ _import.ExternalFun(a, b, c, e) =>
+                pos = func.pos
+                (false, a, b, c, e, false): @unchecked
+        }: @unchecked
 
         val newParams = params.map(param =>
             val syntax.Parameter(paramType, id @ Id(name: String)) = param: @unchecked
@@ -111,12 +133,22 @@ object Renamer {
         val newCurrentScope: mutable.Map[String, String] = mutable.Map()
         val newParentScope: Map[String, String] = parentScope ++ currentScope
 
-        Fun(
-          retT,
-          Id(QualifiedName(name))(id.pos),
-          newParams,
-          body.map(renameStmt(_, newCurrentScope, newParentScope))
-        )(fun.pos)
+        if (isLocal) {
+            _import.Fun(
+              isPublic,
+              retT,
+              Id(QualifiedName(name))(id.pos),
+              newParams,
+              body.map(renameStmt(_, newCurrentScope, newParentScope))
+            )(pos)
+        } else {
+            _import.ExternalFun(
+              retT,
+              Id(QualifiedName(name))(id.pos),
+              newParams,
+              body.map(renameStmt(_, newCurrentScope, newParentScope))
+            )(pos)
+        }
     }
 
     private def renameId(

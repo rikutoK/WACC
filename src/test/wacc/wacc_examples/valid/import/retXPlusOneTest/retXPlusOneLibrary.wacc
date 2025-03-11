@@ -3,7 +3,7 @@
 # Program:
 
 begin
-  public int retXPlusOneFive(int x) is
+  public int retXPlusOne(int x) is
     return x + 1
   end
   skip

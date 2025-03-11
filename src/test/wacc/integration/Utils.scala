@@ -36,7 +36,7 @@ def listFilePaths(directory: String): List[Path] = {
     Files.walk(path).iterator().asScala.filter(Files.isRegularFile(_)).toList
 }
 
-def get_compilation_result(filename: String): (Option[String], Int) = {
+def get_compilation_result(filename: String, isMain: Boolean): (Option[String], Int) = {
     val parseResult = parser.parseFileFromFilename(filename)
 
     parseResult match
@@ -46,13 +46,14 @@ def get_compilation_result(filename: String): (Option[String], Int) = {
                     (
                       Some(
                         CodeGenerator
-                            .generateAssembly(correctProgram)
+                            .generateAssembly(correctProgram, isMain)
                             .map(_.format())
                             .mkString
                       ),
                       SuccessCode
                     )
                 case Left(errors) =>
+                    errors.map(a => true)
                     (None, ErrorCode.SemanticError)
         case Success(ParsleyFailure(error)) =>
             (None, ErrorCode.SyntaxError)
@@ -134,17 +135,28 @@ object CrossCompiler {
         exitCode
     }
     def compileMultiple(source: List[String], target: String): Int = {
+        val objectFiles = source.map { file =>
+            val objFile = file.replace(".s", ".o")
+            val compileCommand = Seq(
+              "aarch64-linux-gnu-as",
+              "-o",
+              objFile,
+              file
+            )
+            compileCommand.!
+            objFile
+        }
+
         val exitCode = Seq(
           "aarch64-linux-gnu-gcc",
           "-o",
           target,
           "-z",
           "noexecstack",
-          "-march=armv8-a",
-          source.mkString(" ")
-        ).!
+          "-march=armv8-a"
+        ) ++ objectFiles
 
-        exitCode
+        exitCode.!
     }
 }
 

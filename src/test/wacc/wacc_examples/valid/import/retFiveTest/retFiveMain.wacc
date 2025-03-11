@@ -6,9 +6,9 @@
 
 # Program:
 
-import retFiveLibrary
+import "src/test/wacc/wacc_examples/valid/import/retFiveTest/retFiveLibrary.wacc"
 
 begin
-  int x = call retFive()
+  int x = call retFive();
   println x
 end

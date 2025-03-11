@@ -6,10 +6,10 @@
 
 # Program:
 
-import retXPlusOneLibrary
+import "src/test/wacc/wacc_examples/valid/import/retXPlusOneTest/retXPlusOneLibrary.wacc"
 
 begin
-  int x = 5
-  int y = call retXPlusOne(x)
+  int x = 5;
+  int y = call retXPlusOne(x);
   println y
 end

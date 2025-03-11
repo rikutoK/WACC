@@ -5,6 +5,7 @@ import scala.language.implicitConversions
 import cats.data.NonEmptyList
 
 import wacc.frontend.syntax.*
+import wacc.frontend._import
 
 class TypeCheckTest extends AnyFunSpec {
 
@@ -14,7 +15,7 @@ class TypeCheckTest extends AnyFunSpec {
     implicit def toStmts[T](list: List[((Int, Int)) => T]): List[T] = list.map(insertPos)
 
     it("Basic Type Assignment") {
-        val renamedAST: Program = Program(
+        val renamedAST: _import.Program = _import.Program(
           List(),
           NonEmptyList.of(
             VarDeclaration(IntT(), Id(QualifiedName("x-0")), IntL(0)),
@@ -38,7 +39,7 @@ class TypeCheckTest extends AnyFunSpec {
     }
 
     it("Invalid Type Assignment") {
-        val renamedAST: Program = Program(
+        val renamedAST: _import.Program = _import.Program(
           List(),
           NonEmptyList.of(
             VarDeclaration(IntT(), Id(QualifiedName("x-0")), IntL(0)),
@@ -62,7 +63,7 @@ class TypeCheckTest extends AnyFunSpec {
     }
 
     it("Basic Binary Operations") {
-        val renamedAST = Program(
+        val renamedAST: _import.Program = _import.Program(
           List(),
           NonEmptyList.of(
             VarDeclaration(
@@ -107,7 +108,7 @@ class TypeCheckTest extends AnyFunSpec {
     }
 
     it("Invalid Binary Operations") {
-        val renamedAST = Program(
+        val renamedAST: _import.Program = _import.Program(
           List(),
           NonEmptyList.of(
             VarDeclaration(
@@ -146,7 +147,7 @@ class TypeCheckTest extends AnyFunSpec {
     }
 
     it("Pair Type Assginemnt") {
-        val renamedAST: Program = Program(
+        val renamedAST: _import.Program = _import.Program(
           List(),
           NonEmptyList.of(
             VarDeclaration(
@@ -175,7 +176,7 @@ class TypeCheckTest extends AnyFunSpec {
     }
 
     it("Read to pair int") {
-        val renamedAST: Program = Program(
+        val renamedAST: _import.Program = _import.Program(
           List(),
           NonEmptyList.of(
             VarDeclaration(
@@ -203,7 +204,7 @@ class TypeCheckTest extends AnyFunSpec {
     }
 
     it("Array Type Assginemnt") {
-        val renamedAST: Program = Program(
+        val renamedAST: _import.Program = _import.Program(
           List(),
           NonEmptyList.of(
             VarDeclaration(
@@ -231,7 +232,7 @@ class TypeCheckTest extends AnyFunSpec {
     }
 
     it("Multi-dimensional array type") {
-        val renamedAST: Program = Program(
+        val renamedAST: _import.Program = _import.Program(
           List(),
           NonEmptyList.of(
             VarDeclaration(
@@ -276,20 +277,22 @@ class TypeCheckTest extends AnyFunSpec {
     }
 
     it("Function declaration") {
-        val renamedAST: Program = Program(
+        val renamedAST: _import.Program = _import.Program(
           List(
-            Fun(
+            _import.Fun(
+              false,
               IntT(),
               Id(QualifiedName("f")),
               List(),
               NonEmptyList.of(Return(IntL(0)))
-            ), // Correct declaration
-            Fun(
+            )(0, 0), // Correct declaration
+            _import.Fun(
+              false,
               IntT(),
               Id(QualifiedName("g")),
               List(),
               NonEmptyList.of(Return(BoolL(true)))
-            ) // Incorrect declaration
+            )(0, 0) // Incorrect declaration
           ),
           NonEmptyList.of(
             VarDeclaration(
@@ -323,7 +326,7 @@ class TypeCheckTest extends AnyFunSpec {
     }
 
     it("Char array to string assignment") {
-        val renamedAST: Program = Program(
+        val renamedAST: _import.Program = _import.Program(
           List(),
           NonEmptyList.of(
             VarDeclaration(ArrayT(CharT()), Id(QualifiedName("x-0")), ArrayL(List(CharL('a')))),
@@ -348,7 +351,7 @@ class TypeCheckTest extends AnyFunSpec {
     }
 
     it("Pair Exchange") {
-        val renamedAST: Program = Program(
+        val renamedAST: _import.Program = _import.Program(
           List(),
           NonEmptyList.of(
             VarDeclaration(
@@ -388,7 +391,7 @@ class TypeCheckTest extends AnyFunSpec {
         //     char[] testArr = ['a', 'b', 'c'];
         //     string[] arr = ["testArr", "box", "foo", "bar"]
         // end
-        val renamedAST: Program = Program(
+        val renamedAST: _import.Program = _import.Program(
           List(),
           NonEmptyList.of(
             VarDeclaration(ArrayT(CharT()), Id(QualifiedName("x-0")), ArrayL(List(CharL('a')))),

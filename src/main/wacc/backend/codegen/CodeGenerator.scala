@@ -50,7 +50,7 @@ object CodeGenerator {
     type VarMemMap = mutable.Map[String, RegOrMem]
     type PredefinedFuns = mutable.Set[PredefinedFun]
 
-    def generateAssembly(ast: Program): List[Instruction] = {
+    def generateAssembly(ast: Program, isMain: Boolean): List[Instruction] = {
         implicit val strLabelCtx: StringLabelCtx = StringLabelCtx()
         implicit val predefinedFuns: PredefinedFuns = mutable.Set()
         implicit val branchCtx: BranchCtx = BranchCtx(GlobalLabel.main)
@@ -82,8 +82,13 @@ object CodeGenerator {
 
         val predefinedAsm = ListBuffer.from(predefinedFuns).flatMap(_.instructions)
 
-        (ListBuffer(Data) ++ strLabelCtx
-            .generateLiterals() ++ prologue ++ mainAsm ++ epilogue ++ funAsm ++ predefinedAsm).toList
+        if (isMain) {
+            (ListBuffer(Data) ++ strLabelCtx
+                .generateLiterals() ++ prologue ++ mainAsm ++ epilogue ++ funAsm ++ predefinedAsm).toList
+        } else {
+            (ListBuffer(Data) ++ strLabelCtx
+                .generateLiterals() ++ ListBuffer(Text) ++ funAsm ++ predefinedAsm).toList
+        }
     }
 
     extension (semType: SemType) {
@@ -210,12 +215,25 @@ object CodeGenerator {
         ListBuffer(Move(ip0, retReg)) ++ popInstrs
     }
 
-    private def generateFromFun(fun: Fun)(implicit
+    private def generateFromFun(fun: GeneralFun)(implicit
         strLabelCtx: StringLabelCtx,
         predefinedFuns: PredefinedFuns,
         branchCtx: BranchCtx
     ): ListBuffer[Instruction] = {
-        val Fun(_, Id(name, _), params, body) = fun
+
+        val (instrs, params, body, isLocal) = fun match {
+            case Fun(true, _, Id(name, _), params, body) =>
+                val label = LocalLabel(name)
+                (ListBuffer(Global(label), DefLabel(label)), params, body, true)
+
+            case Fun(false, _, Id(name, _), params, body) =>
+                val label = LocalLabel(name)
+                (ListBuffer(DefLabel(label)), params, body, true)
+
+            case ExternalFun(_, Id(name, _), params, body) =>
+                val label = ExternalLabel(name)
+                (ListBuffer(Extern(label)), params, body, false)
+        }
 
         implicit val regCtx: RegisterCtx = RegisterCtx()
         implicit val varToMem: VarMemMap = mutable.Map()
@@ -230,13 +248,17 @@ object CodeGenerator {
 
         regCtx.callerSavedArgs.drop(params.size)
 
-        ListBuffer(DefLabel(LocalLabel(name))) ++
-            ListBuffer(
-              Push(FP, LR),
-              Move(FP, SP)
-            ) ++
-            SubImm(SP, SP, Imm(spOffset)) ++ // Byte allign SP
-            generateFromStmts(body)
+        if (isLocal) {
+            instrs ++
+                ListBuffer(
+                  Push(FP, LR),
+                  Move(FP, SP)
+                ) ++
+                SubImm(SP, SP, Imm(spOffset)) ++ // Byte allign SP
+                generateFromStmts(body)
+        } else {
+            instrs
+        }
     }
 
     private def generateFromStmts(stmts: semantics.Stmts)(implicit

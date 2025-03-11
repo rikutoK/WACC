@@ -24,7 +24,7 @@ def main(args: Array[String]): Unit = {
                             val outFile = path.getFileName().toString.split("\\.")(0) + ".s"
                             val outPath: Path = Paths.get(outFile)
                             val content: String = CodeGenerator
-                                .generateAssembly(correctProgram)
+                                .generateAssembly(correctProgram, true)
                                 .map(_.format())
                                 .mkString
                             Files.write(outPath, content.getBytes(StandardCharsets.UTF_8))
