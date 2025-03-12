@@ -6,7 +6,6 @@ import scala.collection.mutable.ListBuffer
 import wacc.ErrorRaw
 import wacc.frontend.{syntax}
 import wacc.frontend.syntax.*
-import wacc.frontend.{_import}
 
 type SymbolTable = Map[String, (SemType, String)]
 type MutableSymbolTable = mutable.Map[String, (SemType, String)]
@@ -47,17 +46,17 @@ object Renamer {
 
     private def uniqueName(name: String, n: Int): String = s"$name-$n"
 
-    def rename(ast: _import.Program)(implicit
+    def rename(ast: syntax.Program)(implicit
         symbolTable: MutableSymbolTable,
         functionTable: MutableFunctionTable,
         errors: ListBuffer[SemanticError]
-    ): _import.Program = {
+    ): syntax.Program = {
         implicit val counter: mutable.Map[String, Int] = mutable.Map()
 
-        val _import.Program(fs, main) = ast
+        val syntax.Program(imports, fs, main) = ast
 
         fs.map {
-            case fun @ _import.Fun(isPublic, retT, id @ Id(name: String), params, _) =>
+            case fun @ syntax.Fun(isPublic, retT, id @ Id(name: String), params, _) =>
                 val pos = fun.pos
                 if (functionTable.contains(name)) {
                     errors += SemanticError(
@@ -69,7 +68,7 @@ object Renamer {
                 } else {
                     functionTable(name) = (retT.toSemType(), params.map(_.paramType.toSemType()))
                 }
-            case fun @ _import.ExternalFun(retT, id @ Id(name: String), params, body) =>
+            case fun @ syntax.ExternalFun(retT, id @ Id(name: String), params, body) =>
                 val pos = fun.pos
                 if (functionTable.contains(name)) {
                     errors += SemanticError(
@@ -86,26 +85,30 @@ object Renamer {
         val currentScope: mutable.Map[String, String] = mutable.Map()
         val parentScope: Map[String, String] = Map()
 
-        _import.Program(fs.map(renameFun), main.map(renameStmt(_, currentScope, parentScope)))(
+        syntax.Program(
+          imports,
+          fs.map(renameFun),
+          main.map(renameStmt(_, currentScope, parentScope))
+        )(
           ast.pos
         )
     }
 
-    private def renameFun(fun: _import.GeneralFun)(implicit
+    private def renameFun(fun: syntax.GeneralFun)(implicit
         symbolTable: MutableSymbolTable,
         functionTable: MutableFunctionTable,
         errors: ListBuffer[SemanticError],
         counter: mutable.Map[String, Int]
-    ): _import.GeneralFun = {
+    ): syntax.GeneralFun = {
         val currentScope = mutable.Map[String, String]()
         val parentScope = Map[String, String]()
         var pos = (0, 0)
 
         val (isPublic, retT, id @ Id(name: String), params, body, isLocal) = fun match {
-            case func @ _import.Fun(a, b, c, d, e) =>
+            case func @ syntax.Fun(a, b, c, d, e) =>
                 pos = func.pos
                 (a, b, c, d, e, true): @unchecked
-            case func @ _import.ExternalFun(a, b, c, e) =>
+            case func @ syntax.ExternalFun(a, b, c, e) =>
                 pos = func.pos
                 (false, a, b, c, e, false): @unchecked
         }: @unchecked
@@ -134,7 +137,7 @@ object Renamer {
         val newParentScope: Map[String, String] = parentScope ++ currentScope
 
         if (isLocal) {
-            _import.Fun(
+            syntax.Fun(
               isPublic,
               retT,
               Id(QualifiedName(name))(id.pos),
@@ -142,7 +145,7 @@ object Renamer {
               body.map(renameStmt(_, newCurrentScope, newParentScope))
             )(pos)
         } else {
-            _import.ExternalFun(
+            syntax.ExternalFun(
               retT,
               Id(QualifiedName(name))(id.pos),
               newParams,

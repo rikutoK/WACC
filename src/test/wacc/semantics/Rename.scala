@@ -7,8 +7,6 @@ import scala.collection.mutable
 import cats.data.NonEmptyList
 
 import wacc.frontend.syntax.*
-import wacc.frontend._import.Importer
-import wacc.frontend.{_import}
 
 class Rename extends AnyFunSpec {
     implicit def insertPos[T](f: ((Int, Int)) => T): T = f((0, 0))
@@ -30,10 +28,10 @@ class Rename extends AnyFunSpec {
         implicit val functionTable: MutableFunctionTable = mutable.Map()
         implicit val errors: ListBuffer[SemanticError] = ListBuffer()
 
-        val rAst: _import.Program = Importer.convertToImportAST(ast)
-        val renamedAST: _import.Program = Renamer.rename(rAst)
+        val renamedAST: Program = Renamer.rename(ast)
 
-        val expectedAST: _import.Program = _import.Program(
+        val expectedAST: Program = Program(
+          List(),
           List(),
           NonEmptyList.of(
             VarDeclaration(IntT(), Id(QualifiedName("x-0")), IntL(0)),
@@ -67,10 +65,10 @@ class Rename extends AnyFunSpec {
         implicit val functionTable: MutableFunctionTable = mutable.Map()
         implicit val errors: ListBuffer[SemanticError] = ListBuffer()
 
-        val rAst: _import.Program = Importer.convertToImportAST(ast)
-        val renamedAST: _import.Program = Renamer.rename(rAst)
+        val renamedAST: Program = Renamer.rename(ast)
 
-        val expectedAST: _import.Program = _import.Program(
+        val expectedAST: Program = Program(
+          List(),
           List(),
           NonEmptyList.of(
             VarDeclaration(IntT(), Id(QualifiedName("x-0")), IntL(0)),
@@ -114,10 +112,10 @@ class Rename extends AnyFunSpec {
         implicit val functionTable: MutableFunctionTable = mutable.Map()
         implicit val errors: ListBuffer[SemanticError] = ListBuffer()
 
-        val rAst: _import.Program = Importer.convertToImportAST(ast)
-        val renamedAST: _import.Program = Renamer.rename(rAst)
+        val renamedAST: Program = Renamer.rename(ast)
 
-        val expectedAST: _import.Program = _import.Program(
+        val expectedAST: Program = Program(
+          List(),
           List(),
           NonEmptyList.of(
             VarDeclaration(IntT(), Id(QualifiedName("x-0")), IntL(0)),
@@ -165,10 +163,10 @@ class Rename extends AnyFunSpec {
         implicit val functionTable: MutableFunctionTable = mutable.Map()
         implicit val errors: ListBuffer[SemanticError] = ListBuffer()
 
-        val rAst: _import.Program = Importer.convertToImportAST(ast)
-        val renamedAST: _import.Program = Renamer.rename(rAst)
+        val renamedAST: Program = Renamer.rename(ast)
 
-        val expectedAST: _import.Program = _import.Program(
+        val expectedAST: Program = Program(
+          List(),
           List(),
           NonEmptyList.of(
             VarDeclaration(IntT(), Id(QualifiedName("x-0")), IntL(0)),
@@ -215,10 +213,10 @@ class Rename extends AnyFunSpec {
         implicit val functionTable: MutableFunctionTable = mutable.Map()
         implicit val errors: ListBuffer[SemanticError] = ListBuffer()
 
-        val rAst: _import.Program = Importer.convertToImportAST(ast)
-        val renamedAST: _import.Program = Renamer.rename(rAst)
+        val renamedAST: Program = Renamer.rename(ast)
 
-        val expectedAST: _import.Program = _import.Program(
+        val expectedAST: Program = Program(
+          List(),
           List(),
           NonEmptyList.of(
             VarDeclaration(IntT(), Id(QualifiedName("x-0")), IntL(0)),
@@ -257,10 +255,10 @@ class Rename extends AnyFunSpec {
         implicit val functionTable: MutableFunctionTable = mutable.Map()
         implicit val errors: ListBuffer[SemanticError] = ListBuffer()
 
-        val rAst: _import.Program = Importer.convertToImportAST(ast)
-        val renamedAST: _import.Program = Renamer.rename(rAst)
+        val renamedAST: Program = Renamer.rename(ast)
 
-        val expectedAST: _import.Program = _import.Program(
+        val expectedAST: Program = Program(
+          List(),
           List(),
           NonEmptyList.of(
             VarDeclaration(IntT(), Id(QualifiedName("x-0")), IntL(0)),
@@ -302,10 +300,10 @@ class Rename extends AnyFunSpec {
         implicit val functionTable: MutableFunctionTable = mutable.Map()
         implicit val errors: ListBuffer[SemanticError] = ListBuffer()
 
-        val rAst: _import.Program = Importer.convertToImportAST(ast)
-        val renamedAST: _import.Program = Renamer.rename(rAst)
+        val renamedAST: Program = Renamer.rename(ast)
 
-        val expectedAST: _import.Program = _import.Program(
+        val expectedAST: Program = Program(
+          List(),
           List(),
           NonEmptyList.of(
             VarDeclaration(IntT(), Id(QualifiedName("x-0")), IntL(0)),
@@ -331,10 +329,11 @@ class Rename extends AnyFunSpec {
     }
 
     it("Function Collision") {
-        val ast: _import.Program = _import.Program(
+        val ast: Program = Program(
+          List(),
           List(
-            _import.Fun(false, IntT(), Id("f"), List(), NonEmptyList.of(Return(IntL(0)))),
-            _import.Fun(false, BoolT(), Id("f"), List(), NonEmptyList.of(Return(BoolL(true))))
+            Fun(false, IntT(), Id("f"), List(), NonEmptyList.of(Return(IntL(0)))),
+            Fun(false, BoolT(), Id("f"), List(), NonEmptyList.of(Return(BoolL(true))))
           ),
           NonEmptyList.of(
             VarDeclaration(IntT(), Id("x"), IntL(0))
@@ -365,8 +364,7 @@ class Rename extends AnyFunSpec {
         implicit val functionTable: MutableFunctionTable = mutable.Map()
         implicit val errors: ListBuffer[SemanticError] = ListBuffer()
 
-        val rAst: _import.Program = Importer.convertToImportAST(ast)
-        val _ = Renamer.rename(rAst)
+        val _ = Renamer.rename(ast)
 
         assert(symbolTable.size == 2, "Should only have 1 function entry in case of duplication")
     }
@@ -392,8 +390,7 @@ class Rename extends AnyFunSpec {
         implicit val functionTable: MutableFunctionTable = mutable.Map()
         implicit val errors: ListBuffer[SemanticError] = ListBuffer()
 
-        val rAst: _import.Program = Importer.convertToImportAST(ast)
-        val _ = Renamer.rename(rAst)
+        val _ = Renamer.rename(ast)
 
         assert(symbolTable.size == 2, "Should only have 1 function entry in case of duplication")
     }

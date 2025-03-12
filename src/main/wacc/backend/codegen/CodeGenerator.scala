@@ -63,7 +63,6 @@ object CodeGenerator {
         val offset: Int = mapVarToMem(ast.main)
 
         val prologue = ListBuffer(
-          Text,
           Global(GlobalLabel.main),
           DefLabel(GlobalLabel.main),
           Push(FP, LR),
@@ -78,17 +77,15 @@ object CodeGenerator {
           codegen.Return
         )
 
-        val mainAsm = generateFromStmts(ast.main)
+        val mainAsm =
+            if (isMain) then prologue ++ generateFromStmts(ast.main) ++ epilogue
+            else ListBuffer.empty
 
         val predefinedAsm = ListBuffer.from(predefinedFuns).flatMap(_.instructions)
 
-        if (isMain) {
-            (ListBuffer(Data) ++ strLabelCtx
-                .generateLiterals() ++ prologue ++ mainAsm ++ epilogue ++ funAsm ++ predefinedAsm).toList
-        } else {
-            (ListBuffer(Data) ++ strLabelCtx
-                .generateLiterals() ++ ListBuffer(Text) ++ funAsm ++ predefinedAsm).toList
-        }
+        (ListBuffer(Data) ++ strLabelCtx
+            .generateLiterals() ++ ListBuffer(Text) ++ mainAsm
+            ++ funAsm ++ predefinedAsm).toList
     }
 
     extension (semType: SemType) {

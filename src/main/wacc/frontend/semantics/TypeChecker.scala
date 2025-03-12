@@ -5,12 +5,7 @@ import collection.mutable
 import cats.data.NonEmptyList
 
 import wacc.ErrorRaw
-import wacc.frontend.semantics.Fun as SemFun
-import wacc.frontend.semantics.ExternalFun as ExFun
-import wacc.frontend.semantics.GeneralFun as GenFun
-import wacc.frontend.semantics.Program as Prog
-import wacc.frontend.{syntax, _import}
-import wacc.frontend._import.*
+import wacc.frontend.{syntax}
 import wacc.frontend.syntax.QualifiedName
 
 object TypeChecker {
@@ -64,27 +59,27 @@ object TypeChecker {
     }
 
     def typeCheck(
-        ast: _import.Program,
+        ast: syntax.Program,
         functionTable: FunctionTable,
         symbolTable: SymbolTable
-    ): Either[NonEmptyList[SemanticError], Prog] = {
+    ): Either[NonEmptyList[SemanticError], Program] = {
         given ctx: TypeCheckerCtx[List[SemanticError]] =
             TypeCheckerCtx(functionTable, symbolTable, List.newBuilder)
-        val _import.Program(fs, main) = ast
-        val funC: List[GenFun] = fs.map(checkFun)
+        val syntax.Program(_, fs, main) = ast
+        val funC: List[GeneralFun] = fs.map(checkFun)
         val mainC: Stmts = main.map(checkStmt)
         ctx.errors match {
             case err :: errs => Left(NonEmptyList(err, errs))
-            case Nil         => Right(Prog(funC, mainC)(ast.pos))
+            case Nil         => Right(Program(funC, mainC)(ast.pos))
         }
     }
 
-    def checkFun(fun: _import.GeneralFun)(using ctx: TypeCheckerCtx[?]): GenFun =
+    def checkFun(fun: syntax.GeneralFun)(using ctx: TypeCheckerCtx[?]): GeneralFun =
 
         val (insideFunction, isPublic, id, name, params, body, pos) = fun match {
-            case func @ _import.Fun(iP, _, id @ syntax.Id(QualifiedName(name)), p, b) =>
+            case func @ syntax.Fun(iP, _, id @ syntax.Id(QualifiedName(name)), p, b) =>
                 (true, iP, id, name, p, b, func.pos)
-            case func @ _import.ExternalFun(_, id @ syntax.Id(QualifiedName(name)), p, b) =>
+            case func @ syntax.ExternalFun(_, id @ syntax.Id(QualifiedName(name)), p, b) =>
                 (false, false, id, name, p, b, func.pos)
         }
 
@@ -94,9 +89,9 @@ object TypeChecker {
         ctx.setCurrentFun(None)
 
         if (insideFunction) {
-            SemFun(isPublic, retT, Id(name, ?)(id.pos), params.map(checkParam(_)), funBody)(pos)
+            Fun(isPublic, retT, Id(name, ?)(id.pos), params.map(checkParam(_)), funBody)(pos)
         } else {
-            ExFun(retT, Id(name, ?)(id.pos), params.map(checkParam(_)), funBody)(pos)
+            ExternalFun(retT, Id(name, ?)(id.pos), params.map(checkParam(_)), funBody)(pos)
         }
 
     def checkParam(param: syntax.Parameter)(using ctx: TypeCheckerCtx[?]): Parameter =
