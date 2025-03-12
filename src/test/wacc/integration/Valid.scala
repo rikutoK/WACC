@@ -2,6 +2,7 @@ package wacc
 
 import java.nio.file.{Files, Path}
 import org.scalatest.funspec.AnyFunSpec
+import scala.collection.mutable.ListBuffer
 
 class ValidProgramTest extends AnyFunSpec {
 
@@ -10,7 +11,19 @@ class ValidProgramTest extends AnyFunSpec {
         for (filepath <- filepaths) {
             val filename = filepath.getFileName.toString()
             it(filename) {
-                val parse_result = get_compilation_result(filepath.toString())
+                val parse_result = get_compilation_result(filepath.toString(), true)
+                assert(parse_result._2 == code)
+            }
+        }
+    }
+
+    def check_import_compilation_success(directory: String, code: Int): Unit = {
+        val filepaths = listFilePaths(directory)
+        val mainFilepath = filepaths.filter(_.getFileName.toString().contains("Main")).head
+        for (filepath <- filepaths) {
+            val filename = filepath.getFileName.toString()
+            it(filename) {
+                val parse_result = get_compilation_result(filepath.toString(), true)
                 assert(parse_result._2 == code)
             }
         }
@@ -21,7 +34,7 @@ class ValidProgramTest extends AnyFunSpec {
         for (filepath <- filepaths) {
             val filename = filepath.getFileName.toString()
             it(filename) {
-                val parse_result = get_compilation_result(filepath.toString())
+                val parse_result = get_compilation_result(filepath.toString(), true)
                 assert(parse_result._2 == code)
                 val assembly = parse_result._1 match {
                     case Some(asm) => asm
@@ -33,6 +46,7 @@ class ValidProgramTest extends AnyFunSpec {
                 val tempExe: Path = Files.createTempFile("exe-", "")
 
                 val compileExitCode = CrossCompiler.compile(tempAsm.toString, tempExe.toString())
+
                 assert(compileExitCode == 0, "Cross Compilation Failed")
 
                 val (inputs, expectedOutput, expectedExitCode) = getFileIO(filepath.toString())
@@ -46,11 +60,51 @@ class ValidProgramTest extends AnyFunSpec {
         }
     }
 
+    // for these tests, each directory contains
+    def get_import_compilation_results(directory: String, code: Int): Unit = {
+        val filepaths = listFilePaths(directory)
+        var tempAsm: Path = Files.createTempFile("asm-", ".s")
+        val tempAsmList: ListBuffer[String] = ListBuffer()
+        val mainFilepath = filepaths.filter(_.getFileName.toString().contains("Main")).head
+
+        for (filepath <- filepaths) {
+            val parse_result = get_compilation_result(filepath.toString(), filepath == mainFilepath)
+            assert(parse_result._2 == code)
+            val assembly = parse_result._1 match {
+                case Some(asm) => asm
+                case None      => fail("An assembly should have been produced.")
+            }
+            tempAsm = Files.createTempFile("asm-", ".s")
+            writeToFile(tempAsm.toString(), assembly)
+            tempAsmList += tempAsm.toString
+
+            println(assembly) // TODO
+        }
+
+        val tempExe: Path = Files.createTempFile("exe-", "")
+
+        val compileExitCode = CrossCompiler.compileMultiple(tempAsmList.toList, tempExe.toString())
+
+        assert(compileExitCode == 0, "Cross Compilation Failed")
+
+        val (inputs, expectedOutput, expectedExitCode) = getFileIO(mainFilepath.toString())
+        val (output, exitCode) = Qemu.run(tempExe.toString(), inputs)
+        assert(exitCode == expectedExitCode)
+        assert(
+          matchesFormat(expectedOutput, output),
+          s"\nExpected: $expectedOutput\ngot: $output"
+        )
+    }
+
     describe("Expects no errors") {
         val testDir = "src/test/wacc/wacc_examples/valid"
         for (subDir <- getDirs(testDir)) {
             describe(subDir) {
-                check_compilation_success(s"$testDir/$subDir", code = SuccessCode)
+                if (subDir == "import") {
+                    check_import_compilation_success(s"$testDir/$subDir", code = SuccessCode)
+                } else {
+                    check_compilation_success(s"$testDir/$subDir", code = SuccessCode)
+                }
             }
 
         }
@@ -61,9 +115,24 @@ class ValidProgramTest extends AnyFunSpec {
     describe("Expects correct output") {
         val testDir = "src/test/wacc/wacc_examples/valid"
         for (subDir <- getDirs(testDir)) {
+
             if (!excludeDirs.contains(subDir)) {
-                describe(subDir) {
-                    get_compilation_results(s"$testDir/$subDir", code = SuccessCode)
+
+                if (subDir == "import") {
+                    describe(subDir) {
+                        for (subSubDir <- getDirs(s"$testDir/$subDir").distinct) {
+                            it(s"Compiling import test: $subSubDir") {
+                                get_import_compilation_results(
+                                  s"$testDir/$subDir/$subSubDir",
+                                  code = SuccessCode
+                                )
+                            }
+                        }
+                    }
+                } else {
+                    describe(subDir) {
+                        get_compilation_results(s"$testDir/$subDir", code = SuccessCode)
+                    }
                 }
             } else {
                 it(subDir) { pending }

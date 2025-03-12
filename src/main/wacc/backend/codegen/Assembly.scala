@@ -127,8 +127,12 @@ case object Text extends Instruction(".text") {
     override val tabs = 0
 }
 
-case class Global(label: GlobalLabel) extends Instruction(".global") {
+case class Global(label: FunLabel) extends Instruction(".global") {
     override val tabs = 0
+}
+
+case class Extern(label: ExternalLabel) extends Instruction(".extern") {
+    override val tabs = 0;
 }
 
 case class Word(length: Int) extends Instruction(".word") {
@@ -516,6 +520,11 @@ case object GlobalLabel {
     val malloc = GlobalLabel("malloc")
     val free = GlobalLabel("free")
     val exit = GlobalLabel("exit")
+}
+
+case class ExternalLabel(name: String) extends FunLabel
+case object ExternalLabel {
+    def apply(name: String): ExternalLabel = new ExternalLabel(s"wacc_$name")
 }
 
 case class PredefinedLabel private (name: String) extends FunLabel

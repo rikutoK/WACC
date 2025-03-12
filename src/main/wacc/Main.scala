@@ -12,10 +12,19 @@ import wacc.frontend.semantics.{SemanticsAnalyzer, Program, SemanticError}
 import wacc.backend.codegen.{CodeGenerator, FileCtx}
 
 def main(args: Array[String]): Unit = {
-    val (gdbFlag, otherArgs) = args.partition(_ == "--gdb")
-    val enableGDB = gdbFlag.nonEmpty
+    // Flag Defaults
+    var isMain = true
+    var enableGDB = false
 
-    otherArgs.headOption match {
+    val (flags, filenames) = args.partition(arg => arg.startsWith("--") || arg.startsWith("-"))
+
+    flags.foreach {
+        case "--lib" | "-l" => isMain = false
+        case "--gdb" | "-g" => enableGDB = true
+        case other          => println(s"Unknown flag: $other")
+    }
+
+    filenames.headOption match {
         case Some(filename) =>
             val parseResult = parser.parseFileFromFilename(filename)
 
@@ -30,7 +39,7 @@ def main(args: Array[String]): Unit = {
                             given mainFileCtx: FileCtx = FileCtx(filename, 1)
                             val sb = new StringBuilder
                             CodeGenerator
-                                .generateAssembly(correctProgram, enableGDB)
+                                .generateAssembly(correctProgram, isMain, enableGDB)
                                 .foreach(instruction => sb.append(instruction.format()))
                             val content: String = sb.toString()
                             Files.write(outPath, content.getBytes(StandardCharsets.UTF_8))

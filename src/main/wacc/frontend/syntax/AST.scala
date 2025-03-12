@@ -52,6 +52,21 @@ trait ParserBridgePos4[-A, -B, -C, -D, +E] extends ParserSingletonBridgePos[(A, 
     override final def con(pos: (Int, Int)): (A, B, C, D) => E = this.apply(_, _, _, _)(pos)
 }
 
+trait ParserBridgePos5[-A, -B, -C, -D, -E, +F]
+    extends ParserSingletonBridgePos[(A, B, C, D, E) => F] {
+    def apply(x: A, y: B, z: C, a: D, b: E)(pos: (Int, Int)): F
+    def apply(
+        x: Parsley[A],
+        y: => Parsley[B],
+        z: => Parsley[C],
+        a: => Parsley[D],
+        b: => Parsley[E]
+    ): Parsley[F] =
+        error(ap5(pos.map(con), x, y, z, a, b))
+
+    override final def con(pos: (Int, Int)): (A, B, C, D, E) => F = this.apply(_, _, _, _, _)(pos)
+}
+
 // Trait declarations
 sealed trait Position {
     val pos: (Int, Int)
@@ -80,19 +95,35 @@ sealed trait BinOpApp extends Expr {
 case class QualifiedName(name: String)
 
 // Program
-case class Program(fs: List[Fun], main: Stmts)(val pos: (Int, Int)) extends Position
-object Program extends ParserBridgePos2[List[Fun], Stmts, Program]
+case class Program(imports: List[String], fs: List[GeneralFun], main: Stmts)(val pos: (Int, Int))
+    extends Position
+object Program extends ParserBridgePos3[List[String], List[GeneralFun], Stmts, Program]
+
+sealed trait GeneralFun extends Position
 
 case class Fun(
+    isPublic: Boolean,
     retT: SynType,
     name: Id,
     params: List[Parameter],
     body: Stmts
 )(val pos: (Int, Int))
-    extends Position
-object Fun extends ParserBridgePos4[SynType, Id, List[Parameter], Stmts, Fun] {
+    extends GeneralFun
+object Fun extends ParserBridgePos5[Boolean, SynType, Id, List[Parameter], Stmts, Fun] {
     override def labels: List[String] = List("function")
 }
+
+// Used for Imports
+// case class ProgramWithImports(imports: List[String], fs: List[GeneralFun], main: Stmts)(val pos: (Int, Int))
+//     extends Position
+
+case class ExternalFun(
+    retT: SynType,
+    name: Id,
+    params: List[Parameter],
+    body: Stmts
+)(val pos: (Int, Int))
+    extends GeneralFun
 
 case class Parameter(paramType: SynType, name: Id)(val pos: (Int, Int))
 object Parameter extends ParserBridgePos2[SynType, Id, Parameter] {

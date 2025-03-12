@@ -65,8 +65,8 @@ object TypeChecker {
     ): Either[NonEmptyList[SemanticError], Program] = {
         given ctx: TypeCheckerCtx[List[SemanticError]] =
             TypeCheckerCtx(functionTable, symbolTable, List.newBuilder)
-        val syntax.Program(fs, main) = ast
-        val funC: List[Fun] = fs.map(checkFun)
+        val syntax.Program(_, fs, main) = ast
+        val funC: List[GeneralFun] = fs.map(checkFun)
         val mainC: Stmts = main.map(checkStmt)
         ctx.errors match {
             case err :: errs => Left(NonEmptyList(err, errs))
@@ -74,13 +74,25 @@ object TypeChecker {
         }
     }
 
-    def checkFun(fun: syntax.Fun)(using ctx: TypeCheckerCtx[?]): Fun =
-        val syntax.Fun(_, id @ syntax.Id(QualifiedName(name)), params, body) = fun: @unchecked
-        val (retT, _) = ctx.typeSigOf(name, fun.pos)
+    def checkFun(fun: syntax.GeneralFun)(using ctx: TypeCheckerCtx[?]): GeneralFun =
+
+        val (insideFunction, isPublic, id, name, params, body, pos) = fun match {
+            case func @ syntax.Fun(iP, _, id @ syntax.Id(QualifiedName(name)), p, b) =>
+                (true, iP, id, name, p, b, func.pos)
+            case func @ syntax.ExternalFun(_, id @ syntax.Id(QualifiedName(name)), p, b) =>
+                (false, false, id, name, p, b, func.pos)
+        }
+
+        val (retT, _) = ctx.typeSigOf(name, pos)
         ctx.setCurrentFun(Some(name))
         val funBody = body.map(checkStmt(_))
         ctx.setCurrentFun(None)
-        Fun(retT, Id(name, ?)(id.pos), params.map(checkParam(_)), funBody)(fun.pos)
+
+        if (insideFunction) {
+            Fun(isPublic, retT, Id(name, ?)(id.pos), params.map(checkParam(_)), funBody)(pos)
+        } else {
+            ExternalFun(retT, Id(name, ?)(id.pos), params.map(checkParam(_)), funBody)(pos)
+        }
 
     def checkParam(param: syntax.Parameter)(using ctx: TypeCheckerCtx[?]): Parameter =
         val syntax.Parameter(_, id @ syntax.Id(QualifiedName(name))) = param: @unchecked

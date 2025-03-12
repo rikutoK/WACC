@@ -62,12 +62,19 @@ case object ProgramData extends DataType {
     def repr(): String = "@progbits"
 }
 
-case class Dbg_Section(sectionType: SectionType, flags: Flags, dataType: DataType, alignmentBytes: Option[Int]=None) extends DebugSymbol("section") {
+case class Dbg_Section(
+    sectionType: SectionType,
+    flags: Flags,
+    dataType: DataType,
+    alignmentBytes: Option[Int] = None
+) extends DebugSymbol("section") {
     override val tabs: Int = 0
 }
 case object Dbg_Section {
-    def apply(sectionType: SectionType, flags: Flags, dataType: DataType, alignmentBytes: Int) = new Dbg_Section(sectionType, flags, dataType, Some(alignmentBytes))
-    def apply(sectionType: SectionType, flags: Flags, dataType: DataType) = new Dbg_Section(sectionType, flags, dataType)
+    def apply(sectionType: SectionType, flags: Flags, dataType: DataType, alignmentBytes: Int) =
+        new Dbg_Section(sectionType, flags, dataType, Some(alignmentBytes))
+    def apply(sectionType: SectionType, flags: Flags, dataType: DataType) =
+        new Dbg_Section(sectionType, flags, dataType)
 }
 
 // Data
@@ -104,7 +111,6 @@ case class FunctionEnd(val index: Int) extends DebugSectionType("FE")
 case class FileBegin(val index: Int) extends DebugSectionType("text")
 case class FileEnd(val index: Int) extends DebugSectionType("etext")
 
-
 case class Dbg_DefLabel(label: Dbg_Label) extends DebugSymbol(s"${label.repr()}:") {
     override val tabs: Int = 0
     override lazy val args: List[Representable] = List()
@@ -112,8 +118,7 @@ case class Dbg_DefLabel(label: Dbg_Label) extends DebugSymbol(s"${label.repr()}:
 
 def generateDebugInfo(): ListBuffer[Instruction] = {
     ListBuffer(
-        Dbg_Section(SectionType.Debug_Info, Flags(false, false), ProgramData),
-
+      Dbg_Section(SectionType.Debug_Info, Flags(false, false), ProgramData)
     )
 }
 

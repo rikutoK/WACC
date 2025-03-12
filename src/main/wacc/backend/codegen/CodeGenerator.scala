@@ -59,7 +59,7 @@ object CodeGenerator {
     type VarMemMap = mutable.Map[String, RegOrMem]
     type PredefinedFuns = mutable.Set[PredefinedFun]
 
-    def generateAssembly(ast: Program, enableGDB: Boolean = false)(using
+    def generateAssembly(ast: Program, isMain: Boolean, enableGDB: Boolean = false)(using
         fileCtx: FileCtx
     ): List[Instruction] = {
         implicit val strLabelCtx: StringLabelCtx = StringLabelCtx()
@@ -75,7 +75,6 @@ object CodeGenerator {
         val offset: Int = mapVarToMem(ast.main)
 
         val prologue = ListBuffer(
-          Text,
           Global(GlobalLabel.main),
           Dbg_Type(GlobalLabel.main, TypeSpecifier.Function),
           DefLabel(GlobalLabel.main),
@@ -106,16 +105,19 @@ object CodeGenerator {
           Dbg_Size(GlobalLabel.main)
         ).?
 
-        val mainAsm = generateFromStmts(ast.main)
+        val mainAsm =
+            if (isMain) then prologue ++ generateFromStmts(ast.main) ++ epilogue
+            else ListBuffer.empty
 
         val predefinedAsm = ListBuffer.from(predefinedFuns).flatMap(_.instructions)
 
-        val debugInfo = generateDebugInfo()
-
-        val debugAbbrev = generateDebugAbbrev()
+        val debugInfo =
+            if (enableGDB) then generateDebugInfo() ++ generateDebugAbbrev() else ListBuffer.empty
 
         (ListBuffer(Dbg_File(fileCtx.index, fileCtx.name), Data).? ++ strLabelCtx
-            .generateLiterals() ++ prologue ++ mainAsm ++ epilogue ++ funAsm ++ predefinedAsm ++ (if enableGDB then debugInfo ++ debugAbbrev else ListBuffer.empty)).toList
+            .generateLiterals() ++ ListBuffer(
+          Text
+        ) ++ mainAsm ++ funAsm ++ predefinedAsm ++ debugInfo).toList
     }
 
     extension (semType: SemType) {
@@ -242,14 +244,27 @@ object CodeGenerator {
         ListBuffer(Move(ip0, retReg)) ++ popInstrs
     }
 
-    private def generateFromFun(fun: Fun)(implicit
+    private def generateFromFun(fun: GeneralFun)(implicit
         strLabelCtx: StringLabelCtx,
         predefinedFuns: PredefinedFuns,
         branchCtx: BranchCtx,
         fileCtx: FileCtx,
         debugCtx: Boolean
     ): ListBuffer[Instruction] = {
-        val Fun(_, Id(name, _), params, body) = fun
+
+        val (instrs, name, params, body, isLocal) = fun match {
+            case Fun(true, _, Id(name, _), params, body) =>
+                val label = LocalLabel(name)
+                (ListBuffer(Global(label), DefLabel(label)), name, params, body, true)
+
+            case Fun(false, _, Id(name, _), params, body) =>
+                val label = LocalLabel(name)
+                (ListBuffer(DefLabel(label)), name, params, body, true)
+
+            case ExternalFun(_, Id(name, _), params, body) =>
+                val label = ExternalLabel(name)
+                (ListBuffer(Extern(label)), name, params, body, false)
+        }
 
         implicit val regCtx: RegisterCtx = RegisterCtx()
         implicit val varToMem: VarMemMap = mutable.Map()
@@ -265,22 +280,26 @@ object CodeGenerator {
         regCtx.callerSavedArgs.drop(params.size)
 
         val funcLabel = LocalLabel(name)
-
-        ListBuffer(
-          Dbg_Type(funcLabel, TypeSpecifier.Function),
-          DefLabel(funcLabel),
-          Dbg_Location(fileCtx.index, fun.pos),
-          Dbg_CFIStart,
-          Push(FP, LR),
-          Dbg_CFIFrameAddressOffset(spAllign),
-          Dbg_CFIOffset(FP, -spAllign),
-          Dbg_CFIOffset(LR, -spAllign + 8),
-          Move(FP, SP),
-          Dbg_CFIFrameAddress(FP, 0)
-        ).? ++
-            SubImm(SP, SP, Imm(spOffset)) ++ // Byte allign SP
-            ListBuffer(Dbg_CFIFrameAddressOffset(spOffset)).? ++
-            generateFromStmts(body) ++ ListBuffer(Dbg_CFIEnd, Dbg_Size(funcLabel)).?
+        if (isLocal) {
+            instrs ++
+                ListBuffer(
+                  Dbg_Type(funcLabel, TypeSpecifier.Function),
+                  DefLabel(funcLabel),
+                  Dbg_Location(fileCtx.index, fun.pos),
+                  Dbg_CFIStart,
+                  Push(FP, LR),
+                  Dbg_CFIFrameAddressOffset(spAllign),
+                  Dbg_CFIOffset(FP, -spAllign),
+                  Dbg_CFIOffset(LR, -spAllign + 8),
+                  Move(FP, SP),
+                  Dbg_CFIFrameAddress(FP, 0)
+                ).? ++
+                SubImm(SP, SP, Imm(spOffset)) ++ // Byte allign SP
+                ListBuffer(Dbg_CFIFrameAddressOffset(spOffset)).? ++
+                generateFromStmts(body) ++ ListBuffer(Dbg_CFIEnd, Dbg_Size(funcLabel)).?
+        } else {
+            instrs
+        }
     }
 
     private def generateFromStmts(stmts: semantics.Stmts)(implicit

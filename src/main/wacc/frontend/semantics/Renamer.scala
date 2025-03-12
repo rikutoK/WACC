@@ -53,40 +53,65 @@ object Renamer {
     ): syntax.Program = {
         implicit val counter: mutable.Map[String, Int] = mutable.Map()
 
-        val syntax.Program(fs, main) = ast
+        val syntax.Program(imports, fs, main) = ast
 
-        fs.map(fun =>
-            val Fun(retT, id @ Id(name: String), params, _) = fun: @unchecked
-            if (functionTable.contains(name)) {
-                errors += SemanticError(
-                  fun.pos,
-                  None,
-                  Set(),
-                  Set("function name already declared")
-                )
-            } else {
-                functionTable(name) = (retT.toSemType(), params.map(_.paramType.toSemType()))
-            }
-        )
+        fs.map {
+            case fun @ syntax.Fun(isPublic, retT, id @ Id(name: String), params, _) =>
+                val pos = fun.pos
+                if (functionTable.contains(name)) {
+                    errors += SemanticError(
+                      pos,
+                      None,
+                      Set(),
+                      Set("function name already declared")
+                    )
+                } else {
+                    functionTable(name) = (retT.toSemType(), params.map(_.paramType.toSemType()))
+                }
+            case fun @ syntax.ExternalFun(retT, id @ Id(name: String), params, body) =>
+                val pos = fun.pos
+                if (functionTable.contains(name)) {
+                    errors += SemanticError(
+                      pos,
+                      None,
+                      Set(),
+                      Set("function name already declared")
+                    )
+                } else {
+                    functionTable(name) = (retT.toSemType(), params.map(_.paramType.toSemType()))
+                }
+        }
 
         val currentScope: mutable.Map[String, String] = mutable.Map()
         val parentScope: Map[String, String] = Map()
 
-        syntax.Program(fs.map(renameFun), main.map(renameStmt(_, currentScope, parentScope)))(
+        syntax.Program(
+          imports,
+          fs.map(renameFun),
+          main.map(renameStmt(_, currentScope, parentScope))
+        )(
           ast.pos
         )
     }
 
-    private def renameFun(fun: syntax.Fun)(implicit
+    private def renameFun(fun: syntax.GeneralFun)(implicit
         symbolTable: MutableSymbolTable,
         functionTable: MutableFunctionTable,
         errors: ListBuffer[SemanticError],
         counter: mutable.Map[String, Int]
-    ): syntax.Fun = {
+    ): syntax.GeneralFun = {
         val currentScope = mutable.Map[String, String]()
         val parentScope = Map[String, String]()
+        var pos = (0, 0)
 
-        val Fun(retT, id @ Id(name: String), params, body) = fun: @unchecked
+        val (isPublic, retT, id @ Id(name: String), params, body, isLocal) = fun match {
+            case func @ syntax.Fun(a, b, c, d, e) =>
+                pos = func.pos
+                (a, b, c, d, e, true): @unchecked
+            case func @ syntax.ExternalFun(a, b, c, e) =>
+                pos = func.pos
+                (false, a, b, c, e, false): @unchecked
+        }: @unchecked
 
         val newParams = params.map(param =>
             val syntax.Parameter(paramType, id @ Id(name: String)) = param: @unchecked
@@ -111,12 +136,22 @@ object Renamer {
         val newCurrentScope: mutable.Map[String, String] = mutable.Map()
         val newParentScope: Map[String, String] = parentScope ++ currentScope
 
-        Fun(
-          retT,
-          Id(QualifiedName(name))(id.pos),
-          newParams,
-          body.map(renameStmt(_, newCurrentScope, newParentScope))
-        )(fun.pos)
+        if (isLocal) {
+            syntax.Fun(
+              isPublic,
+              retT,
+              Id(QualifiedName(name))(id.pos),
+              newParams,
+              body.map(renameStmt(_, newCurrentScope, newParentScope))
+            )(pos)
+        } else {
+            syntax.ExternalFun(
+              retT,
+              Id(QualifiedName(name))(id.pos),
+              newParams,
+              body.map(renameStmt(_, newCurrentScope, newParentScope))
+            )(pos)
+        }
     }
 
     private def renameId(

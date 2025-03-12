@@ -152,15 +152,24 @@ object parser {
         | FunCall("call" ~> id, "(" ~> sepBy(expr, ",") <~ ")")
         | pairElem.label(Labels.Assignment.toString())
 
+    private lazy val _import: Parsley[String] = "import" ~> string
+
+    private lazy val _public: Parsley[Boolean] = "public".as(true)
+        | "private".as(false)
+        | Parsley.pure(false)
+
     // program entry
     private lazy val program: Parsley[Program] =
-        Program("begin" ~> many(function), stmts <~ "end")
-    private lazy val function: Parsley[Fun] = atomic(lookAhead(synType ~> id ~> "(")) ~> Fun(
-      synType,
-      id,
-      ("(" ~> sepBy(parameter, ",") <~ ")"),
-      ("is" ~> stmts.unexpectedWhen(returningBlock) <~ "end")
-    )
+        Program(many(_import), "begin" ~> many(function), stmts <~ "end")
+
+    private lazy val function: Parsley[Fun] =
+        atomic(lookAhead(_public ~> synType ~> id ~> "(")) ~> Fun(
+          _public,
+          synType,
+          id,
+          ("(" ~> sepBy(parameter, ",") <~ ")"),
+          ("is" ~> stmts.unexpectedWhen(returningBlock) <~ "end")
+        )
 
     private lazy val parameter: Parsley[Parameter] = Parameter(synType, id)
 
