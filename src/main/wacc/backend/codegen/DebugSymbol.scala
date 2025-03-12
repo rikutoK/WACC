@@ -48,7 +48,7 @@ extension (debugSymbols: ListBuffer[Instruction]) {
 }
 
 enum SectionType extends Representable {
-    case DEBUG_INFO
+    case Debug_Info extends SectionType
 
     def repr(): String = s".${this.toString().toLowerCase()}"
 }
@@ -70,8 +70,51 @@ case object Dbg_Section {
     def apply(sectionType: SectionType, flags: Flags, dataType: DataType) = new Dbg_Section(sectionType, flags, dataType)
 }
 
+// Data
+sealed trait DebugData extends Representable
+
+case class Numeric(v: Int) extends DebugData {
+    def repr(): String = v.toHexString
+}
+
+sealed trait Dbg_Label extends DebugData {
+    val name: String
+    def repr(): String = name
+}
+
+case class Difference(end: Dbg_Label, start: Dbg_Label) extends DebugData {
+    def repr(): String = s"${end.repr()}-${start.repr()}"
+}
+case class Dbg_Byte(val data: DebugData) extends DebugSymbol("byte")
+case class Dbg_2Byte(val data: DebugData) extends DebugSymbol("2byte")
+case class Dbg_4Byte(val data: DebugData) extends DebugSymbol("4byte")
+case class Dbg_8Byte(val data: DebugData) extends DebugSymbol("8byte")
+case class Dbg_Sleb128(val data: DebugData) extends DebugSymbol("sleb128")
+case class Dbg_Uleb128(val data: DebugData) extends DebugSymbol("uleb128")
+case class Dbg_StringData(val v: String) extends DebugSymbol("string")
+
+// Labels
+sealed trait DebugSectionType(val name: String) extends Dbg_Label {
+    val index: Int
+
+    override def repr(): String = s"L$name$index"
+}
+case class FunctionBegin(val index: Int) extends DebugSectionType("FB")
+case class FunctionEnd(val index: Int) extends DebugSectionType("FE")
+case class FileBegin(val index: Int) extends DebugSectionType("text")
+case class FileEnd(val index: Int) extends DebugSectionType("etext")
+
+
+case class Dbg_DefLabel(label: Dbg_Label) extends DebugSymbol(s"${label.repr()}:") {
+    override val tabs: Int = 0
+    override lazy val args: List[Representable] = List()
+}
+
 def generateDebugInfo(): ListBuffer[Instruction] = {
-    ListBuffer.empty
+    ListBuffer(
+        Dbg_Section(SectionType.Debug_Info, Flags(false, false), ProgramData),
+
+    )
 }
 
 def generateDebugAbbrev(): ListBuffer[Instruction] = {

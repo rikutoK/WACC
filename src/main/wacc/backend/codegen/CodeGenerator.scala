@@ -79,6 +79,7 @@ object CodeGenerator {
           Global(GlobalLabel.main),
           Dbg_Type(GlobalLabel.main, TypeSpecifier.Function),
           DefLabel(GlobalLabel.main),
+          Dbg_DefLabel(FunctionBegin(0)),
           Dbg_Location(fileCtx.index, ast.main.head.pos),
           Dbg_CFIStart,
           Push(FP, LR),
@@ -101,6 +102,7 @@ object CodeGenerator {
           Dbg_CFIFrameAddressOffset(0),
           codegen.Return,
           Dbg_CFIEnd,
+          Dbg_DefLabel(FunctionEnd(0)),
           Dbg_Size(GlobalLabel.main)
         ).?
 
