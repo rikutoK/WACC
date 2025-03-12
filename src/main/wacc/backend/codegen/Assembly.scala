@@ -12,7 +12,7 @@ import wacc.frontend.semantics.?
 import wacc.backend.codegen.CodeGenerator.VarMemMap
 
 // string representation of an object
-sealed trait Representable {
+private[codegen] trait Representable {
     def repr(): String
 }
 
@@ -105,7 +105,7 @@ enum Shift extends Representable {
 }
 
 // Instructions
-sealed trait Instruction(mnemonic: String) extends Formattable, Product {
+private[codegen] trait Instruction(mnemonic: String) extends Formattable, Product {
     val tabs = 1 // default for most instructions
     lazy val args: List[Representable] = productIterator.collect {
         case r: Representable => r
@@ -150,6 +150,8 @@ case class Address(dst: Reg, label: Label) extends Instruction("adr")
 case class AddressPage(dst: Reg, label: Label) extends Instruction("adrp")
 
 case object Return extends Instruction("ret")
+
+case class Comment(msg: String) extends Instruction("//")
 
 /* ----------------------------Move Instructions----------------------------- */
 

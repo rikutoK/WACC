@@ -95,9 +95,11 @@ sealed trait BinOpApp extends Expr {
 case class QualifiedName(name: String)
 
 // Program
-case class Program(imports: List[String], fs: List[Fun], main: Stmts)(val pos: (Int, Int))
+case class Program(imports: List[String], fs: List[GeneralFun], main: Stmts)(val pos: (Int, Int))
     extends Position
-object Program extends ParserBridgePos3[List[String], List[Fun], Stmts, Program]
+object Program extends ParserBridgePos3[List[String], List[GeneralFun], Stmts, Program]
+
+sealed trait GeneralFun extends Position
 
 case class Fun(
     isPublic: Boolean,
@@ -106,10 +108,22 @@ case class Fun(
     params: List[Parameter],
     body: Stmts
 )(val pos: (Int, Int))
-    extends Position
+    extends GeneralFun
 object Fun extends ParserBridgePos5[Boolean, SynType, Id, List[Parameter], Stmts, Fun] {
     override def labels: List[String] = List("function")
 }
+
+// Used for Imports
+// case class ProgramWithImports(imports: List[String], fs: List[GeneralFun], main: Stmts)(val pos: (Int, Int))
+//     extends Position
+
+case class ExternalFun(
+    retT: SynType,
+    name: Id,
+    params: List[Parameter],
+    body: Stmts
+)(val pos: (Int, Int))
+    extends GeneralFun
 
 case class Parameter(paramType: SynType, name: Id)(val pos: (Int, Int))
 object Parameter extends ParserBridgePos2[SynType, Id, Parameter] {

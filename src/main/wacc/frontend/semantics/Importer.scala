@@ -1,7 +1,5 @@
-package wacc.frontend._import
+package wacc.frontend.semantics
 
-import scala.collection.mutable
-import scala.collection.mutable.ListBuffer
 import scala.util.{Success, Failure}
 
 import wacc.frontend.{syntax}
@@ -26,33 +24,26 @@ object Importer {
         )
     }
 
-    def convertToImportAST(curFile: syntax.Program): Program = {
-        Program(
-          curFile.fs.map(fun =>
-              Fun(fun.isPublic, fun.retT, fun.name, fun.params, fun.body)(fun.pos)
-          ),
-          curFile.main
-        )(curFile.pos)
-    }
-
     // just goes through the process of adding ExternalFun to the Program
-    private def _importSingle(importedFile: syntax.Program, curFile: Program): Program = {
+    private def importSingle(
+        importedFile: syntax.Program,
+        curFile: syntax.Program
+    ): syntax.Program = {
 
-        val externalFuns: List[ExternalFun] = importedFile.fs
+        val functions: List[syntax.Fun] = importedFile.fs.collect { case f: syntax.Fun => f }
+        val externalFuns: List[syntax.ExternalFun] = functions
             .filter(_.isPublic)
-            .map(fun => ExternalFun(fun.retT, fun.name, fun.params, fun.body)(fun.pos))
+            .map(fun => syntax.ExternalFun(fun.retT, fun.name, fun.params, fun.body)(fun.pos))
 
-        Program(curFile.fs ++ externalFuns, curFile.main)(curFile.pos)
+        syntax.Program(curFile.imports, curFile.fs ++ externalFuns, curFile.main)(curFile.pos)
     }
 
-    def _import(curFile: syntax.Program): Program = {
+    def load(curFile: syntax.Program): syntax.Program = {
 
         val otherLibraries = compileLibraries(curFile.imports)
 
-        val curFileConverted = convertToImportAST(curFile)
-
         otherLibraries
             .collect { case Some(program) => program }
-            .foldRight(curFileConverted)(_importSingle)
+            .foldRight(curFile)(importSingle)
     }
 }
