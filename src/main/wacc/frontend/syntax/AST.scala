@@ -302,6 +302,11 @@ object ArrayL extends ParserBridgePos1[List[Expr], ArrayL] {
     override def labels: List[String] = List(Labels.Assignment.str)
 }
 
+case class ArraySL(s: Expr)(val pos: (Int, Int)) extends RValue
+object ArraySL extends ParserBridgePos1[Expr, ArraySL] {
+    override def labels: List[String] = List(Labels.Assignment.str)
+}
+
 case class PairL(firstV: Expr, secondV: Expr)(val pos: (Int, Int)) extends RValue
 object PairL extends ParserBridgePos2[Expr, Expr, PairL] {
     override def labels: List[String] = List(Labels.Assignment.str)

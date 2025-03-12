@@ -615,6 +615,32 @@ object CodeGenerator {
                 )
         }
 
+        def arraySLGenerate(literal: ArraySL): ListBuffer[Instruction] = {
+            val (size, semType) = literal match {
+                case ArraySL(s, _type) => (s, _type)
+            }
+
+            generateFromExpr(size, calcReg1) ++
+                ListBuffer[Instruction](
+                  Push(tempReg),
+                  Move(tempReg, calcReg1)
+                ) ++ Move.moveImmediate(IntST.size, calcReg1)
+                ++ Move.moveImmediate(semType.size, calcReg2)
+                // tempReg = size, calcReg1 = IntType size, calcReg2 = ArrayType size
+                ++ CallWithSaveArgs(
+                  MulWithOverFlow(argRegs(0).toW, tempReg.toW, calcReg2.toW)
+                      ++ AddWithOverFlow(argRegs(0), calcReg1, argRegs(0)),
+                  ListBuffer[Instruction](Call(Malloc.label))
+                ) ++
+                // Move array size to calcReg1 and move array base pointer to temp reg
+                ListBuffer(Move(calcReg1, tempReg), Move(tempReg, ip0)) ++
+                ListBuffer(
+                  Store(calcReg1.toW, Mem(tempReg)), // Store the length to the first 4 bytes
+                  codegen.Add(tempReg, tempReg, Imm(IntST.size)),
+                  Move(targetReg, tempReg)
+                )
+        }
+
         def pairLiteralGenerate(literal: PairL): ListBuffer[Instruction] = {
             // Pre: Memory location of pair already stored in ip0
             def storeExprToMem(expr: Expr, isFst: Boolean): ListBuffer[Instruction] =
@@ -639,6 +665,7 @@ object CodeGenerator {
             case f: semantics.FunCall => funCallGenerate(f)
             case p: PairElem          => pairElemGenerate(p)
             case a: semantics.ArrayL  => arrayLiteralGenerate(a)
+            case s: semantics.ArraySL => arraySLGenerate(s)
             case p: semantics.PairL   => pairLiteralGenerate(p)
         }
     }

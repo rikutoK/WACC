@@ -77,8 +77,6 @@ class ValidProgramTest extends AnyFunSpec {
             tempAsm = Files.createTempFile("asm-", ".s")
             writeToFile(tempAsm.toString(), assembly)
             tempAsmList += tempAsm.toString
-
-            println(assembly) // TODO
         }
 
         val tempExe: Path = Files.createTempFile("exe-", "")

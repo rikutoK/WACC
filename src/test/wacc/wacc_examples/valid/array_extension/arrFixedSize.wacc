@@ -1,0 +1,13 @@
+# checks the extension by initialising an array with only a size then changing one of the values
+
+# Output:
+# 5
+#
+
+# Program:
+
+begin
+  int[] x = newarray[5];
+  x[3] = 5;
+  println x[3]
+end

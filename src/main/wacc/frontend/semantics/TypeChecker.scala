@@ -319,6 +319,12 @@ object TypeChecker {
 
                 }
             }
+        case syntax.ArraySL(s) =>
+            c match {
+                case Is(semType) =>
+                    val (_, res) = checkExpr(s, Unconstrained)
+                    (Some(semType), ArraySL(res, semType)(rVal.pos))
+            }
         case syntax.PairL(e1, e2) =>
             val (e1T, e1C) = checkExpr(e1, Unconstrained)
             val (e2T, e2C) = checkExpr(e2, Unconstrained)
