@@ -57,8 +57,7 @@ def get_compilation_result(
                       ),
                       SuccessCode
                     )
-                case Left(errors) =>
-                    errors.map(a => true)
+                case Left(_) =>
                     (None, ErrorCode.SemanticError)
         case Success(ParsleyFailure(error)) =>
             (None, ErrorCode.SyntaxError)

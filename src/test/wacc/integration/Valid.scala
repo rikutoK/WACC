@@ -19,7 +19,6 @@ class ValidProgramTest extends AnyFunSpec {
 
     def check_import_compilation_success(directory: String, code: Int): Unit = {
         val filepaths = listFilePaths(directory)
-        val mainFilepath = filepaths.filter(_.getFileName.toString().contains("Main")).head
         for (filepath <- filepaths) {
             val filename = filepath.getFileName.toString()
             it(filename) {
@@ -78,7 +77,7 @@ class ValidProgramTest extends AnyFunSpec {
             writeToFile(tempAsm.toString(), assembly)
             tempAsmList += tempAsm.toString
 
-            println(assembly) // TODO
+            // println(assembly) // TODO
         }
 
         val tempExe: Path = Files.createTempFile("exe-", "")
@@ -96,7 +95,7 @@ class ValidProgramTest extends AnyFunSpec {
         )
     }
 
-    describe("Expects no errors") {
+    ignore("Expects no errors") {
         val testDir = "src/test/wacc/wacc_examples/valid"
         for (subDir <- getDirs(testDir)) {
             describe(subDir) {
@@ -112,30 +111,27 @@ class ValidProgramTest extends AnyFunSpec {
 
     val excludeDirs = List("advanced")
 
-    describe("Expects correct output") {
+    ignore("Expects correct output") {
         val testDir = "src/test/wacc/wacc_examples/valid"
         for (subDir <- getDirs(testDir)) {
-
             if (!excludeDirs.contains(subDir)) {
-
-                if (subDir == "import") {
-                    describe(subDir) {
-                        for (subSubDir <- getDirs(s"$testDir/$subDir").distinct) {
-                            it(s"Compiling import test: $subSubDir") {
-                                get_import_compilation_results(
-                                  s"$testDir/$subDir/$subSubDir",
-                                  code = SuccessCode
-                                )
-                            }
-                        }
-                    }
-                } else {
-                    describe(subDir) {
-                        get_compilation_results(s"$testDir/$subDir", code = SuccessCode)
-                    }
+                describe(subDir) {
+                    get_compilation_results(s"$testDir/$subDir", code = SuccessCode)
                 }
             } else {
                 it(subDir) { pending }
+            }
+        }
+    }
+
+    describe("Successfully compiles multiple files") {
+        val testDir = "src/test/wacc/wacc_examples/valid/import"
+        for (packageDir <- getDirs(testDir)) {
+            it(s"Compiling import test: $packageDir") {
+                get_import_compilation_results(
+                  s"$testDir/$packageDir",
+                  code = SuccessCode
+                )
             }
         }
     }

@@ -80,6 +80,7 @@ object Renamer {
                 } else {
                     functionTable(name) = (retT.toSemType(), params.map(_.paramType.toSemType()))
                 }
+            case _ => // unchecked
         }
 
         val currentScope: mutable.Map[String, String] = mutable.Map()

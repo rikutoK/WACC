@@ -76,7 +76,7 @@ object TypeChecker {
 
     def checkFun(fun: syntax.GeneralFun)(using ctx: TypeCheckerCtx[?]): GeneralFun =
 
-        val (insideFunction, isPublic, id, name, params, body, pos) = fun match {
+        val (insideFunction, isPublic, id, name, params, body, pos) = (fun: @unchecked) match {
             case func @ syntax.Fun(iP, _, id @ syntax.Id(QualifiedName(name)), p, b) =>
                 (true, iP, id, name, p, b, func.pos)
             case func @ syntax.ExternalFun(_, id @ syntax.Id(QualifiedName(name)), p, b) =>
