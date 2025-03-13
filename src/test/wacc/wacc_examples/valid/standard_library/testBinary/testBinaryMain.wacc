@@ -1,0 +1,15 @@
+# tests the standard library binary search
+
+# Output:
+# 3
+#
+
+# Program:
+
+import "src/test/wacc/wacc_examples/valid/standard_library/testBinary/standard_library.wacc"
+
+begin
+    int[] x = [1, 6, 10, 25, 30];
+    int y = call binarySearch(x, 25, 5);
+    println y
+end
