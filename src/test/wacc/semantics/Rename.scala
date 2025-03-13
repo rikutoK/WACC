@@ -17,6 +17,7 @@ class Rename extends AnyFunSpec {
     it("Basic Rename") {
         val ast: Program = Program(
           List(),
+          List(),
           NonEmptyList.of(
             VarDeclaration(IntT(), Id("x"), IntL(0)),
             Assign(Id("x"), IntL(1))
@@ -30,6 +31,7 @@ class Rename extends AnyFunSpec {
         val renamedAST: Program = Renamer.rename(ast)
 
         val expectedAST: Program = Program(
+          List(),
           List(),
           NonEmptyList.of(
             VarDeclaration(IntT(), Id(QualifiedName("x-0")), IntL(0)),
@@ -51,6 +53,7 @@ class Rename extends AnyFunSpec {
         // The program is not semantically valid but purely to test the renamer
         val ast: Program = Program(
           List(),
+          List(),
           NonEmptyList.of(
             VarDeclaration(IntT(), Id("x"), IntL(0)),
             Free(Id("x")),
@@ -65,6 +68,7 @@ class Rename extends AnyFunSpec {
         val renamedAST: Program = Renamer.rename(ast)
 
         val expectedAST: Program = Program(
+          List(),
           List(),
           NonEmptyList.of(
             VarDeclaration(IntT(), Id(QualifiedName("x-0")), IntL(0)),
@@ -86,6 +90,7 @@ class Rename extends AnyFunSpec {
     it("Rename id inside statements") {
         // The program is not semantically valid but purely to test the renamer
         val ast: Program = Program(
+          List(),
           List(),
           NonEmptyList.of(
             VarDeclaration(IntT(), Id("x"), IntL(0)),
@@ -110,6 +115,7 @@ class Rename extends AnyFunSpec {
         val renamedAST: Program = Renamer.rename(ast)
 
         val expectedAST: Program = Program(
+          List(),
           List(),
           NonEmptyList.of(
             VarDeclaration(IntT(), Id(QualifiedName("x-0")), IntL(0)),
@@ -144,6 +150,7 @@ class Rename extends AnyFunSpec {
         // The program is not semantically valid but purely to test the renamer
         val ast: Program = Program(
           List(),
+          List(),
           NonEmptyList.of(
             VarDeclaration(IntT(), Id("x"), IntL(0)),
             Assign(Id("x"), Mul(Id("x"), Add(Id("x"), Not(Id("x"))))),
@@ -159,6 +166,7 @@ class Rename extends AnyFunSpec {
         val renamedAST: Program = Renamer.rename(ast)
 
         val expectedAST: Program = Program(
+          List(),
           List(),
           NonEmptyList.of(
             VarDeclaration(IntT(), Id(QualifiedName("x-0")), IntL(0)),
@@ -193,6 +201,7 @@ class Rename extends AnyFunSpec {
     it("Redeclaration in the same scope") {
         val ast: Program = Program(
           List(),
+          List(),
           NonEmptyList.of(
             VarDeclaration(IntT(), Id("x"), IntL(0)),
             VarDeclaration(BoolT(), Id("x"), BoolL(true)),
@@ -207,6 +216,7 @@ class Rename extends AnyFunSpec {
         val renamedAST: Program = Renamer.rename(ast)
 
         val expectedAST: Program = Program(
+          List(),
           List(),
           NonEmptyList.of(
             VarDeclaration(IntT(), Id(QualifiedName("x-0")), IntL(0)),
@@ -229,6 +239,7 @@ class Rename extends AnyFunSpec {
     it("Variable reference from parent scope") {
         val ast: Program = Program(
           List(),
+          List(),
           NonEmptyList.of(
             VarDeclaration(IntT(), Id("x"), IntL(0)),
             Block(
@@ -247,6 +258,7 @@ class Rename extends AnyFunSpec {
         val renamedAST: Program = Renamer.rename(ast)
 
         val expectedAST: Program = Program(
+          List(),
           List(),
           NonEmptyList.of(
             VarDeclaration(IntT(), Id(QualifiedName("x-0")), IntL(0)),
@@ -271,6 +283,7 @@ class Rename extends AnyFunSpec {
     it("Redeclaration on a different scope") {
         val ast: Program = Program(
           List(),
+          List(),
           NonEmptyList.of(
             VarDeclaration(IntT(), Id("x"), IntL(0)),
             Block(
@@ -290,6 +303,7 @@ class Rename extends AnyFunSpec {
         val renamedAST: Program = Renamer.rename(ast)
 
         val expectedAST: Program = Program(
+          List(),
           List(),
           NonEmptyList.of(
             VarDeclaration(IntT(), Id(QualifiedName("x-0")), IntL(0)),
@@ -315,10 +329,11 @@ class Rename extends AnyFunSpec {
     }
 
     it("Function Collision") {
-        val ast = Program(
+        val ast: Program = Program(
+          List(),
           List(
-            Fun(IntT(), Id("f"), List(), NonEmptyList.of(Return(IntL(0)))),
-            Fun(BoolT(), Id("f"), List(), NonEmptyList.of(Return(BoolL(true))))
+            Fun(false, IntT(), Id("f"), List(), NonEmptyList.of(Return(IntL(0)))),
+            Fun(false, BoolT(), Id("f"), List(), NonEmptyList.of(Return(BoolL(true))))
           ),
           NonEmptyList.of(
             VarDeclaration(IntT(), Id("x"), IntL(0))
@@ -338,6 +353,7 @@ class Rename extends AnyFunSpec {
     it("Char Array in String Array") {
         val ast = Program(
           List(),
+          List(),
           NonEmptyList.of(
             VarDeclaration(IntT(), Id("number"), IntL(42)),
             Print(true, Id("NUMBER"))
@@ -354,6 +370,7 @@ class Rename extends AnyFunSpec {
     }
     it("Identifier Case Sensitivity") {
         val ast = Program(
+          List(),
           List(),
           NonEmptyList.of(
             VarDeclaration(

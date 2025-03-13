@@ -8,13 +8,14 @@ import scala.collection.mutable
 import java.nio.file.{Files, Path}
 
 import wacc.backend.{codegen}
-import wacc.{writeToFile, Qemu, CrossCompiler, matchesFormat}
+import wacc.{writeToFile, Qemu, CrossCompiler}
 import wacc.frontend.semantics.*
 import wacc.frontend.{semantics}
 
 class CodeGenTest extends AnyFunSpec {
 
     implicit def insertPos[T](f: ((Int, Int)) => T): T = f((0, 0))
+    given mainFileCtx: FileCtx = FileCtx("DummyCtx", 1)
 
     val codeGenerator = CodeGenerator
 
@@ -50,7 +51,7 @@ class CodeGenTest extends AnyFunSpec {
             semantics.Skip()
           )
         )
-        val result = codeGenerator.generateAssembly(waccCode)
+        val result = codeGenerator.generateAssembly(waccCode, isMain = true)
         val expect = ListBuffer(Global(GlobalLabel.main))
 
         assert(result.nonEmpty, "Generated assembly should not be empty")
@@ -59,6 +60,7 @@ class CodeGenTest extends AnyFunSpec {
 
     it("should generate functions") {
         val fun = Fun(
+          isPublic = false,
           retT = IntST,
           name = Id("add", IntST),
           params = List(Parameter(IntST, Id("a", IntST)), Parameter(IntST, Id("b", IntST))),
@@ -72,7 +74,7 @@ class CodeGenTest extends AnyFunSpec {
             semantics.Skip()
           )
         )
-        val result = codeGenerator.generateAssembly(waccCode)
+        val result = codeGenerator.generateAssembly(waccCode, isMain = true)
         val expect = ListBuffer(DefLabel(LocalLabel("add")))
 
         assertResult(true)(result.containsSlice(expect))
@@ -89,7 +91,7 @@ class CodeGenTest extends AnyFunSpec {
             )
           )
         )
-        val result = codeGenerator.generateAssembly(waccCode)
+        val result = codeGenerator.generateAssembly(waccCode, isMain = true)
         val expect = ListBuffer(Move(RegisterCtx.allCallerSavedGeneral(0), Imm(5)))
 
         assertResult(true)(result.containsSlice(expect))
@@ -97,6 +99,7 @@ class CodeGenTest extends AnyFunSpec {
 
     it("should call the generated functions") {
         val fun = Fun(
+          isPublic = false,
           retT = IntST,
           name = Id("add", IntST),
           params = List(Parameter(IntST, Id("a", IntST)), Parameter(IntST, Id("b", IntST))),
@@ -114,7 +117,7 @@ class CodeGenTest extends AnyFunSpec {
             )
           )
         )
-        val result = codeGenerator.generateAssembly(waccCode)
+        val result = codeGenerator.generateAssembly(waccCode, isMain = true)
         val expect = ListBuffer(codegen.Call(LocalLabel("add")))
 
         assertResult(true)(result.containsSlice(expect))
@@ -142,6 +145,7 @@ class CodeGenTest extends AnyFunSpec {
     it("should be able to generate functions without parameters") {
         // some arguments should be pushed to the stack.
         val fun = Fun(
+          isPublic = false,
           retT = IntST,
           name = Id("fivePlusFive", IntST),
           params = List(),
@@ -161,7 +165,7 @@ class CodeGenTest extends AnyFunSpec {
           )
         )
 
-        val result = codeGenerator.generateAssembly(waccCode)
+        val result = codeGenerator.generateAssembly(waccCode, isMain = true)
 
         assertAssemblyCompiles(result.map(_.format()).mkString)
     }
@@ -169,6 +173,7 @@ class CodeGenTest extends AnyFunSpec {
     it("should be able to generate functions with maximum parameters") {
 
         val fun = Fun(
+          isPublic = false,
           retT = IntST,
           name = Id("bigAdd", IntST),
           params = List(
@@ -225,7 +230,7 @@ class CodeGenTest extends AnyFunSpec {
           )
         )
 
-        val result = codeGenerator.generateAssembly(waccCode)
+        val result = codeGenerator.generateAssembly(waccCode, isMain = true)
 
         assertResult(7)(
           result.filter {
@@ -240,6 +245,7 @@ class CodeGenTest extends AnyFunSpec {
     it("should not have variables that shadow a seperate scope") {
         // some arguments should be pushed to the stack.
         val fun = Fun(
+          isPublic = false,
           retT = StringST,
           name = Id("five", StringST),
           params = List(),
@@ -271,7 +277,7 @@ class CodeGenTest extends AnyFunSpec {
           )
         )
 
-        val result = codeGenerator.generateAssembly(waccCode)
+        val result = codeGenerator.generateAssembly(waccCode, isMain = true)
 
         // through checking the assembly compiles,
         // we know its using the correct x since the type is correct
@@ -294,7 +300,7 @@ class CodeGenTest extends AnyFunSpec {
           )
         )
 
-        val result = codeGenerator.generateAssembly(waccCode)
+        val result = codeGenerator.generateAssembly(waccCode, isMain = true)
 
         assertAssemblyCompiles(result.map(_.format()).mkString)
     }
@@ -302,6 +308,7 @@ class CodeGenTest extends AnyFunSpec {
     it("should handle recursive functions") {
         // fibonacci or factorial
         val fun = Fun(
+          isPublic = false,
           retT = IntST,
           name = Id("fiveRecurse", IntST),
           params = List(Parameter(IntST, Id("n", IntST))),
@@ -344,7 +351,7 @@ class CodeGenTest extends AnyFunSpec {
           )
         )
 
-        val result = codeGenerator.generateAssembly(waccCode)
+        val result = codeGenerator.generateAssembly(waccCode, isMain = true)
 
         assertAssemblyCompiles(result.map(_.format()).mkString)
     }
@@ -388,7 +395,7 @@ class CodeGenTest extends AnyFunSpec {
             VarDeclaration(IntST, Id("x32", IntST), IntL(10))
           )
         )
-        val result = codeGenerator.generateAssembly(waccCode)
+        val result = codeGenerator.generateAssembly(waccCode, isMain = true)
 
         assertAssemblyCompiles(result.map(_.format()).mkString)
     }
@@ -414,7 +421,7 @@ class CodeGenTest extends AnyFunSpec {
             )
           )
         )
-        val result = codeGenerator.generateAssembly(waccCode)
+        val result = codeGenerator.generateAssembly(waccCode, isMain = true)
 
         assertAssemblyCompiles(result.map(_.format()).mkString)
     }
@@ -452,7 +459,7 @@ class CodeGenTest extends AnyFunSpec {
           )
         )
 
-        val result = codeGenerator.generateAssembly(waccCode)
+        val result = codeGenerator.generateAssembly(waccCode, isMain = true)
 
         assertPrintOutput(result.map(_.format()).mkString, "48")
     }
@@ -510,7 +517,7 @@ class CodeGenTest extends AnyFunSpec {
             Print(false, Id("y", IntST))
           )
         )
-        val result = codeGenerator.generateAssembly(waccCode)
+        val result = codeGenerator.generateAssembly(waccCode, isMain = true)
 
         assertPrintOutput(result.map(_.format()).mkString, "12")
     }
@@ -531,7 +538,7 @@ class CodeGenTest extends AnyFunSpec {
             )
           )
         )
-        val result = codeGenerator.generateAssembly(waccCode)
+        val result = codeGenerator.generateAssembly(waccCode, isMain = true)
 
         assertAssemblyCompiles(result.map(_.format()).mkString)
     }
@@ -566,7 +573,7 @@ class CodeGenTest extends AnyFunSpec {
           )
         )
 
-        val result = codeGenerator.generateAssembly(waccCode)
+        val result = codeGenerator.generateAssembly(waccCode, isMain = true)
 
         assertPrintOutput(result.map(_.format()).mkString, "hello")
     }
@@ -595,7 +602,7 @@ class CodeGenTest extends AnyFunSpec {
             )
           )
         )
-        val result = codeGenerator.generateAssembly(waccCode)
+        val result = codeGenerator.generateAssembly(waccCode, isMain = true)
 
         assertAssemblyCompiles(result.map(_.format()).mkString)
     }
@@ -618,7 +625,7 @@ class CodeGenTest extends AnyFunSpec {
           )
         )
 
-        val result = codeGenerator.generateAssembly(waccCode)
+        val result = codeGenerator.generateAssembly(waccCode, isMain = true)
 
         assertPrintOutput(result.map(_.format()).mkString, "abc")
     }
@@ -645,7 +652,7 @@ class CodeGenTest extends AnyFunSpec {
           )
         )
 
-        val result = codeGenerator.generateAssembly(waccCode)
+        val result = codeGenerator.generateAssembly(waccCode, isMain = true)
 
         assertPrintOutput(result.map(_.format()).mkString, "dbc")
     }
@@ -663,7 +670,7 @@ class CodeGenTest extends AnyFunSpec {
           )
         )
 
-        val result = codeGenerator.generateAssembly(waccCode)
+        val result = codeGenerator.generateAssembly(waccCode, isMain = true)
 
         assertPrintOutput(result.map(_.format()).mkString, "abc")
     }
@@ -696,7 +703,7 @@ class CodeGenTest extends AnyFunSpec {
           )
         )
 
-        val result = codeGenerator.generateAssembly(waccCode)
+        val result = codeGenerator.generateAssembly(waccCode, isMain = true)
 
         assertPrintOutput(result.map(_.format()).mkString, "helloworld")
     }

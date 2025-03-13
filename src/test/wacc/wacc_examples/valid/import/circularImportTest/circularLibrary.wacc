@@ -1,0 +1,14 @@
+# Is a library file so not checking Output
+
+# Program:
+
+import "src/test/wacc/wacc_examples/valid/import/circularImportTest/circularMain.wacc"
+
+begin
+ public int addTwo(int x) is
+  int z = call addOne(x);
+  int y = call addOne(z);
+  return y
+ end
+ skip
+end

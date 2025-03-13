@@ -1,0 +1,18 @@
+# Circular imports should work fine and not break
+
+# Output:
+# 5
+#
+
+# Program:
+
+import "src/test/wacc/wacc_examples/valid/import/circularImportTest/circularLibrary.wacc"
+
+begin
+ public int addOne(int x) is
+  return x + 1
+ end
+ int x = 3;
+ int y = call addTwo(x);
+ println(y)
+end

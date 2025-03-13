@@ -43,15 +43,27 @@ sealed trait PairElem extends LValue with RValue {
     val semType: SemType
 }
 
-// Program
-case class Program(fs: List[Fun], main: Stmts)(val pos: (Int, Int))
+sealed trait GeneralFun extends Position
 
-case class Fun(
+// These are functions that are imported
+case class ExternalFun(
     retT: SemType,
     name: Id,
     params: List[Parameter],
     body: Stmts
 )(val pos: (Int, Int))
+    extends GeneralFun
+
+case class Program(fs: List[GeneralFun], main: Stmts)(val pos: (Int, Int))
+
+case class Fun(
+    isPublic: Boolean,
+    retT: SemType,
+    name: Id,
+    params: List[Parameter],
+    body: Stmts
+)(val pos: (Int, Int))
+    extends GeneralFun
 
 case class Parameter(paramType: SemType, name: Id)(val pos: (Int, Int))
 
@@ -152,6 +164,8 @@ case class StringL(v: String)(val pos: (Int, Int)) extends Expr {
 }
 
 case class ArrayL(v: List[Expr], val semType: SemType)(val pos: (Int, Int)) extends RValue
+
+case class ArraySL(s: Expr, val semType: SemType)(val pos: (Int, Int)) extends RValue
 
 case class PairL(firstV: Expr, secondV: Expr, val semType: SemType)(val pos: (Int, Int))
     extends RValue

@@ -14,7 +14,7 @@ import parsley.{Result, Success => ParsleySuccess, Failure => ParsleyFailure}
 
 import wacc.frontend.syntax.{parser}
 import wacc.frontend.semantics.{SemanticsAnalyzer}
-import wacc.backend.codegen.{CodeGenerator}
+import wacc.backend.codegen.{CodeGenerator, FileCtx}
 
 def readFile(path: Path): String =
     Files.readString(path)
@@ -36,23 +36,28 @@ def listFilePaths(directory: String): List[Path] = {
     Files.walk(path).iterator().asScala.filter(Files.isRegularFile(_)).toList
 }
 
-def get_compilation_result(filename: String): (Option[String], Int) = {
+def get_compilation_result(
+    filename: String,
+    isMain: Boolean,
+    enableGDB: Boolean = false
+): (Option[String], Int) = {
     val parseResult = parser.parseFileFromFilename(filename)
 
     parseResult match
         case Success(ParsleySuccess(program)) =>
             SemanticsAnalyzer.analyze(program) match
                 case Right(correctProgram) =>
+                    given mainFileCtx: FileCtx = FileCtx(filename, 1)
                     (
                       Some(
                         CodeGenerator
-                            .generateAssembly(correctProgram)
+                            .generateAssembly(correctProgram, isMain, enableGDB)
                             .map(_.format())
                             .mkString
                       ),
                       SuccessCode
                     )
-                case Left(errors) =>
+                case Left(_) =>
                     (None, ErrorCode.SemanticError)
         case Success(ParsleyFailure(error)) =>
             (None, ErrorCode.SyntaxError)
@@ -120,8 +125,9 @@ def matchesFormat(expected: String, actual: String): Boolean = {
 }
 
 object CrossCompiler {
-    def compile(source: String, target: String): Int = {
-        val exitCode = Seq(
+    def compile(source: String, target: String, withDebugInfo: Boolean = false): Int = {
+
+        val process = Seq(
           "aarch64-linux-gnu-gcc",
           "-o",
           target,
@@ -129,9 +135,35 @@ object CrossCompiler {
           "noexecstack",
           "-march=armv8-a",
           source
-        ).!
+        )
+
+        val exitCode = if withDebugInfo then (process :+ "-g").! else process.!
 
         exitCode
+    }
+    def compileMultiple(source: List[String], target: String): Int = {
+        val objectFiles = source.map { file =>
+            val objFile = file.replace(".s", ".o")
+            val compileCommand = Seq(
+              "aarch64-linux-gnu-as",
+              "-o",
+              objFile,
+              file
+            )
+            compileCommand.!
+            objFile
+        }
+
+        val exitCode = Seq(
+          "aarch64-linux-gnu-gcc",
+          "-o",
+          target,
+          "-z",
+          "noexecstack",
+          "-march=armv8-a"
+        ) ++ objectFiles
+
+        exitCode.!
     }
 }
 
@@ -149,6 +181,60 @@ object Qemu {
 
         inputs.foreach(input => {
             stdin.write(s"$input\n".getBytes)
+            stdin.flush()
+        })
+        stdin.close()
+
+        val output = scala.io.Source.fromInputStream(stdout).mkString
+
+        val exitCode = process.waitFor()
+
+        (output, exitCode)
+    }
+
+    def runGDBServer(exe: String, inputs: List[String], port: Int): Process = {
+        require(port > 1023)
+        val process = new ProcessBuilder(
+          "qemu-aarch64",
+          "-L",
+          "/usr/aarch64-linux-gnu/",
+          "-g",
+          port.toString(),
+          exe
+        ).redirectErrorStream(true).start()
+        val stdin: OutputStream = process.getOutputStream
+
+        inputs.foreach(input => {
+            stdin.write(s"$input\n".getBytes)
+            stdin.flush()
+        })
+        stdin.close()
+        process
+    }
+}
+
+object GDBRunner {
+    def run(exe: String, remotePort: Int, cmds: List[String]): (String, Int) = {
+        val process = new ProcessBuilder(
+          "gdb-multiarch",
+          "-ex",
+          "set architecture aarch64",
+          "-ex",
+          "set debuginfod enabled off",
+          "-ex",
+          "set sysroot '/usr/aarch64-linux-gnu'",
+          "-ex",
+          s"target remote :$remotePort",
+          "--silent",
+          "--nx",
+          exe
+        ).redirectErrorStream(true).start()
+
+        val stdin: OutputStream = process.getOutputStream
+        val stdout: InputStream = process.getInputStream
+
+        cmds.foreach(cmd => {
+            stdin.write(s"$cmd\n".getBytes)
             stdin.flush()
         })
         stdin.close()

@@ -9,7 +9,7 @@ class InvalidProgramTest extends AnyFunSpec {
         for (filepath <- filepaths) {
             val filename = filepath.getFileName.toString()
             it(filename) {
-                val parse_result = get_compilation_result(filepath.toString())
+                val parse_result = get_compilation_result(filepath.toString(), isMain = true)
                 assert(parse_result._2 == code)
             }
         }

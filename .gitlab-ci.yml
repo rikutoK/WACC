@@ -7,14 +7,14 @@ stages:
 style-check:
   stage: style-check
   script:
-    - scala-cli fmt --check .
+    - scala-cli fmt --check . --server=false
   only:
     - merge_requests
 
 compile-job:
   stage: compile
   script:
-    - scala-cli compile .
+    - scala-cli compile . --server=false
   artifacts:
     paths:
       - .bsp/
@@ -25,6 +25,6 @@ compile-job:
 test-job:
   stage: test
   script:
-    - scala-cli test .
+    - scala-cli test . --server=false
   dependencies:
     - compile-job

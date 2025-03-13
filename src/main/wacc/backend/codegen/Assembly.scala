@@ -12,7 +12,7 @@ import wacc.frontend.semantics.?
 import wacc.backend.codegen.VarMemMap
 
 // string representation of an object
-sealed trait Representable {
+private[codegen] trait Representable {
     def repr(): String
 }
 
@@ -105,7 +105,7 @@ enum Shift extends Representable {
 }
 
 // Instructions
-sealed trait Instruction(mnemonic: String) extends Formattable, Product {
+private[codegen] trait Instruction(mnemonic: String) extends Formattable, Product {
     val tabs = 1 // default for most instructions
     lazy val args: List[Representable] = productIterator.collect {
         case r: Representable => r
@@ -127,8 +127,12 @@ case object Text extends Instruction(".text") {
     override val tabs = 0
 }
 
-case class Global(label: GlobalLabel) extends Instruction(".global") {
+case class Global(label: FunLabel) extends Instruction(".global") {
     override val tabs = 0
+}
+
+case class Extern(label: ExternalLabel) extends Instruction(".extern") {
+    override val tabs = 0;
 }
 
 case class Word(length: Int) extends Instruction(".word") {
@@ -146,6 +150,8 @@ case class Address(dst: Reg, label: Label) extends Instruction("adr")
 case class AddressPage(dst: Reg, label: Label) extends Instruction("adrp")
 
 case object Return extends Instruction("ret")
+
+case class Comment(msg: String) extends Instruction("//")
 
 /* ----------------------------Move Instructions----------------------------- */
 
@@ -510,6 +516,11 @@ case object GlobalLabel {
     val malloc = GlobalLabel("malloc")
     val free = GlobalLabel("free")
     val exit = GlobalLabel("exit")
+}
+
+case class ExternalLabel(name: String) extends FunLabel
+case object ExternalLabel {
+    def apply(name: String): ExternalLabel = new ExternalLabel(s"wacc_$name")
 }
 
 case class PredefinedLabel private (name: String) extends FunLabel
