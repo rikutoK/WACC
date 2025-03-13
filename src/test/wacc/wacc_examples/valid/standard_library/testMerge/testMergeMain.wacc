@@ -10,7 +10,7 @@
 
 # Program:
 
-import "src/test/wacc/wacc_examples/valid/standard_library/testMerge/standard_library.wacc"
+import "src/test/wacc/integration/standard_library.wacc"
 
 begin
     int[] x = [4,5,2,3,1];

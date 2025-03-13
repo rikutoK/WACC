@@ -1,8 +1,10 @@
 package wacc
 
-import java.nio.file.{Files, Path}
+import java.nio.file.{Files, Path, Paths}
 import org.scalatest.funspec.AnyFunSpec
 import scala.collection.mutable.ListBuffer
+import scala.io.Source
+import scala.util.matching.Regex
 
 class ValidProgramTest extends AnyFunSpec {
 
@@ -14,6 +16,20 @@ class ValidProgramTest extends AnyFunSpec {
                 val parse_result = get_compilation_result(filepath.toString(), true)
                 assert(parse_result._2 == code)
             }
+        }
+    }
+
+
+    def extractImportFilePaths(filename: String): List[Path] = {
+        val source = Source.fromFile(filename)
+        val importPattern: Regex = """import\s+"([^"]+)"""".r
+
+        try {
+            source.getLines().collect {
+            case importPattern(filePath) => Paths.get(filePath)
+            }.toList
+        } finally {
+            source.close()
         }
     }
 
@@ -65,8 +81,9 @@ class ValidProgramTest extends AnyFunSpec {
         var tempAsm: Path = Files.createTempFile("asm-", ".s")
         val tempAsmList: ListBuffer[String] = ListBuffer()
         val mainFilepath = filepaths.filter(_.getFileName.toString().contains("Main")).head
+        val importFilepaths = extractImportFilePaths(mainFilepath.toString()) ++ List(mainFilepath)
 
-        for (filepath <- filepaths) {
+        for (filepath <- importFilepaths) {
             val parse_result = get_compilation_result(filepath.toString(), filepath == mainFilepath)
             assert(parse_result._2 == code)
             val assembly = parse_result._1 match {
