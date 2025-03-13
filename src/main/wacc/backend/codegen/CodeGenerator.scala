@@ -13,9 +13,6 @@ class RegisterCtx() {
         RegisterCtx.allCallerSavedArgs.map((_, ListBuffer[Id]())) // Used for function arguments
     private var callerSavedArgsIndex = 0
 
-    private val callerSavedGeneral = RegisterCtx.allCallerSavedGeneral // Used for scratch registers
-    private var callerSavedGeneralIndex = 0
-
     private val calleeSaved = RegisterCtx.allCalleeSaved // Used for local variables
     private var calleeSavedIndex = 0
 
