@@ -19,15 +19,17 @@ class ValidProgramTest extends AnyFunSpec {
         }
     }
 
-
     def extractImportFilePaths(filename: String): List[Path] = {
         val source = Source.fromFile(filename)
         val importPattern: Regex = """import\s+"([^"]+)"""".r
 
         try {
-            source.getLines().collect {
-            case importPattern(filePath) => Paths.get(filePath)
-            }.toList
+            source
+                .getLines()
+                .collect { case importPattern(filePath) =>
+                    Paths.get(filePath)
+                }
+                .toList
         } finally {
             source.close()
         }
@@ -156,8 +158,8 @@ class ValidProgramTest extends AnyFunSpec {
         for (packageDir <- getDirs(testDir)) {
             it(s"Compiling standard library test: $packageDir") {
                 get_import_compilation_results(
-                    s"$testDir/$packageDir",
-                    code = SuccessCode
+                  s"$testDir/$packageDir",
+                  code = SuccessCode
                 )
             }
         }
