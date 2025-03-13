@@ -90,7 +90,7 @@ class CodeGenTest extends AnyFunSpec {
           )
         )
         val result = codeGenerator.generateAssembly(waccCode)
-        val expect = ListBuffer(Move(calcReg1, Imm(5)))
+        val expect = ListBuffer(Move(RegisterCtx.allCallerSavedGeneral(0), Imm(5)))
 
         assertResult(true)(result.containsSlice(expect))
     }
@@ -129,7 +129,8 @@ class CodeGenTest extends AnyFunSpec {
             VarDeclaration(BoolST, Id("z", BoolST), BoolL(false))
           )
         )
-        implicit val varToMem: CodeGenerator.VarMemMap = mutable.Map()
+        implicit val varToMem: VarMemMap = mutable.Map()
+        implicit val regCtx: RegisterCtx = RegisterCtx()
         val offset = CodeGenerator.mapVarToMem(waccCode.main)(varToMem)
 
         assert(varToMem.contains("x"))
@@ -468,7 +469,8 @@ class CodeGenTest extends AnyFunSpec {
             )
           )
         )
-        implicit val varToMem: CodeGenerator.VarMemMap = mutable.Map()
+        implicit val varToMem: VarMemMap = mutable.Map()
+        implicit val regCtx: RegisterCtx = RegisterCtx()
         val offset = CodeGenerator.mapVarToMem(waccCode.main)(varToMem)
 
         assert(varToMem.contains("x"))

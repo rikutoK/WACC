@@ -9,7 +9,7 @@ import wacc.frontend.semantics.CharST
 import wacc.frontend.semantics.BoolST
 import wacc.frontend.semantics.StringST
 import wacc.frontend.semantics.?
-import wacc.backend.codegen.CodeGenerator.VarMemMap
+import wacc.backend.codegen.VarMemMap
 
 // string representation of an object
 sealed trait Representable {
@@ -164,6 +164,14 @@ case object Move {
             )
         }
     }
+
+    def apply(dst: Reg, src: Reg, semType: SemType): Instruction =
+        semType match {
+            case StringST | ? | ArrayST(_) | PairST(_, _) => Move(dst.toX, src.toX)
+            case IntST                                    => Move(dst.toW, src.toW)
+            case CharST | BoolST                          => Move(dst.toW, src.toW)
+            case _ => throw new MatchError("Unmatched case in instruction creation")
+        }
 }
 
 case class MoveWithZero(dst: Reg, src: Operand) extends Instruction("movz")
@@ -200,19 +208,14 @@ private case object SafeMemoryOpBuilder {
     ): ListBuffer[Instruction] = {
         (arg2: @unchecked) match {
             case Mem(reg, Some(Imm(imm))) =>
-                if (imm.fitsInUnSigned(12))
-                    ListBuffer(scaledOp(arg1, arg2, semType))
-                else if (imm.fitsInSigned(9))
-                    ListBuffer(unscaledOp(arg1, arg2, semType))
-                else if (reg != tempReg)
-                    ListBuffer(Push(tempReg)) ++
-                        Move.moveImmediate(imm, tempReg) ++
-                        ListBuffer(
-                          scaledOp(arg1, Mem(reg, tempReg), semType),
-                          Pop(tempReg)
-                        )
+                if (imm.fitsInUnSigned(12)) ListBuffer(scaledOp(arg1, arg2, semType))
+                else if (imm.fitsInSigned(9)) ListBuffer(unscaledOp(arg1, arg2, semType))
                 else
-                    throw new IllegalArgumentException()
+                    val temp = if (reg == calcReg1) then calcReg2 else calcReg1
+                    Move.moveImmediate(imm, temp) ++
+                        ListBuffer(
+                          scaledOp(arg1, Mem(reg, temp), semType)
+                        )
         }
     }
 }
@@ -308,9 +311,9 @@ case object CallWithSaveArgs {
     def apply(
         argsEvaluationInstrs: => ListBuffer[Instruction],
         callInstrs: => ListBuffer[Instruction]
-    )(implicit functionCtx: FunctionCtx, varToMem: VarMemMap): ListBuffer[Instruction] = {
-        CodeGenerator.saveCallerSavedArgs() ++ argsEvaluationInstrs ++ callInstrs ++ CodeGenerator
-            .restoreCallerSavedArgs()
+    )(implicit regCtx: RegisterCtx, varToMem: VarMemMap): ListBuffer[Instruction] = {
+        regCtx.pushCallerSavedArgs() ++ argsEvaluationInstrs ++ callInstrs ++ regCtx
+            .popCallerSavedArgs()
     }
 }
 
@@ -320,26 +323,21 @@ private object SafeImmOp {
     def apply(
         dst: Reg,
         op1: Reg,
-        op2: Operand,
+        op2: Imm,
         direct: (Reg, Reg, Operand) => Instruction,
         flipped: (Reg, Reg, Operand) => Instruction
-    ): ListBuffer[Instruction] = (op2: @unchecked) match {
+    ): ListBuffer[Instruction] = op2 match {
         case Imm(imm) =>
             if (imm < 0)
                 SafeImmOp(dst, op1, Imm(-imm), flipped, direct) // Flip sign & swap constructor
-            else if (imm == 0)
-                ListBuffer.empty
-            else if (imm.fitsInUnSigned(12))
-                ListBuffer(direct(dst, op1, op2)) // Direct instruction
-            else if (op1 != tempReg)
-                ListBuffer(Push(tempReg)) ++
-                    Move.moveImmediate(imm, tempReg) ++
-                    ListBuffer(
-                      direct(dst, op1, tempReg), // Use tempReg
-                      Pop(tempReg)
-                    )
+            else if (imm == 0) ListBuffer.empty
+            else if (imm.fitsInUnSigned(12)) ListBuffer(direct(dst, op1, op2)) // Direct instruction
             else
-                throw new IllegalArgumentException()
+                val temp = if (op1 == calcReg1) then calcReg2 else calcReg1
+                Move.moveImmediate(imm, temp) ++
+                    ListBuffer(
+                      direct(dst, op1, temp)
+                    )
     }
 }
 
@@ -359,7 +357,7 @@ case object AddWithOverFlow {
 }
 
 case object AddImm {
-    def apply(dst: Reg, op1: Reg, op2: Operand): ListBuffer[Instruction] =
+    def apply(dst: Reg, op1: Reg, op2: Imm): ListBuffer[Instruction] =
         SafeImmOp(dst, op1, op2, Add(_, _, _), Sub(_, _, _))
 }
 
@@ -379,7 +377,7 @@ case object SubWithOverFlow {
 }
 
 case object SubImm {
-    def apply(dst: Reg, op1: Reg, op2: Operand): ListBuffer[Instruction] =
+    def apply(dst: Reg, op1: Reg, op2: Imm): ListBuffer[Instruction] =
         SafeImmOp(dst, op1, op2, Sub(_, _, _), Add(_, _, _))
 }
 
@@ -418,10 +416,8 @@ case object ModWithZeroErr {
     def apply(dst: WReg, op1: WReg, op2: WReg)(using
         CodeGenerator.PredefinedFuns
     ): ListBuffer[Instruction] = {
-        ListBuffer(Push(tempReg)) ++ DivWithZeroErr(tempReg.toW, op1, op2) ++ ListBuffer(
-          Msub(dst, tempReg.toW, op2, op1),
-          Pop(tempReg)
-        )
+        DivWithZeroErr(tempReg.toW, op1, op2) ++
+            ListBuffer(Msub(dst, tempReg.toW, op2, op1))
     }
 }
 
@@ -574,11 +570,11 @@ case object WZR extends WReg {
 }
 
 val retReg = XReg(0)
-val tempReg = XReg(8)
-val calcReg1 = XReg(9)
-val calcReg2 = XReg(10)
+val calcReg1 = XReg(14)
+val calcReg2 = XReg(15)
+val calcRegs = Set[Reg](calcReg1, calcReg2)
 val ip0 = XReg(16)
-val ip1 = XReg(17)
+val tempReg = XReg(17)
 val pr = XReg(18)
 
 case object FP extends XReg {
