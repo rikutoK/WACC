@@ -133,4 +133,16 @@ class ValidProgramTest extends AnyFunSpec {
             }
         }
     }
+
+    describe("Successfully compiles standard library") {
+        val testDir = "src/test/wacc/wacc_examples/valid/standard_library"
+        for (packageDir <- getDirs(testDir)) {
+            it(s"Compiling standard library test: $packageDir") {
+                get_import_compilation_results(
+                    s"$testDir/$packageDir",
+                    code = SuccessCode
+                )
+            }
+        }
+    }
 }
