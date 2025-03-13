@@ -164,6 +164,14 @@ case object Move {
             )
         }
     }
+
+    def apply(dst: Reg, src: Reg, semType: SemType): Instruction =
+        semType match {
+            case StringST | ? | ArrayST(_) | PairST(_, _) => Move(dst.toX, src.toX)
+            case IntST                                    => Move(dst.toW, src.toW)
+            case CharST | BoolST                          => Move(dst.toW, src.toW)
+            case _ => throw new MatchError("Unmatched case in instruction creation")
+        }
 }
 
 case class MoveWithZero(dst: Reg, src: Operand) extends Instruction("movz")
@@ -204,15 +212,12 @@ private case object SafeMemoryOpBuilder {
                     ListBuffer(scaledOp(arg1, arg2, semType))
                 else if (imm.fitsInSigned(9))
                     ListBuffer(unscaledOp(arg1, arg2, semType))
-                else if (reg != tempReg)
-                    ListBuffer(Push(tempReg)) ++
-                        Move.moveImmediate(imm, tempReg) ++
-                        ListBuffer(
-                          scaledOp(arg1, Mem(reg, tempReg), semType),
-                          Pop(tempReg)
-                        )
-                else
-                    throw new IllegalArgumentException()
+                else 
+                    val temp = if (reg == calcReg1) then calcReg2 else calcReg1
+                    Move.moveImmediate(imm, temp) ++
+                    ListBuffer(
+                        scaledOp(arg1, Mem(reg, temp), semType)
+                    )
         }
     }
 }
@@ -319,10 +324,10 @@ private object SafeImmOp {
     def apply(
         dst: Reg,
         op1: Reg,
-        op2: Operand,
+        op2: Imm,
         direct: (Reg, Reg, Operand) => Instruction,
         flipped: (Reg, Reg, Operand) => Instruction
-    ): ListBuffer[Instruction] = (op2: @unchecked) match {
+    ): ListBuffer[Instruction] = op2 match {
         case Imm(imm) =>
             if (imm < 0)
                 SafeImmOp(dst, op1, Imm(-imm), flipped, direct) // Flip sign & swap constructor
@@ -330,15 +335,12 @@ private object SafeImmOp {
                 ListBuffer.empty
             else if (imm.fitsInUnSigned(12))
                 ListBuffer(direct(dst, op1, op2)) // Direct instruction
-            else if (op1 != tempReg)
-                ListBuffer(Push(tempReg)) ++
-                    Move.moveImmediate(imm, tempReg) ++
-                    ListBuffer(
-                      direct(dst, op1, tempReg), // Use tempReg
-                      Pop(tempReg)
-                    )
             else
-                throw new IllegalArgumentException()
+                val temp = if (op1 == calcReg1) then calcReg2 else calcReg1
+                Move.moveImmediate(imm, temp) ++
+                ListBuffer(
+                    direct(dst, op1, temp)
+                )
     }
 }
 
@@ -358,7 +360,7 @@ case object AddWithOverFlow {
 }
 
 case object AddImm {
-    def apply(dst: Reg, op1: Reg, op2: Operand): ListBuffer[Instruction] =
+    def apply(dst: Reg, op1: Reg, op2: Imm): ListBuffer[Instruction] =
         SafeImmOp(dst, op1, op2, Add(_, _, _), Sub(_, _, _))
 }
 
@@ -378,7 +380,7 @@ case object SubWithOverFlow {
 }
 
 case object SubImm {
-    def apply(dst: Reg, op1: Reg, op2: Operand): ListBuffer[Instruction] =
+    def apply(dst: Reg, op1: Reg, op2: Imm): ListBuffer[Instruction] =
         SafeImmOp(dst, op1, op2, Sub(_, _, _), Add(_, _, _))
 }
 
@@ -417,10 +419,8 @@ case object ModWithZeroErr {
     def apply(dst: WReg, op1: WReg, op2: WReg)(using
         CodeGenerator.PredefinedFuns
     ): ListBuffer[Instruction] = {
-        ListBuffer(Push(tempReg)) ++ DivWithZeroErr(tempReg.toW, op1, op2) ++ ListBuffer(
-          Msub(dst, tempReg.toW, op2, op1),
-          Pop(tempReg)
-        )
+        DivWithZeroErr(tempReg.toW, op1, op2) ++
+        ListBuffer(Msub(dst, tempReg.toW, op2, op1))
     }
 }
 
@@ -573,11 +573,11 @@ case object WZR extends WReg {
 }
 
 val retReg = XReg(0)
-val tempReg = XReg(8)
-val calcReg1 = XReg(9)
-val calcReg2 = XReg(10)
+val calcReg1 = XReg(14)
+val calcReg2 = XReg(15)
+val calcRegs = Set[Reg](calcReg1, calcReg2)
 val ip0 = XReg(16)
-val ip1 = XReg(17)
+val tempReg = XReg(17)
 val pr = XReg(18)
 
 case object FP extends XReg {
