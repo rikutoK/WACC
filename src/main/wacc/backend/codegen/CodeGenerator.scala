@@ -58,7 +58,7 @@ class RegisterCtx() {
           }
         )
 
-        pushInstrs ++ ListBuffer(Move(ip0, SP))
+        pushInstrs ++ (if (isCallerSavedArgsRegUsed) ListBuffer(Move(ip0, SP)) else ListBuffer.empty)
     }
 
     def popCallerSavedArgs()(implicit
@@ -868,17 +868,17 @@ object CodeGenerator {
         def arraySLGenerate(literal: ArraySL): ListBuffer[Instruction] = {
             val ArraySL(expr, ArrayST(elemT)) = literal: @unchecked
 
-            val reg = (targetReg, regs) match {
-                case (`calcReg1`, _) => calcReg2
-                case (`calcReg2`, _) => calcReg1
-                case (_, r :: rs) => r
-                case (_, Nil)     => calcReg1
+            val (reg, rs) = (targetReg, regs) match {
+                case (`calcReg1`, _) => (calcReg2, Nil)
+                case (`calcReg2`, _) => (calcReg1, Nil)
+                case (_, r :: rs) => (r, rs)
+                case (_, Nil)     => (calcReg1, Nil)
             }
 
+            generateFromExpr(expr, reg, rs) ++
+            ListBuffer(Push(reg)) ++ // Store the size of the array
             CallWithSaveArgs(
-                generateFromExpr(expr, argRegs(0), regs) ++
-                ListBuffer(Push(argRegs(0))) ++ // Push the size to the stack
-                Move.moveImmediate(elemT.size, reg) ++
+                ListBuffer(Move(argRegs(0).toW, reg.toW), Move(reg.toW, Imm(elemT.size))) ++ 
                 MulWithOverFlow(
                   argRegs(0).toW,
                   argRegs(0).toW,
