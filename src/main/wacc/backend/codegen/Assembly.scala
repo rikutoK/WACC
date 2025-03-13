@@ -208,16 +208,14 @@ private case object SafeMemoryOpBuilder {
     ): ListBuffer[Instruction] = {
         (arg2: @unchecked) match {
             case Mem(reg, Some(Imm(imm))) =>
-                if (imm.fitsInUnSigned(12))
-                    ListBuffer(scaledOp(arg1, arg2, semType))
-                else if (imm.fitsInSigned(9))
-                    ListBuffer(unscaledOp(arg1, arg2, semType))
-                else 
+                if (imm.fitsInUnSigned(12)) ListBuffer(scaledOp(arg1, arg2, semType))
+                else if (imm.fitsInSigned(9)) ListBuffer(unscaledOp(arg1, arg2, semType))
+                else
                     val temp = if (reg == calcReg1) then calcReg2 else calcReg1
                     Move.moveImmediate(imm, temp) ++
-                    ListBuffer(
-                        scaledOp(arg1, Mem(reg, temp), semType)
-                    )
+                        ListBuffer(
+                          scaledOp(arg1, Mem(reg, temp), semType)
+                        )
         }
     }
 }
@@ -314,7 +312,8 @@ case object CallWithSaveArgs {
         argsEvaluationInstrs: => ListBuffer[Instruction],
         callInstrs: => ListBuffer[Instruction]
     )(implicit regCtx: RegisterCtx, varToMem: VarMemMap): ListBuffer[Instruction] = {
-        regCtx.pushCallerSavedArgs() ++ argsEvaluationInstrs ++ callInstrs ++ regCtx.popCallerSavedArgs()
+        regCtx.pushCallerSavedArgs() ++ argsEvaluationInstrs ++ callInstrs ++ regCtx
+            .popCallerSavedArgs()
     }
 }
 
@@ -331,16 +330,14 @@ private object SafeImmOp {
         case Imm(imm) =>
             if (imm < 0)
                 SafeImmOp(dst, op1, Imm(-imm), flipped, direct) // Flip sign & swap constructor
-            else if (imm == 0)
-                ListBuffer.empty
-            else if (imm.fitsInUnSigned(12))
-                ListBuffer(direct(dst, op1, op2)) // Direct instruction
+            else if (imm == 0) ListBuffer.empty
+            else if (imm.fitsInUnSigned(12)) ListBuffer(direct(dst, op1, op2)) // Direct instruction
             else
                 val temp = if (op1 == calcReg1) then calcReg2 else calcReg1
                 Move.moveImmediate(imm, temp) ++
-                ListBuffer(
-                    direct(dst, op1, temp)
-                )
+                    ListBuffer(
+                      direct(dst, op1, temp)
+                    )
     }
 }
 
@@ -420,7 +417,7 @@ case object ModWithZeroErr {
         CodeGenerator.PredefinedFuns
     ): ListBuffer[Instruction] = {
         DivWithZeroErr(tempReg.toW, op1, op2) ++
-        ListBuffer(Msub(dst, tempReg.toW, op2, op1))
+            ListBuffer(Msub(dst, tempReg.toW, op2, op1))
     }
 }
 
