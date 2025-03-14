@@ -164,8 +164,11 @@ enum UnitType(val v: Int) extends DebugEnum {
     case Compile extends UnitType(0x1)
 }
 
-val DW_CHILDREN_no = Dbg_Byte(0x0)
-val DW_CHILDREN_yes = Dbg_Byte(0x1)
+val FalseByte = Dbg_Byte(0x0)
+val TrueByte = Dbg_Byte(0x1)
+
+val DW_CHILDREN_no = FalseByte
+val DW_CHILDREN_yes = TrueByte
 
 // DW_TAG
 enum TagEncoding(val v: Int) extends Uleb128Enum {
@@ -177,6 +180,7 @@ enum TagEncoding(val v: Int) extends Uleb128Enum {
 
 // DW_AT
 enum Attribute(val v: Int) extends Uleb128Enum {
+    case Sibling extends Attribute(0x01)
     case Location extends Attribute(0x02)
     case Name extends Attribute(0x03)
     case ByteSize extends Attribute(0x0b)
@@ -193,7 +197,7 @@ enum Attribute(val v: Int) extends Uleb128Enum {
     case External extends Attribute(0x3f)
     case FrameBase extends Attribute(0x40)
     case Type extends Attribute(0x49)
-    // case Sibling extends Attribute(0x7c)
+    // case AllTailCalls extends Attribute(0x7c)
 }
 
 // DW_FORM
@@ -313,7 +317,8 @@ def generateDebugInfo(fs: List[GeneralFun], includeMain: Boolean, mainPos: (Int,
                  )
                ),
                Dbg_Uleb128(0x1),
-               ExprEncoding.CallFrameCFA
+               ExprEncoding.CallFrameCFA,
+               Dbg_4Byte(0)
              )
          else ListBuffer.empty)
         ++ (
@@ -337,24 +342,11 @@ def generateDebugInfo(fs: List[GeneralFun], includeMain: Boolean, mainPos: (Int,
                           )
                         ),
                         Dbg_Uleb128(0x1),
-                        ExprEncoding.CallFrameCFA
+                        ExprEncoding.CallFrameCFA,
+                        Dbg_4Byte(0)
                       )
                   case fun: ExternalFun =>
                       throw new NotImplementedError("External Functions not yet implemented")
-                      ListBuffer(
-                        AbbrevCode.ExternalFunction,
-                        Dbg_4Byte(StringLabel(strIndexes.getIndex(nameStr))),
-                        //   Dbg_Byte(fileCtx.index),
-                        //   Dbg_Byte(fun.pos._1),
-                        //   Dbg_Byte(fun.pos._2),
-                        Dbg_8Byte(FunctionBegin(funIndexes.getIndex(nameStr))),
-                        Dbg_8Byte(
-                          Difference(
-                            FunctionEnd(funIndexes.getIndex(nameStr)),
-                            FunctionBegin(funIndexes.getIndex(nameStr))
-                          )
-                        )
-                      )
               })
           )
         ) ++ varToMem.foldLeft(ListBuffer.empty[Instruction])((acc, e) =>
@@ -439,10 +431,9 @@ def generateDebugInfo(fs: List[GeneralFun], includeMain: Boolean, mainPos: (Int,
       // ############### Function Abbreviation ##############
       Dbg_Uleb128(AbbrevCode.Function),
       Dbg_Uleb128(TagEncoding.SubProgram),
-      DW_CHILDREN_no,
-      //   DW_CHILDREN_yes,
-      //   Attribute.External,
-      //   FormEncoding.FlagPresent,
+      DW_CHILDREN_yes,
+      Attribute.External,
+      FormEncoding.FlagPresent,
       Attribute.Name,
       FormEncoding.Strp,
       Attribute.DeclFile,
@@ -460,8 +451,8 @@ def generateDebugInfo(fs: List[GeneralFun], includeMain: Boolean, mainPos: (Int,
       Attribute.FrameBase,
       FormEncoding.ExprLoc,
       // Attribute Call All Tail Calls
-      // Attribute.Sibling,
-      // FormEncoding.Ref4,
+      Attribute.Sibling,
+      FormEncoding.Ref4,
       Dbg_Byte(0x0),
       Dbg_Byte(0x0),
       // External Function Abbreviation

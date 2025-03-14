@@ -222,7 +222,8 @@ object GDBRunner {
           "-ex",
           "set debuginfod enabled off",
           "-ex",
-          "set sysroot '/usr/aarch64-linux-gnu'",
+          //   "set sysroot '/usr/aarch64-linux-gnu'",
+          "set sysroot /",
           "-ex",
           s"target remote :$remotePort",
           "--silent",
@@ -241,6 +242,23 @@ object GDBRunner {
 
         val output = scala.io.Source.fromInputStream(stdout).mkString
 
+        val exitCode = process.waitFor()
+
+        (output, exitCode)
+    }
+}
+
+object ElfReader {
+    def run(exe: String): (String, Int) = {
+        val process = new ProcessBuilder(
+          "readelf",
+          "-w",
+          exe
+        ).redirectErrorStream(true).start()
+
+        val stdout: InputStream = process.getInputStream
+
+        val output = scala.io.Source.fromInputStream(stdout).mkString
         val exitCode = process.waitFor()
 
         (output, exitCode)

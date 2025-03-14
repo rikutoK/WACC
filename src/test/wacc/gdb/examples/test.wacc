@@ -1,0 +1,9 @@
+begin
+  int f(char x, int y, int z) is
+    int x = 25 ;
+    return x
+  end
+
+  int x = call f('c', 7, 2);
+  x = 10
+end
