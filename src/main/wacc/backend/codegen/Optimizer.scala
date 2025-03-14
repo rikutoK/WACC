@@ -113,9 +113,9 @@ object Optimizer {
                 newExpr match {
                     case BoolL(v) =>
                         if (v) {
-                            If(newExpr, stmtsPropagateConstants(thenB), elseB)(stmt.pos)
+                            Block(stmtsPropagateConstants(thenB))(stmt.pos)
                         } else {
-                            If(newExpr, thenB, stmtsPropagateConstants(elseB))(stmt.pos)
+                            Block(stmtsPropagateConstants(elseB))(stmt.pos)
                         }
                     case _ => {
                         stmtsRemoveConstants(thenB)
