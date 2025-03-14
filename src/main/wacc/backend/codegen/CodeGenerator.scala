@@ -446,22 +446,29 @@ object CodeGenerator {
                 assignInstrs
         }
 
-        def ifStmtGenerate(cond: Expr, thenB: Stmts, elseB: Stmts): ListBuffer[Instruction] = {
-            val elseBranch = BranchLabel()
-            val condBranch = BranchLabel()
+        def ifStmtGenerate(cond: Expr, thenB: Stmts, elseB: Stmts): ListBuffer[Instruction] =
+            cond match {
+                case semantics.BoolL(true)  => generateFromStmts(thenB)
+                case semantics.BoolL(false) => generateFromStmts(elseB)
+                case _ =>
+                    val elseBranch = BranchLabel()
+                    val condBranch = BranchLabel()
 
-            val (targetReg, regs) = RegisterCtx.allCallerSavedGeneral match {
-                case r :: rs => (r, rs)
-                case Nil     => (calcReg1, Nil)
+                    val (targetReg, regs) = RegisterCtx.allCallerSavedGeneral match {
+                        case r :: rs => (r, rs)
+                        case Nil     => (calcReg1, Nil)
+                    }
+
+                    generateFromExpr(cond, targetReg, regs) ++ ListBuffer(
+                      Cmp(XZR, targetReg),
+                      Branch(elseBranch, Cond.EQ)
+                    )
+                        ++ generateFromStmts(thenB) ++ ListBuffer(
+                          Branch(condBranch),
+                          DefLabel(elseBranch)
+                        )
+                        ++ generateFromStmts(elseB) ++ ListBuffer(DefLabel(condBranch))
             }
-
-            generateFromExpr(cond, targetReg, regs) ++ ListBuffer(
-              Cmp(XZR, targetReg),
-              Branch(elseBranch, Cond.EQ)
-            )
-                ++ generateFromStmts(thenB) ++ ListBuffer(Branch(condBranch), DefLabel(elseBranch))
-                ++ generateFromStmts(elseB) ++ ListBuffer(DefLabel(condBranch))
-        }
 
         def whileStmtGenerate(cond: Expr, body: Stmts): ListBuffer[Instruction] = {
             val whileBranch = BranchLabel()
