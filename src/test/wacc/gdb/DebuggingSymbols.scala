@@ -103,7 +103,7 @@ class GDBTest extends AnyFunSpec {
         }
     }
 
-    it("test") {
+    it("Successfully compiles test.wacc") {
         val filename = "src/test/wacc/gdb/examples/test.wacc"
         val asmFileName = getGDBAnnotated(filename, tempFile = false)
         val cmds = List(
@@ -133,8 +133,6 @@ class GDBTest extends AnyFunSpec {
         assert(!output.contains("Dwarf Error"))
         assert(!output.contains("(gdb) No stack."))
     }
-
-    // gdb-multiarch -ex "set architecture aarch64"
 
     it("Breakpoint on function entry") {
         pending

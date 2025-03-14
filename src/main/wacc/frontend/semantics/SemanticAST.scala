@@ -13,8 +13,8 @@ case class ArrayST(elemT: SemType) extends KnownType
 case class PairST(firstT: SemType, secondT: SemType) extends KnownType
 
 // trait declarations
-sealed trait LValue extends TypeInfo
-sealed trait RValue extends TypeInfo
+sealed trait LValue extends TypeInfo, Position
+sealed trait RValue extends TypeInfo, Position
 
 sealed trait Position {
     val pos: (Int, Int)

@@ -57,7 +57,7 @@ def get_compilation_result(
                       ),
                       SuccessCode
                     )
-                case Left(_) =>
+                case Left(es) =>
                     (None, ErrorCode.SemanticError)
         case Success(ParsleyFailure(error)) =>
             (None, ErrorCode.SyntaxError)

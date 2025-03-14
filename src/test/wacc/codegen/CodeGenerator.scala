@@ -92,7 +92,13 @@ class CodeGenTest extends AnyFunSpec {
           )
         )
         val result = codeGenerator.generateAssembly(waccCode, isMain = true)
-        val expect = ListBuffer(Move(RegisterCtx.allCallerSavedGeneral(0), Imm(5)))
+        val expect = ListBuffer(
+          Move(
+            if (RegisterCtx.allCallerSavedGeneral.isEmpty) calcReg1
+            else RegisterCtx.allCallerSavedGeneral(0),
+            Imm(5)
+          )
+        )
 
         assertResult(true)(result.containsSlice(expect))
     }

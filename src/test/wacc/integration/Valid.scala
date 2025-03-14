@@ -6,6 +6,7 @@ import scala.collection.mutable.ListBuffer
 import scala.io.Source
 import scala.util.matching.Regex
 
+
 class ValidProgramTest extends AnyFunSpec {
 
     def check_compilation_success(directory: String, code: Int): Unit = {

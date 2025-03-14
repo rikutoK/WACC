@@ -1,0 +1,33 @@
+{
+    "name": "wacc-language-extension",
+    "displayName": "WACC",
+    "description": "Basic language support for WACC",
+    "version": "0.1.0",
+    "engines": { "vscode": "^1.75.0" },
+    "contributes": {
+      "languages": [
+        {
+          "id": "wacc",
+          "aliases": ["WACC"],
+          "extensions": [".wacc"],
+          "configuration": "./language-config.json"
+        }
+      ],
+      "grammars": [
+        {
+          "language": "wacc",
+          "scopeName": "source.wacc",
+          "path": "./syntaxes/wacc.tmLanguage.json"
+        }
+      ],
+      "debuggers": [
+        {
+          "type": "wacc-debugger",
+          "label": "Run WACC Debugger",
+          "program": "python3",
+          "args": ["./wacc-debug.py"]
+        }
+      ]  
+    }
+  }
+  

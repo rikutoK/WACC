@@ -35,7 +35,24 @@ object Importer {
             .filter(_.isPublic)
             .map(fun => syntax.ExternalFun(fun.retT, fun.name, fun.params, fun.body)(fun.pos))
 
-        syntax.Program(curFile.imports, curFile.fs ++ externalFuns, curFile.main)(curFile.pos)
+        val existingNamesList: List[String] = externalFuns.map { e =>
+            e match {
+                case syntax.ExternalFun(_, syntax.Id(v: String), _, _)               => v
+                case syntax.ExternalFun(_, syntax.Id(syntax.QualifiedName(n)), _, _) => n
+            }
+        }
+
+        val overrideFuns = (curFile.fs ++ externalFuns).filter(e =>
+            e match {
+                case syntax.Fun(_, _, syntax.Id(n: String), _, _) =>
+                    !existingNamesList.contains(n)
+                case syntax.Fun(_, _, syntax.Id(syntax.QualifiedName(n)), _, _) =>
+                    !existingNamesList.contains(n)
+                case _ => true
+            }
+        )
+
+        syntax.Program(curFile.imports, overrideFuns, curFile.main)(curFile.pos)
     }
 
     def load(curFile: syntax.Program): syntax.Program = {

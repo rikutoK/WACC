@@ -351,9 +351,10 @@ def generateDebugInfo(fs: List[GeneralFun], includeMain: Boolean, mainPos: (Int,
           )
         ) ++ varToMem.foldLeft(ListBuffer.empty[Instruction])((acc, e) =>
             val (id, regOrMem) = e
+            val name = id.v.split("-")(0)
             acc ++ ListBuffer[Instruction](
               AbbrevCode.Variable,
-              Dbg_4Byte(StringLabel(strIndexes.getIndex(id.v))), // Name
+              Dbg_4Byte(StringLabel(strIndexes.getIndex(name))), // Name
               Dbg_Byte(fileCtx.index), // DeclFile
               Dbg_Byte(id.pos._1), // DeclLine
               Dbg_Byte(id.pos._2), // DeclColumn
