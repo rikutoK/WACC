@@ -1,0 +1,17 @@
+# has a function that the import should override
+
+# Output:
+# 5
+#
+
+# Program:
+
+import "src/test/wacc/wacc_examples/valid/import/doubleImportTest/doubleImportLibrary.wacc"
+
+begin
+  public int retNum() is
+    return 3
+  end
+  int x = call retNum();
+  println x
+end
