@@ -8,8 +8,6 @@ import wacc.frontend.semantics.*
 import wacc.backend.{codegen}
 import scala.annotation.tailrec
 
-val OPTIMISE_FLAG: Boolean = true
-
 class RegisterCtx() {
     var callerSavedArgs = RegisterCtx.allCallerSavedArgs
     var callerSavedGeneral = RegisterCtx.allCallerSavedGeneral
@@ -48,6 +46,8 @@ class StringLabelCtx(val scope: String = "") extends mutable.Map[String, StrLabe
 
 class BranchCtx(val scope: FunLabel, var counter: Int = 0)
 
+val optimise_arg: Boolean = false
+
 object CodeGenerator {
     type VarMemMap = mutable.Map[String, RegOrMem]
     type ConstExprMap = mutable.Map[String, Expr]
@@ -57,12 +57,17 @@ object CodeGenerator {
         implicit val strLabelCtx: StringLabelCtx = StringLabelCtx()
         implicit val predefinedFuns: PredefinedFuns = mutable.Set()
         implicit val branchCtx: BranchCtx = BranchCtx(GlobalLabel.main)
+        implicit val optimise: Boolean = optimise_arg
 
         implicit val constExprMap: ConstExprMap = mutable.Map()
-        genConstExprMap(ast)
-        // println(constExprMap)
-        val newAst = substituteConsts(ast)
-        // println(newAst)
+
+        var newAst = ast
+
+        if (optimise) {
+            genConstExprMap(ast)
+            newAst = substituteConsts(ast)
+        }
+
         val funAsm = newAst.fs.flatMap(generateFromFun)
 
         implicit val regCtx: RegisterCtx = RegisterCtx()
@@ -497,7 +502,8 @@ object CodeGenerator {
         constExprMap: ConstExprMap,
         strLabelCtx: StringLabelCtx,
         predefinedFuns: PredefinedFuns,
-        branchCtx: BranchCtx
+        branchCtx: BranchCtx,
+        optimise: Boolean
     ): ListBuffer[Instruction] = {
         val Fun(_, Id(name, _), params, body) = fun
 
@@ -530,7 +536,8 @@ object CodeGenerator {
         strLabelCtx: StringLabelCtx,
         predefinedFuns: PredefinedFuns,
         branchCtx: BranchCtx,
-        functionCtx: FunctionCtx
+        functionCtx: FunctionCtx,
+        optimise: Boolean
     ): ListBuffer[Instruction] = stmts.foldLeft(ListBuffer())(_ ++ generateFromStmt(_))
 
     private def varStoredInReg(ref: LValue)(implicit varToMem: VarMemMap): Option[Reg] =
@@ -550,7 +557,8 @@ object CodeGenerator {
         strLabelCtx: StringLabelCtx,
         predefinedFuns: PredefinedFuns,
         branchCtx: BranchCtx,
-        functionCtx: FunctionCtx
+        functionCtx: FunctionCtx,
+        optimise: Boolean
     ): ListBuffer[Instruction] = {
         def assignStmtGenerate(target: LValue, value: RValue): ListBuffer[Instruction] = {
             val assignInstrs = varStoredInReg(target) match {
@@ -593,38 +601,50 @@ object CodeGenerator {
                 assignInstrs
         }
 
-        def ifStmtGenerate(cond: Expr, thenB: Stmts, elseB: Stmts): ListBuffer[Instruction] =
-            maybeConstCond(cond) match {
-                case Some(true)  => generateFromStmts(thenB)
-                case Some(false) => generateFromStmts(elseB)
-                case None => {
-                    val elseBranch = BranchLabel()
-                    val condBranch = BranchLabel()
-
-                    return generateFromExpr(cond, calcReg1) ++ ListBuffer(
-                      Cmp(XZR, calcReg1),
-                      Branch(elseBranch, Cond.EQ)
-                    )
-                        ++ generateFromStmts(thenB) ++ ListBuffer(
-                          Branch(condBranch),
-                          DefLabel(elseBranch)
-                        )
-                        ++ generateFromStmts(elseB) ++ ListBuffer(DefLabel(condBranch))
+        def ifStmtGenerate(cond: Expr, thenB: Stmts, elseB: Stmts)(implicit
+            optimise: Boolean
+        ): ListBuffer[Instruction] =
+            if (optimise) {
+                maybeConstCond(cond) match {
+                    case Some(true)  => generateFromStmts(thenB)
+                    case Some(false) => generateFromStmts(elseB)
+                    case None        => ifStmtGenerateRegular(cond, thenB, elseB)
                 }
+            } else {
+                ifStmtGenerateRegular(cond, thenB, elseB)
             }
+
+        def ifStmtGenerateRegular(cond: Expr, thenB: Stmts, elseB: Stmts)(implicit
+            optimise: Boolean
+        ): ListBuffer[Instruction] = {
+            val elseBranch = BranchLabel()
+            val condBranch = BranchLabel()
+            return generateFromExpr(cond, calcReg1) ++ ListBuffer(
+              Cmp(XZR, calcReg1),
+              Branch(elseBranch, Cond.EQ)
+            )
+                ++ generateFromStmts(thenB) ++ ListBuffer(
+                  Branch(condBranch),
+                  DefLabel(elseBranch)
+                )
+                ++ generateFromStmts(elseB) ++ ListBuffer(DefLabel(condBranch))
+        }
 
         def whileStmtGenerate(cond: Expr, body: Stmts): ListBuffer[Instruction] =
-            maybeConstCond(cond) match {
-                case Some(false) => ListBuffer()
-                case _ => {
-                    val whileBranch = BranchLabel()
-                    val condBranch = BranchLabel()
-
-                    ListBuffer(Branch(condBranch), DefLabel(whileBranch)) ++ generateFromStmts(body)
-                        ++ ListBuffer(DefLabel(condBranch)) ++ generateFromExpr(cond, calcReg1)
-                        ++ ListBuffer(Cmp(calcReg1, Imm(true)), Branch(whileBranch, Cond.EQ))
-                }
+            if (maybeConstCond(cond) == Some(false) && optimise) {
+                ListBuffer()
+            } else {
+                whileStmtGenerateRegular(cond, body)
             }
+
+        def whileStmtGenerateRegular(cond: Expr, body: Stmts): ListBuffer[Instruction] = {
+            val whileBranch = BranchLabel()
+            val condBranch = BranchLabel()
+
+            ListBuffer(Branch(condBranch), DefLabel(whileBranch)) ++ generateFromStmts(body)
+                ++ ListBuffer(DefLabel(condBranch)) ++ generateFromExpr(cond, calcReg1)
+                ++ ListBuffer(Cmp(calcReg1, Imm(true)), Branch(whileBranch, Cond.EQ))
+        }
 
         stmt match {
             case stmt: semantics.Skip                     => ListBuffer.empty
