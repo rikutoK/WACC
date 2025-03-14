@@ -1,0 +1,122 @@
+# This is a file for many useful standard library functions built in wacc
+# This file doesn't produce an output if ran alone
+# You can import this file into your own wacc file using:
+#       import WACC_15/src/test/wacc/integration/standard_library.wacc
+
+begin
+    public int min(int[] x, int size) is
+        int i = 0;
+        int min = x[0];
+        while i < size do
+            if x[i] < min then
+                min = x[i]
+            else
+                skip
+            fi;
+            i = i + 1
+        done;
+        return min
+    end
+
+    public int max(int[] x, int size) is
+        int i = 0;
+        int max = x[0];
+        while i < size do
+            if x[i] > max then
+                max = x[i]
+            else
+                skip
+            fi;
+            i = i + 1
+        done;
+        return max
+    end
+
+    # merge helper function, merging x[l..m] and x[m+1..r]
+    # algorithm adapted from https://www.geeksforgeeks.org/merge-sort/
+    public int[] merge(int[] x, int l, int m, int r) is
+        int n1 = m - l + 1;
+        int n2 = r - m;
+
+        int[] L = newarray[n1];
+        int[] R = newarray[n2];
+
+        int i = 0;
+        while i < n1 do
+            L[i] = x[l + i];
+            i = i + 1
+        done;
+        int j = 0;
+        while j < n2 do
+            R[j] = x[m + 1 + j];
+            j = j + 1
+        done;
+        
+        i = 0;
+        j = 0;
+
+        int k = l;
+        while i < n1 && j < n2 do
+            if L[i] <= R[j] then
+                x[k] = L[i];
+                i = i + 1
+            else
+                x[k] = R[j];
+                j = j + 1
+            fi;
+            k = k + 1
+        done;
+
+        while i < n1 do
+            x[k] = L[i];
+            i = i + 1;
+            k = k + 1
+        done;
+
+        while j < n2 do
+            x[k] = R[j];
+            j = j + 1;
+            k = k + 1
+        done;
+
+        return x
+    end
+
+    # main sort function
+    public int[] sort(int[] x, int l, int r) is
+        if l < r then
+            int m = l + ((r - l) / 2);
+
+            x = call sort(x, l, m);
+            x = call sort(x, m + 1, r);
+            x = call merge(x, l, m, r)
+        else
+            skip
+        fi;
+        return x
+    end
+
+    # binary search function
+    public int binarySearch(int[] arr, int x, int size) is
+        int low = 0;
+        int high = size - 1;
+        while low <= high do
+            int mid = low + (high - low) / 2;
+
+            if arr[mid] == x then
+                return mid
+            else
+                skip
+            fi;
+
+            if arr[mid] < x then
+                low = mid + 1
+            else
+                high = mid - 1
+            fi
+        done;
+
+        return -1
+    end
+    skip
+end

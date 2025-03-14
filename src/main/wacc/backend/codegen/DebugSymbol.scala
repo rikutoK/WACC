@@ -255,7 +255,7 @@ def getTypeRef(t: semantics.SemType): DebugSymbol = {
 // For 32-bit DWARF v5
 def generateDebugInfo(fs: List[GeneralFun], includeMain: Boolean, mainPos: (Int, Int))(using
     funIndexes: StrIndexes,
-    varToMem: CodeGenerator.VarMemMap,
+    varToMem: VarMemMap,
     fileCtx: FileCtx
 ): ListBuffer[Instruction] = {
     val strIndexes = StrIndexes(0)
@@ -389,7 +389,7 @@ def generateDebugInfo(fs: List[GeneralFun], includeMain: Boolean, mainPos: (Int,
                       Dbg_Uleb128(0x1),
                       r.toDbg
                     )
-            })
+            }) ++ ListBuffer[Instruction](Dbg_Byte(0x0))
         ) ++ ListBuffer[Instruction](
           // ################### Int Definition ###################
           Dbg_DefLabel(IntRefLabel),

@@ -170,6 +170,8 @@ case class StringL(v: String)(val pos: (Int, Int)) extends Expr {
 
 case class ArrayL(v: List[Expr], val semType: SemType)(val pos: (Int, Int)) extends RValue
 
+case class ArraySL(s: Expr, val semType: SemType)(val pos: (Int, Int)) extends RValue
+
 case class PairL(firstV: Expr, secondV: Expr, val semType: SemType)(val pos: (Int, Int))
     extends RValue
 

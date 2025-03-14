@@ -146,7 +146,8 @@ object parser {
     private lazy val lvalue: Parsley[LValue] = notFollowedBy(identifier ~> "[") ~> Id(identifier)
         | arrayElem.hide
         | pairElem
-    private lazy val rvalue: Parsley[RValue] = expr
+    private lazy val rvalue: Parsley[RValue] = ArraySL("newarray" ~> "[" ~> expr <~ "]")
+        | expr
         | ArrayL("[" ~> sepBy(expr, ",") <~ "]")
         | PairL("newpair" ~> "(" ~> expr, "," ~> expr <~ ")")
         | FunCall("call" ~> id, "(" ~> sepBy(expr, ",") <~ ")")

@@ -1,0 +1,15 @@
+# tests the standard library array min function
+
+# Output:
+# 1
+#
+
+# Program:
+
+import "src/test/wacc/integration/standard_library.wacc"
+
+begin
+    int[] x = [1, 6, 10, 25, 30];
+    int y = call min(x, 5);
+    println y
+end

@@ -72,7 +72,8 @@ object lexer {
           "ord",
           "chr",
           "import",
-          "public"
+          "public",
+          "lexer"
         ),
         hardOperators = Set(
           "!",

@@ -319,6 +319,8 @@ object Renamer {
                 SndPairElem(renameLValue(arg, currentScope, parentScope))(rval.pos)
             case ArrayL(exprs) =>
                 ArrayL(exprs.map(renameExpr(_, currentScope, parentScope)))(rval.pos)
+            case ArraySL(expr) =>
+                ArraySL(renameExpr(expr, currentScope, parentScope))(rval.pos)
             case PairL(fst, snd) =>
                 PairL(
                   renameExpr(fst, currentScope, parentScope),
