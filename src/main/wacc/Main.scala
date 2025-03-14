@@ -16,13 +16,20 @@ def main(args: Array[String]): Unit = {
     // Flag Defaults
     var isMain = true
     var enableGDB = false
+    var optimize = false
 
     val (flags, filenames) = args.partition(arg => arg.startsWith("--") || arg.startsWith("-"))
 
     flags.foreach {
         case "--lib" | "-l" => isMain = false
         case "--gdb" | "-g" => enableGDB = true
+        case "--O" | "-O"   => optimize = true
         case other          => println(s"Unknown flag: $other")
+    }
+
+    if (enableGDB && optimize) {
+        println("Debugging and optimization flags are mutually exclusive")
+        sys.exit(1)
     }
 
     filenames.headOption match {
@@ -37,8 +44,7 @@ def main(args: Array[String]): Unit = {
                             val outFile = path.getFileName().toString.split("\\.")(0) + ".s"
                             val outPath: Path = Paths.get(outFile)
 
-                            // TODO add optimize flag
-                            val newProgram = if (true) {
+                            val newProgram = if (optimize) {
                                 Optimizer.propagateConstants(correctProgram)
                             } else {
                                 correctProgram
