@@ -43,7 +43,12 @@ sealed trait PairElem extends LValue with RValue {
     val semType: SemType
 }
 
-sealed trait GeneralFun extends Position
+sealed trait GeneralFun extends Position {
+    val retT: SemType
+    val name: Id
+    val params: List[Parameter]
+    val body: Stmts
+}
 
 // These are functions that are imported
 case class ExternalFun(
