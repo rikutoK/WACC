@@ -1,0 +1,23 @@
+# tests the merge sort function in the standard library
+
+# Output:
+# 1
+# 2
+# 3
+# 4
+# 5
+#
+
+# Program:
+
+import "src/test/wacc/integration/standard_library.wacc"
+
+begin
+    int[] x = [4,5,2,3,1];
+    x = call sort(x, 0, 4);
+    println x[0];
+    println x[1];
+    println x[2];
+    println x[3];
+    println x[4]
+end

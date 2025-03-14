@@ -24,6 +24,7 @@ class Parse extends AnyFunSpec {
         val expected: Success[Program] = Success(
           Program(
             List(),
+            List(),
             NonEmptyList.of(
               VarDeclaration(
                 IntT(),
@@ -46,6 +47,7 @@ class Parse extends AnyFunSpec {
 
         val expected: Success[Program] = Success(
           Program(
+            List(),
             List(),
             NonEmptyList.of(
               VarDeclaration(
@@ -70,6 +72,7 @@ class Parse extends AnyFunSpec {
         val expected: Success[Program] = Success(
           Program(
             List(),
+            List(),
             NonEmptyList.of(
               VarDeclaration(
                 StringT(),
@@ -92,6 +95,7 @@ class Parse extends AnyFunSpec {
 
         val expected: Success[Program] = Success(
           Program(
+            List(),
             List(),
             NonEmptyList.of(
               VarDeclaration(
@@ -116,6 +120,7 @@ class Parse extends AnyFunSpec {
         val expected: Success[Program] = Success(
           Program(
             List(),
+            List(),
             NonEmptyList.of(
               VarDeclaration(
                 CharT(),
@@ -138,6 +143,7 @@ class Parse extends AnyFunSpec {
 
         val expected: Success[Program] = Success(
           Program(
+            List(),
             List(),
             NonEmptyList.of(
               VarDeclaration(
@@ -175,6 +181,7 @@ class Parse extends AnyFunSpec {
         val expected: Success[Program] = Success(
           Program(
             List(),
+            List(),
             NonEmptyList.of(
               VarDeclaration(
                 ArrayT(
@@ -208,6 +215,7 @@ class Parse extends AnyFunSpec {
         val expected: Success[Program] = Success(
           Program(
             List(),
+            List(),
             NonEmptyList.of(
               VarDeclaration(
                 PairT(IntT(), IntT()),
@@ -230,6 +238,7 @@ class Parse extends AnyFunSpec {
 
         val expected: Success[Program] = Success(
           Program(
+            List(),
             List(),
             NonEmptyList.of(
               VarDeclaration(
@@ -254,6 +263,7 @@ class Parse extends AnyFunSpec {
 
         val expected: Success[Program] = Success(
           Program(
+            List(),
             List(),
             NonEmptyList.of(
               VarDeclaration(
@@ -285,6 +295,7 @@ class Parse extends AnyFunSpec {
 
         val expected: Success[Program] = Success(
           Program(
+            List(),
             List(),
             NonEmptyList.of(
               VarDeclaration(
@@ -346,6 +357,7 @@ class Parse extends AnyFunSpec {
 
         val expected: Success[Program] = Success(
           Program(
+            List(),
             List(),
             NonEmptyList.of(
               VarDeclaration(

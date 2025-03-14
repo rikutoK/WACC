@@ -1,0 +1,14 @@
+# tries to put a string as a size
+
+# Output:
+# #semantic_error#
+
+# Exit:
+# 200
+
+# Program:
+
+begin
+ string y = "2";
+ int[] x = newarray[y]
+end

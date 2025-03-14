@@ -13,7 +13,8 @@ object SemanticsAnalyzer {
         implicit val functionTable: MutableFunctionTable = mutable.Map()
         implicit val errors: ListBuffer[SemanticError] = ListBuffer()
 
-        val renamedAst: syntax.Program = Renamer.rename(ast)
+        val importedAst: syntax.Program = Importer.load(ast)
+        val renamedAst: syntax.Program = Renamer.rename(importedAst)
         val scopeErrors: List[SemanticError] = errors.toList
 
         TypeChecker.typeCheck(renamedAst, functionTable.toMap, symbolTable.toMap) match {
