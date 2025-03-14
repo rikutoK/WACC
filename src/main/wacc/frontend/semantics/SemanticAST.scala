@@ -13,8 +13,8 @@ case class ArrayST(elemT: SemType) extends KnownType
 case class PairST(firstT: SemType, secondT: SemType) extends KnownType
 
 // trait declarations
-sealed trait LValue extends TypeInfo
-sealed trait RValue extends TypeInfo
+sealed trait LValue extends TypeInfo, Position
+sealed trait RValue extends TypeInfo, Position
 
 sealed trait Position {
     val pos: (Int, Int)
@@ -43,7 +43,12 @@ sealed trait PairElem extends LValue with RValue {
     val semType: SemType
 }
 
-sealed trait GeneralFun extends Position
+sealed trait GeneralFun extends Position {
+    val retT: SemType
+    val name: Id
+    val params: List[Parameter]
+    val body: Stmts
+}
 
 // These are functions that are imported
 case class ExternalFun(

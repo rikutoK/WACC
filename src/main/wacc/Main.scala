@@ -10,18 +10,26 @@ import parsley.{Result, Success => ParsleySuccess, Failure => ParsleyFailure}
 import wacc.frontend.syntax.{parser, SyntaxError}
 import wacc.frontend.semantics.{SemanticsAnalyzer, Program, SemanticError}
 import wacc.backend.codegen.{CodeGenerator, FileCtx}
+import wacc.backend.codegen.Optimizer
 
 def main(args: Array[String]): Unit = {
     // Flag Defaults
     var isMain = true
     var enableGDB = false
+    var optimize = false
 
     val (flags, filenames) = args.partition(arg => arg.startsWith("--") || arg.startsWith("-"))
 
     flags.foreach {
         case "--lib" | "-l" => isMain = false
         case "--gdb" | "-g" => enableGDB = true
+        case "--O" | "-O"   => optimize = true
         case other          => println(s"Unknown flag: $other")
+    }
+
+    if (enableGDB && optimize) {
+        println("Debugging and optimization flags are mutually exclusive")
+        sys.exit(1)
     }
 
     filenames.headOption match {
@@ -36,10 +44,16 @@ def main(args: Array[String]): Unit = {
                             val outFile = path.getFileName().toString.split("\\.")(0) + ".s"
                             val outPath: Path = Paths.get(outFile)
 
+                            val newProgram = if (optimize) {
+                                Optimizer.propagateConstants(correctProgram)
+                            } else {
+                                correctProgram
+                            }
+
                             given mainFileCtx: FileCtx = FileCtx(filename, 1)
                             val sb = new StringBuilder
                             CodeGenerator
-                                .generateAssembly(correctProgram, isMain, enableGDB)
+                                .generateAssembly(newProgram, isMain, enableGDB)
                                 .foreach(instruction => sb.append(instruction.format()))
                             val content: String = sb.toString()
                             Files.write(outPath, content.getBytes(StandardCharsets.UTF_8))
