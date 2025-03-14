@@ -52,6 +52,7 @@ sealed trait Reg extends RegOrMem with Operand {
     protected val id: Int
     def toX: XReg = XReg(id)
     def toW: WReg = WReg(id)
+    def toDbg: DebugReg = DebugReg(id)
     val size: Int
 }
 case object Reg {
@@ -111,6 +112,7 @@ private[codegen] trait Instruction(mnemonic: String) extends Formattable, Produc
         case r: Representable => r
         case i: Int           => IntRepresentable(i)
         case s: String        => StringRepresentable(s)
+        case Some(v: Int)     => IntRepresentable(v)
     }.toList
 
     def repr(): String = args match {
@@ -528,7 +530,7 @@ case object PredefinedLabel {
     def apply(name: String): PredefinedLabel = new PredefinedLabel(s"_$name")
 }
 
-sealed trait XReg extends Reg {
+private[codegen] trait XReg extends Reg {
     val size = XReg.size
     def repr(): String = s"X$id"
 }

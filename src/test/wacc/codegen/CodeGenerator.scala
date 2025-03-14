@@ -142,9 +142,9 @@ class CodeGenTest extends AnyFunSpec {
         implicit val regCtx: RegisterCtx = RegisterCtx()
         val offset = CodeGenerator.mapVarToMem(waccCode.main)(varToMem)
 
-        assert(varToMem.contains("x"))
-        assert(varToMem.contains("y"))
-        assert(varToMem.contains("z"))
+        assert(varToMem.contains(Id("x", IntST)))
+        assert(varToMem.contains(Id("y", CharST)))
+        assert(varToMem.contains(Id("z", BoolST)))
         assert(offset % 16 == 0, "should be 16-byte aligned.")
     }
 
@@ -334,7 +334,7 @@ class CodeGenTest extends AnyFunSpec {
                     IntST
                   )
                 ),
-                Return(Id("x", StringST))
+                Return(Id("x", IntST))
               )
             )
           )
@@ -486,8 +486,8 @@ class CodeGenTest extends AnyFunSpec {
         implicit val regCtx: RegisterCtx = RegisterCtx()
         val offset = CodeGenerator.mapVarToMem(waccCode.main)(varToMem)
 
-        assert(varToMem.contains("x"))
-        assert(varToMem.contains("p"))
+        assert(varToMem.contains(Id("x", IntST)))
+        assert(varToMem.contains(Id("p", PairST(IntST, IntST))))
         assert(offset % 16 == 0, "should be 16-byte aligned.")
     }
 

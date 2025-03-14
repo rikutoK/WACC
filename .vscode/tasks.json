@@ -1,0 +1,12 @@
+{
+    "version": "2.0.0",
+    "tasks": [
+        {
+            "label": "Start Qemu GDB Server",
+            "type": "shell",
+            "command": "qemu-aarch64 -L /usr/aarch64-linux-gnu/ -g 1234 ${workspaceFolder}/src/test/wacc/gdb/examples/test",
+            "problemMatcher": [],
+            "isBackground": true
+        }
+    ],
+}

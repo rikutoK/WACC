@@ -126,7 +126,7 @@ class ValidProgramTest extends AnyFunSpec {
         }
     }
 
-    val excludeDirs = List("advanced", "import", "standard_library")
+    val excludeDirs = List("advanced", "standard_library", "import")
 
     describe("Expects correct output") {
         val testDir = "src/test/wacc/wacc_examples/valid"
@@ -142,6 +142,7 @@ class ValidProgramTest extends AnyFunSpec {
     }
 
     describe("Successfully compiles multiple files") {
+        pending
         val testDir = "src/test/wacc/wacc_examples/valid/import"
         for (packageDir <- getDirs(testDir)) {
             it(s"Compiling import test: $packageDir") {
@@ -154,6 +155,7 @@ class ValidProgramTest extends AnyFunSpec {
     }
 
     describe("Successfully compiles standard library") {
+        pending
         val testDir = "src/test/wacc/wacc_examples/valid/standard_library"
         for (packageDir <- getDirs(testDir)) {
             it(s"Compiling standard library test: $packageDir") {

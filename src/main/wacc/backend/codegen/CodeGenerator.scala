@@ -43,16 +43,16 @@ class RegisterCtx() {
           {
               case ((reg1, ids1), (reg2, ids2)) => {
                   offset -= XReg.size
-                  ids2.foreach { case Id(name, _) => varToMem(name) = Mem(ip0, Imm(offset)) }
+                  ids2.foreach { varToMem(_) = Mem(ip0, Imm(offset)) }
                   offset -= XReg.size
-                  ids1.foreach { case Id(name, _) => varToMem(name) = Mem(ip0, Imm(offset)) }
+                  ids1.foreach { varToMem(_) = Mem(ip0, Imm(offset)) }
                   Push(reg1, reg2)
               }
           },
           {
               case (reg, ids) => {
                   offset -= 2 * XReg.size
-                  ids.foreach { case Id(name, _) => varToMem(name) = Mem(ip0, Imm(offset)) }
+                  ids.foreach { varToMem(_) = Mem(ip0, Imm(offset)) }
                   Push(reg)
               }
           }
@@ -73,16 +73,16 @@ class RegisterCtx() {
           {
               case ((reg1, ids1), (reg2, ids2)) => {
                   offset -= XReg.size
-                  ids2.foreach { case Id(name, _) => varToMem(name) = reg2 }
+                  ids2.foreach { varToMem(_) = reg2 }
                   offset -= XReg.size
-                  ids1.foreach { case Id(name, _) => varToMem(name) = reg1 }
+                  ids1.foreach { varToMem(_) = reg1 }
                   Pop(reg1, reg2)
               }
           },
           {
               case (reg, ids) => {
                   offset -= 2 * XReg.size
-                  ids.foreach { case Id(name, _) => varToMem(name) = reg }
+                  ids.foreach { varToMem(_) = reg }
                   Pop(reg)
               }
           }
@@ -151,9 +151,34 @@ class StringLabelCtx(val scope: String = "") extends mutable.Map[String, StrLabe
 
 class BranchCtx(val scope: FunLabel, var counter: Int = 0)
 
+class StrIndexes(val initial: Int = 1) {
+    private var index: Int = initial - 1 // 0 is for main, others start from 1
+    val map: mutable.Map[String, Int] = mutable.Map()
+
+    def getIndex(f: String): Int = {
+        map.get(f) match {
+            case Some(v) => v
+            case None =>
+                index += 1
+                map.addOne((f, index))
+                index
+        }
+    }
+}
+
 class FileCtx(val name: String, val index: Int)
 
-type VarMemMap = mutable.Map[String, RegOrMem]
+type VarMemMap = mutable.Map[Id, RegOrMem]
+
+// TODO: temporary solution for TypeChecker returning ?
+extension (map: VarMemMap) {
+    def forceGet(key: Id): RegOrMem = {
+        map.get(key) match {
+            case Some(value) => value
+            case None        => map(Id(key.v, ?)(key.pos))
+        }
+    }
+}
 
 object CodeGenerator {
     type PredefinedFuns = mutable.Set[PredefinedFun]
@@ -164,6 +189,7 @@ object CodeGenerator {
         implicit val strLabelCtx: StringLabelCtx = StringLabelCtx()
         implicit val predefinedFuns: PredefinedFuns = mutable.Set()
         implicit val branchCtx: BranchCtx = BranchCtx(GlobalLabel.main)
+        given funIndexes: StrIndexes = StrIndexes()
         given debugCtx: Boolean = enableGDB
 
         val funAsm = ast.fs.flatMap(generateFromFun)
@@ -210,9 +236,19 @@ object CodeGenerator {
         val predefinedAsm = ListBuffer.from(predefinedFuns).flatMap(_.instructions)
 
         val debugInfo =
-            if (enableGDB) then generateDebugInfo() ++ generateDebugAbbrev() else ListBuffer.empty
+            if (enableGDB) then
+                ListBuffer(Dbg_DefLabel(FileEnd(0))) ++ generateDebugInfo(
+                  ast.fs,
+                  includeMain = isMain,
+                  ast.main.head.pos
+                )
+            else ListBuffer.empty
 
-        (ListBuffer(Dbg_File(fileCtx.index, fileCtx.name), Data).? ++ strLabelCtx
+        (ListBuffer(
+          Dbg_DefLabel(FileBegin(0)),
+          Dbg_File(fileCtx.index, fileCtx.name),
+          Data
+        ).? ++ strLabelCtx
             .generateLiterals() ++ ListBuffer(
           Text
         ) ++ mainAsm ++ funAsm ++ predefinedAsm ++ debugInfo).toList
@@ -244,11 +280,11 @@ object CodeGenerator {
         stmts: Stmts
     )(implicit varToMem: VarMemMap, regCtx: RegisterCtx): Int = {
         def memMapStmt(offset: Int, stmt: Stmt): Int = stmt match {
-            case VarDeclaration(varType, id @ Id(name, _), _) => {
+            case VarDeclaration(varType, id, _) => {
                 regCtx
                     .getNextCalleSavedReg() // First try to allocate a callee saved register
                     .map(reg =>
-                        varToMem(name) = reg
+                        varToMem(id) = reg
                         offset
                     )
                     .orElse(
@@ -256,14 +292,14 @@ object CodeGenerator {
                           .getNextCallerSavedArgsReg() // Try to allocate any unused argument registers
                           .map { case (reg, ids) =>
                               ids += id
-                              varToMem(name) = reg
+                              varToMem(id) = reg
                               offset
                           }
                     )
                     .getOrElse {
                         // Allocate to stack
                         val byteAlignedOffset = roundUpToAllign(offset + varType.size, varType.size)
-                        varToMem(name) = Mem(FP, Imm(-byteAlignedOffset))
+                        varToMem(id) = Mem(FP, Imm(-byteAlignedOffset))
                         byteAlignedOffset
                     }
             }
@@ -305,6 +341,7 @@ object CodeGenerator {
         strLabelCtx: StringLabelCtx,
         predefinedFuns: PredefinedFuns,
         branchCtx: BranchCtx,
+        funIndexes: StrIndexes,
         fileCtx: FileCtx,
         debugCtx: Boolean
     ): ListBuffer[Instruction] = {
@@ -328,25 +365,24 @@ object CodeGenerator {
         // Allocate memory to the parameters
         val (regs, mems, _) = getParamsMemory(params.map(_.paramType))
         val (regParams, memParams) = params.splitAt(regs.size)
-        regParams.foreach { case Parameter(_, id @ Id(name, _)) =>
+        regParams.foreach { case Parameter(_, id) =>
             val (reg, ids) = regCtx.getNextCallerSavedArgsReg().get
-            varToMem(name) = reg
+            varToMem(id) = reg
             ids += id
         }
-        memParams.zip(mems).foreach { case (Parameter(_, Id(name, _)), mem) =>
-            varToMem(name) = mem
+        memParams.zip(mems).foreach { case (Parameter(_, id), mem) =>
+            varToMem(id) = mem
         }
 
         // Allocate memory to the local variables
         val spOffset = mapVarToMem(body)
 
-        val funcLabel = LocalLabel(name)
-
+        val funLabel = LocalLabel(name)
+        val funIndex = funIndexes.getIndex(name)
         if (isLocal) {
-            instrs ++
+            ListBuffer(Dbg_Type(funLabel, TypeSpecifier.Function)).? ++ instrs ++
                 ListBuffer(
-                  Dbg_Type(funcLabel, TypeSpecifier.Function),
-                  DefLabel(funcLabel),
+                  Dbg_DefLabel(FunctionBegin(funIndex)),
                   Dbg_Location(fileCtx.index, fun.pos),
                   Dbg_CFIStart,
                   Push(FP, LR),
@@ -359,7 +395,11 @@ object CodeGenerator {
                 SubImm(SP, SP, Imm(spOffset)) ++ // Byte allign SP
                 regCtx.pushCalleeSavedRegsInstrs ++
                 ListBuffer(Dbg_CFIFrameAddressOffset(spOffset)).? ++
-                generateFromStmts(body) ++ ListBuffer(Dbg_CFIEnd, Dbg_Size(funcLabel)).?
+                generateFromStmts(body) ++ ListBuffer(
+                  Dbg_CFIEnd,
+                  Dbg_DefLabel(FunctionEnd(funIndex)),
+                  Dbg_Size(funLabel)
+                ).?
         } else {
             instrs
         }
@@ -377,8 +417,8 @@ object CodeGenerator {
 
     private def varStoredInReg(ref: LValue)(implicit varToMem: VarMemMap): Option[Reg] =
         ref match {
-            case Id(id, _) =>
-                varToMem(id) match {
+            case id: Id =>
+                varToMem.forceGet(id) match {
                     case r: Reg => Some(r)
                     case _      => None
                 }
@@ -615,10 +655,10 @@ object CodeGenerator {
               codegen.Add(targetReg.toX, targetReg.toX, Lower12Bits(label))
             )
         }
-        case semantics.NullPair(_) => ListBuffer(Move(targetReg.toX, XZR))
-        case semantics.Id(v, semType) =>
-            varToMem(v) match {
-                case reg: Reg => ListBuffer(Move(targetReg, reg, semType))
+        case semantics.NullPair(_) => ListBuffer(Move(targetReg, XZR))
+        case id @ semantics.Id(_, semType) =>
+            varToMem.forceGet(id) match {
+                case reg: Reg => ListBuffer(Move(targetReg, reg))
                 case mem: Mem => LoadSafe(targetReg, mem, semType)
             }
         case arrElem: semantics.ArrayElem =>
@@ -640,7 +680,7 @@ object CodeGenerator {
         def idGenerate(id: Id)(implicit
             varToMem: VarMemMap
         ): ListBuffer[Instruction] =
-            varToMem(id.v) match {
+            varToMem(id) match {
                 case Mem(reg, None) => ListBuffer(Move(targetReg.toX, reg.toX))
                 case Mem(reg, Some(offset: Imm)) =>
                     AddImm(targetReg.toX, reg.toX, offset)
@@ -651,7 +691,7 @@ object CodeGenerator {
 
         def arrayElemGenerate(arrayElem: ArrayElem): ListBuffer[Instruction] = {
             // Handle the case where base pointer is stored in register
-            val arrBaseInstrs = varToMem(arrayElem.ref.v) match {
+            val arrBaseInstrs = varToMem(arrayElem.ref) match {
                 case reg: Reg => ListBuffer(Move(targetReg.toX, reg.toX))
                 case mem: Mem => LoadSafe(targetReg, mem, ArrayST(?))
             }
