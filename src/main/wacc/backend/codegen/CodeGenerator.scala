@@ -871,30 +871,30 @@ object CodeGenerator {
             val reg = (targetReg, regs) match {
                 case (`calcReg1`, _) => calcReg2
                 case (`calcReg2`, _) => calcReg1
-                case (_, r :: rs) => r
-                case (_, Nil)     => calcReg1
+                case (_, r :: rs)    => r
+                case (_, Nil)        => calcReg1
             }
 
             CallWithSaveArgs(
-                generateFromExpr(expr, argRegs(0), regs) ++
-                ListBuffer(Push(argRegs(0))) ++ // Push the size to the stack
-                Move.moveImmediate(elemT.size, reg) ++
-                MulWithOverFlow(
-                  argRegs(0).toW,
-                  argRegs(0).toW,
-                  reg.toW
-                ) ++ 
-                AddWithOverFlow(
-                  argRegs(0).toW,
-                  argRegs(0).toW,
-                  Imm(IntST.size)
-                ),
-                ListBuffer(Call(Malloc.label))
+              generateFromExpr(expr, argRegs(0), regs) ++
+                  ListBuffer(Push(argRegs(0))) ++ // Push the size to the stack
+                  Move.moveImmediate(elemT.size, reg) ++
+                  MulWithOverFlow(
+                    argRegs(0).toW,
+                    argRegs(0).toW,
+                    reg.toW
+                  ) ++
+                  AddWithOverFlow(
+                    argRegs(0).toW,
+                    argRegs(0).toW,
+                    Imm(IntST.size)
+                  ),
+              ListBuffer(Call(Malloc.label))
             ) ++ ListBuffer(
-                Move(targetReg.toX, ip0.toX), // Store the array base pointer in targetReg
-                Pop(reg), // get the calculated size back
-                Store(reg.toW, Mem(targetReg)), // Store the length to the first 4 bytes
-                codegen.Add(targetReg.toX, targetReg.toX, Imm(IntST.size))
+              Move(targetReg.toX, ip0.toX), // Store the array base pointer in targetReg
+              Pop(reg), // get the calculated size back
+              Store(reg.toW, Mem(targetReg)), // Store the length to the first 4 bytes
+              codegen.Add(targetReg.toX, targetReg.toX, Imm(IntST.size))
             )
         }
 

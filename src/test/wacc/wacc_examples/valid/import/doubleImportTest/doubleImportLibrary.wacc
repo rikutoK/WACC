@@ -1,0 +1,10 @@
+# A library file that shouldn't be run, rather called by doubleImportMain.wacc
+
+# Program:
+
+begin
+  public int retNum() is
+    return 5
+  end
+  skip
+end
