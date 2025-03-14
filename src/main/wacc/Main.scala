@@ -11,6 +11,7 @@ import wacc.frontend.syntax.{parser, SyntaxError}
 import wacc.frontend.semantics.{SemanticsAnalyzer, Program, SemanticError}
 import wacc.backend.codegen.{CodeGenerator, FileCtx}
 import wacc.backend.codegen.Optimizer
+import wacc.backend.codegen.PeepHole
 
 def main(args: Array[String]): Unit = {
     // Flag Defaults
@@ -51,10 +52,15 @@ def main(args: Array[String]): Unit = {
                             }
 
                             given mainFileCtx: FileCtx = FileCtx(filename, 1)
+                            val instrs = if (optimize) {
+                                PeepHole.optimize(
+                                  CodeGenerator.generateAssembly(newProgram, isMain, enableGDB)
+                                )
+                            } else {
+                                CodeGenerator.generateAssembly(newProgram, isMain, enableGDB)
+                            }
                             val sb = new StringBuilder
-                            CodeGenerator
-                                .generateAssembly(newProgram, isMain, enableGDB)
-                                .foreach(instruction => sb.append(instruction.format()))
+                            instrs.foreach(instruction => sb.append(instruction.format()))
                             val content: String = sb.toString()
                             Files.write(outPath, content.getBytes(StandardCharsets.UTF_8))
                             sys.exit(SuccessCode)
