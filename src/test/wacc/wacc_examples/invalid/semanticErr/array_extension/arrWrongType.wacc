@@ -9,5 +9,6 @@
 # Program:
 
 begin
-    pair(pair, pair)[] x = newarray[y]
+    pair(pair, pair) x = null;
+    fst fst x = newarray[5]
 end
