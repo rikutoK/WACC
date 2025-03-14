@@ -162,7 +162,7 @@ object CodeGenerator {
             }
             case While(_, body) => constMapStmts(body)
             case Block(body)    => constMapStmts(body)
-            case _                                      =>
+            case _              =>
         }
 
         def constMapStmts(stmts: Stmts): Unit = stmts.map(constMapStmt)
