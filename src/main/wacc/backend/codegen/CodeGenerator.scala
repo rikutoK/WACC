@@ -2,11 +2,14 @@ package wacc.backend.codegen
 
 import scala.collection.{mutable}
 import scala.collection.mutable.ListBuffer
+import cats.data.NonEmptyList
 
 import wacc.frontend.{semantics}
 import wacc.frontend.semantics.*
 import wacc.backend.{codegen}
 import scala.annotation.tailrec
+
+val OPTIMISE_FLAG: Boolean = true
 
 class RegisterCtx() {
     var callerSavedArgs = RegisterCtx.allCallerSavedArgs
@@ -48,6 +51,7 @@ class BranchCtx(val scope: FunLabel, var counter: Int = 0)
 
 object CodeGenerator {
     type VarMemMap = mutable.Map[String, RegOrMem]
+    type ConstExprMap = mutable.Map[String, Expr]
     type PredefinedFuns = mutable.Set[PredefinedFun]
 
     def generateAssembly(ast: Program): List[Instruction] = {
@@ -55,12 +59,19 @@ object CodeGenerator {
         implicit val predefinedFuns: PredefinedFuns = mutable.Set()
         implicit val branchCtx: BranchCtx = BranchCtx(GlobalLabel.main)
 
-        val funAsm = ast.fs.flatMap(generateFromFun)
+        implicit val constExprMap: ConstExprMap = mutable.Map()
+        genConstExprMap(ast)
+
+        // println(constExprMap)
+
+        val newAst = substituteConsts(ast)
+
+        val funAsm = newAst.fs.flatMap(generateFromFun)
 
         implicit val regCtx: RegisterCtx = RegisterCtx()
         implicit val varToMem: VarMemMap = mutable.Map()
         implicit val functionCtx: FunctionCtx = FunctionCtx()
-        val offset: Int = mapVarToMem(ast.main)
+        val offset: Int = mapVarToMem(newAst.main)
 
         val prologue = ListBuffer(
           Text,
@@ -78,7 +89,7 @@ object CodeGenerator {
           codegen.Return
         )
 
-        val mainAsm = generateFromStmts(ast.main)
+        val mainAsm = generateFromStmts(newAst.main)
 
         val predefinedAsm = ListBuffer.from(predefinedFuns).flatMap(_.instructions)
 
@@ -129,6 +140,261 @@ object CodeGenerator {
 
         val offset = memMapStmts(0, stmts)
         roundUpToAllign(offset, spAllign) // Round up to the nearest 16
+    }
+
+    /* add all SemAST constants and their expressions to the map */
+    private[wacc] def genConstExprMap(ast: Program)(implicit constExprMap: ConstExprMap): Unit = {
+        def constMapStmt(stmt: Stmt): Unit = stmt match {
+            case VarDeclaration(_, Id(name, _), e: Expr) => {
+                constExprMap(name) = e
+            }
+            // remove if redeclared, or 'x = x' case as this breaks const evaluation
+            case Assign(Id(name, _), e: Expr) => {
+                if (constExprMap.contains(name)) {
+                    constExprMap.remove(name)
+                }
+            }
+            case wacc.frontend.semantics.If(_, thenB, elseB) => {
+                constMapStmts(thenB)
+                constMapStmts(elseB)
+            }
+            case wacc.frontend.semantics.While(_, body) => constMapStmts(body)
+            case wacc.frontend.semantics.Block(body)    => constMapStmts(body)
+            case _                                      =>
+        }
+
+        def constMapStmts(stmts: Stmts): Unit = stmts.map(constMapStmt)
+
+        def constMapFunBody(f: Fun): Unit = f match {
+            case Fun(_, _, _, b) => constMapStmts(b)
+        }
+
+        constMapStmts(ast.main)
+        ast.fs.map(constMapFunBody)
+
+        evalConstExprMap()
+    }
+
+    // eval RHS of consts - no circular dependencies as consts are never LValues outside Dec
+    private[wacc] def evalConstExprMap()(implicit constExprMap: ConstExprMap): Unit = {
+        def evalConst(s: String, e: Expr): Unit = {
+            maybeConstExpr(e) match {
+                case Some(e2: Expr) => constExprMap(s) = e2
+                case None           => constExprMap.remove(s)
+            }
+        }
+        constExprMap.map(evalConst)
+    }
+
+    // parse the SemAST and substitute consts into exprs
+    private[wacc] def substituteConsts(
+        ast: Program
+    )(implicit constExprMap: ConstExprMap): Program = {
+        def constRepStmt(stmt: Stmt): Stmt = stmt match {
+
+            case Assign(id, e: Expr) =>
+                maybeConstExpr(e) match {
+                    case Some(e2) => Assign(id, e: Expr)(stmt.pos)
+                    case None     => Assign(id, e)(stmt.pos)
+                }
+
+            case wacc.frontend.semantics.If(t, thenB, elseB) =>
+                wacc.frontend.semantics.If(t, constRepStmts(thenB), constRepStmts(elseB))(stmt.pos)
+            case wacc.frontend.semantics.While(t, body) =>
+                wacc.frontend.semantics.While(t, constRepStmts(body))(stmt.pos)
+            case wacc.frontend.semantics.Block(body) =>
+                wacc.frontend.semantics.Block(constRepStmts(body))(stmt.pos)
+            case x => x
+        }
+
+        def constRepStmts(stmts: Stmts): Stmts = stmts.map(constRepStmt)
+
+        def constRepFunBody(f: Fun): Fun = f match {
+            case Fun(rt, id, ps, b) => Fun(rt, id, ps, constRepStmts(b))(f.pos)
+        }
+
+        ast match {
+            case Program(fs, main) => Program(fs.map(constRepFunBody), constRepStmts(main))(ast.pos)
+        }
+    }
+
+    // will check if a condition (expr) is a constant bool, otherwise return None
+    def maybeConstCond(e: Expr)(implicit constExprMap: ConstExprMap): Option[Boolean] =
+        maybeConstExpr(e) match {
+            case Some(semantics.BoolL(b)) => Some(b)
+            case _                        => None
+        }
+
+    // evaluates an expression if it is constant, otherwise return None
+    def maybeConstExpr(e: Expr)(implicit constExprMap: ConstExprMap): Option[Expr] = {
+        def maybeEvalId(x: Id): Option[Expr] = x match {
+            case Id(v, _) => {
+                if (constExprMap.contains(v)) {
+                    Some(constExprMap(v))
+                } else {
+                    None
+                }
+            }
+        }
+
+        def maybeEvalUnOpApp(x: Expr): Option[Expr] = x match {
+            case Not(arg, _) => {
+                maybeConstExpr(arg) match {
+                    case Some(a @ semantics.BoolL(b)) => Some(semantics.BoolL(!b)(a.pos))
+                    case _                            => None
+                }
+            }
+            case Neg(arg, _) => {
+                maybeConstExpr(arg) match {
+                    case Some(a @ semantics.IntL(i)) => Some(semantics.IntL(-i)(a.pos))
+                    case _                           => None
+                }
+            }
+            case Ord(arg, _) => {
+                maybeConstExpr(arg) match {
+                    case Some(a @ semantics.CharL(c)) =>
+                        Some(semantics.IntL(c.toInt)(a.pos))
+                    case _ => None
+                }
+            }
+            case Chr(arg, _) => {
+                maybeConstExpr(arg) match {
+                    case Some(a @ semantics.IntL(i)) =>
+                        Some(semantics.CharL(i.toChar)(a.pos))
+                    case _ => None
+                }
+            }
+            case _ => None
+        }
+
+        def maybeEvalBinOpApp(x: Expr): Option[Expr] = x match {
+            case Mul(arg1, arg2, _) => {
+                (maybeConstExpr(arg1), maybeConstExpr(arg2)) match {
+                    case (Some(a @ semantics.IntL(i1)), Some(b @ semantics.IntL(i2))) =>
+                        Some(semantics.IntL(i1 * i2)(a.pos))
+                    case _ => None
+                }
+            }
+            case Div(arg1, arg2, _) => {
+                (maybeConstExpr(arg1), maybeConstExpr(arg2)) match {
+                    case (Some(a @ semantics.IntL(i1)), Some(b @ semantics.IntL(i2))) =>
+                        if (i2 == 0) {
+                            None
+                        } else {
+                            Some(semantics.IntL(i1 / i2)(a.pos))
+                        }
+                    case _ => None
+                }
+            }
+            case Mod(arg1, arg2, _) => {
+                (maybeConstExpr(arg1), maybeConstExpr(arg2)) match {
+                    case (Some(a @ semantics.IntL(i1)), Some(b @ semantics.IntL(i2))) =>
+                        if (i2 == 0) {
+                            None
+                        } else {
+                            Some(semantics.IntL(i1 % i2)(a.pos))
+                        }
+                    case _ => None
+                }
+            }
+            case Add(arg1, arg2, _) => {
+                (maybeConstExpr(arg1), maybeConstExpr(arg2)) match {
+                    case (Some(a @ semantics.IntL(i1)), Some(b @ semantics.IntL(i2))) =>
+                        Some(semantics.IntL(i1 + i2)(a.pos))
+                    case _ => None
+                }
+            }
+            case Sub(arg1, arg2, _) => {
+                (maybeConstExpr(arg1), maybeConstExpr(arg2)) match {
+                    case (Some(a @ semantics.IntL(i1)), Some(b @ semantics.IntL(i2))) =>
+                        Some(semantics.IntL(i1 - i2)(a.pos))
+                    case _ => None
+                }
+            }
+            case Gt(arg1, arg2, _) => {
+                (maybeConstExpr(arg1), maybeConstExpr(arg2)) match {
+                    case (Some(a @ semantics.IntL(x1)), Some(b @ semantics.IntL(x2))) =>
+                        Some(semantics.BoolL(x1 > x2)(a.pos))
+                    case (Some(a @ semantics.CharL(x1)), Some(b @ semantics.CharL(x2))) =>
+                        Some(semantics.BoolL(x1 > x2)(a.pos))
+                    case _ => None
+                }
+            }
+            case Geq(arg1, arg2, _) => {
+                (maybeConstExpr(arg1), maybeConstExpr(arg2)) match {
+                    case (Some(a @ semantics.IntL(x1)), Some(b @ semantics.IntL(x2))) =>
+                        Some(semantics.BoolL(x1 >= x2)(a.pos))
+                    case (Some(a @ semantics.CharL(x1)), Some(b @ semantics.CharL(x2))) =>
+                        Some(semantics.BoolL(x1 >= x2)(a.pos))
+                    case _ => None
+                }
+            }
+            case lt @ Lt(arg1, arg2, t) => {
+                maybeConstExpr(Geq(arg1, arg2, t)(lt.pos)) match {
+                    case Some(a @ semantics.BoolL(b)) =>
+                        Some(semantics.BoolL(!b)(a.pos))
+                    case _ => None
+                }
+            }
+            case leq @ Leq(arg1, arg2, t) => {
+                maybeConstExpr(Gt(arg1, arg2, t)(leq.pos)) match {
+                    case Some(a @ semantics.BoolL(b)) =>
+                        Some(semantics.BoolL(!b)(a.pos))
+                    case _ => None
+                }
+            }
+            case Eq(arg1, arg2, _) => {
+                (maybeConstExpr(arg1), maybeConstExpr(arg2)) match {
+                    case (Some(a @ semantics.IntL(x1)), Some(b @ semantics.IntL(x2))) =>
+                        Some(semantics.BoolL(x1 == x2)(a.pos))
+                    case (Some(a @ semantics.CharL(x1)), Some(b @ semantics.CharL(x2))) =>
+                        Some(semantics.BoolL(x1 == x2)(a.pos))
+                    case (Some(a @ semantics.BoolL(x1)), Some(b @ semantics.BoolL(x2))) =>
+                        Some(semantics.BoolL(x1 == x2)(a.pos))
+                    case (
+                          Some(a @ semantics.StringL(x1)),
+                          Some(b @ semantics.StringL(x2))
+                        ) =>
+                        Some(semantics.BoolL(x1 == x2)(a.pos))
+                    case _ => None
+                }
+            }
+            case n @ Neq(arg1, arg2, t) => {
+                maybeConstExpr(Eq(arg1, arg2, t)(n.pos)) match {
+                    case Some(a @ semantics.BoolL(b)) =>
+                        Some(semantics.BoolL(!b)(a.pos))
+                    case _ => None
+                }
+            }
+            case And(arg1, arg2, _) => {
+                (maybeConstExpr(arg1), maybeConstExpr(arg2)) match {
+                    case (Some(a @ semantics.BoolL(i1)), Some(b @ semantics.BoolL(i2))) =>
+                        Some(semantics.BoolL(i1 && i2)(a.pos))
+                    case _ => None
+                }
+            }
+            case Or(arg1, arg2, _) => {
+                (maybeConstExpr(arg1), maybeConstExpr(arg2)) match {
+                    case (Some(a @ semantics.BoolL(i1)), Some(b @ semantics.BoolL(i2))) =>
+                        Some(semantics.BoolL(i1 || i2)(a.pos))
+                    case _ => None
+                }
+            }
+
+            case _ => None
+        }
+
+        return e match {
+            case b: semantics.BoolL    => Some(b)
+            case i: semantics.IntL     => Some(i)
+            case c: semantics.CharL    => Some(c)
+            case s: semantics.StringL  => Some(s)
+            case x: semantics.Id       => maybeEvalId(x)
+            case x: semantics.UnOpApp  => maybeEvalUnOpApp(x)
+            case x: semantics.BinOpApp => maybeEvalBinOpApp(x)
+
+            case _ => None
+        }
     }
 
     /* Returns a list of register and memory location for each function argument and
@@ -211,6 +477,7 @@ object CodeGenerator {
     }
 
     private def generateFromFun(fun: Fun)(implicit
+        constExprMap: ConstExprMap,
         strLabelCtx: StringLabelCtx,
         predefinedFuns: PredefinedFuns,
         branchCtx: BranchCtx
@@ -241,6 +508,7 @@ object CodeGenerator {
 
     private def generateFromStmts(stmts: semantics.Stmts)(implicit
         varToMem: VarMemMap,
+        constExprMap: ConstExprMap,
         regCtx: RegisterCtx,
         strLabelCtx: StringLabelCtx,
         predefinedFuns: PredefinedFuns,
@@ -260,6 +528,7 @@ object CodeGenerator {
 
     private def generateFromStmt(stmt: semantics.Stmt)(implicit
         varToMem: VarMemMap,
+        constExprMap: ConstExprMap,
         regCtx: RegisterCtx,
         strLabelCtx: StringLabelCtx,
         predefinedFuns: PredefinedFuns,
@@ -307,26 +576,38 @@ object CodeGenerator {
                 assignInstrs
         }
 
-        def ifStmtGenerate(cond: Expr, thenB: Stmts, elseB: Stmts): ListBuffer[Instruction] = {
-            val elseBranch = BranchLabel()
-            val condBranch = BranchLabel()
+        def ifStmtGenerate(cond: Expr, thenB: Stmts, elseB: Stmts): ListBuffer[Instruction] =
+            maybeConstCond(cond) match {
+                case Some(true)  => generateFromStmts(thenB)
+                case Some(false) => generateFromStmts(elseB)
+                case None => {
+                    val elseBranch = BranchLabel()
+                    val condBranch = BranchLabel()
 
-            return generateFromExpr(cond, calcReg1) ++ ListBuffer(
-              Cmp(XZR, calcReg1),
-              Branch(elseBranch, Cond.EQ)
-            )
-                ++ generateFromStmts(thenB) ++ ListBuffer(Branch(condBranch), DefLabel(elseBranch))
-                ++ generateFromStmts(elseB) ++ ListBuffer(DefLabel(condBranch))
-        }
+                    return generateFromExpr(cond, calcReg1) ++ ListBuffer(
+                      Cmp(XZR, calcReg1),
+                      Branch(elseBranch, Cond.EQ)
+                    )
+                        ++ generateFromStmts(thenB) ++ ListBuffer(
+                          Branch(condBranch),
+                          DefLabel(elseBranch)
+                        )
+                        ++ generateFromStmts(elseB) ++ ListBuffer(DefLabel(condBranch))
+                }
+            }
 
-        def whileStmtGenerate(cond: Expr, body: Stmts): ListBuffer[Instruction] = {
-            val whileBranch = BranchLabel()
-            val condBranch = BranchLabel()
+        def whileStmtGenerate(cond: Expr, body: Stmts): ListBuffer[Instruction] =
+            maybeConstCond(cond) match {
+                case Some(false) => ListBuffer()
+                case _ => {
+                    val whileBranch = BranchLabel()
+                    val condBranch = BranchLabel()
 
-            ListBuffer(Branch(condBranch), DefLabel(whileBranch)) ++ generateFromStmts(body)
-                ++ ListBuffer(DefLabel(condBranch)) ++ generateFromExpr(cond, calcReg1)
-                ++ ListBuffer(Cmp(calcReg1, Imm(true)), Branch(whileBranch, Cond.EQ))
-        }
+                    ListBuffer(Branch(condBranch), DefLabel(whileBranch)) ++ generateFromStmts(body)
+                        ++ ListBuffer(DefLabel(condBranch)) ++ generateFromExpr(cond, calcReg1)
+                        ++ ListBuffer(Cmp(calcReg1, Imm(true)), Branch(whileBranch, Cond.EQ))
+                }
+            }
 
         stmt match {
             case stmt: semantics.Skip                     => ListBuffer.empty
