@@ -58,7 +58,6 @@ def get_compilation_result(
                       SuccessCode
                     )
                 case Left(es) =>
-                    es.map(e => println(e.formatWithFilename(filename)))
                     (None, ErrorCode.SemanticError)
         case Success(ParsleyFailure(error)) =>
             (None, ErrorCode.SyntaxError)

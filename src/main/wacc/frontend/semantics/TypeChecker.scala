@@ -317,8 +317,22 @@ object TypeChecker {
         case syntax.ArraySL(s) =>
             c match {
                 case Is(semType) =>
-                    val (_, res) = checkExpr(s, Is(IntST))
-                    (Some(semType), ArraySL(res, semType)(rVal.pos))
+                    semType match {
+                        case ? =>
+                            ctx.error(
+                              SemanticError(
+                                rVal.pos,
+                                Some(ErrorRaw(s"type")),
+                                Set(),
+                                Set(s"make sure variable has a well-defined type.")
+                              )
+                            )
+                            val (_, res) = checkExpr(s, Is(IntST))
+                            (None, ArraySL(res, ?)(rVal.pos))
+                        case _ =>
+                            val (_, res) = checkExpr(s, Is(IntST))
+                            (Some(semType), ArraySL(res, semType)(rVal.pos))
+                    }
                 case _ => throw new MatchError("Unmatched case in checkRVal")
             }
         case syntax.PairL(e1, e2) =>

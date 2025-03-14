@@ -1,0 +1,13 @@
+# tries to assign Array to a non-existant type
+
+# Output:
+# #semantic_error#
+
+# Exit:
+# 200
+
+# Program:
+
+begin
+    pair(pair, pair)[] x = newarray[y]
+end
