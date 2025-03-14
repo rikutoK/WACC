@@ -58,7 +58,8 @@ class RegisterCtx() {
           }
         )
 
-        pushInstrs ++ ListBuffer(Move(ip0, SP))
+        pushInstrs ++ (if (isCallerSavedArgsRegUsed) ListBuffer(Move(ip0, SP))
+                       else ListBuffer.empty)
     }
 
     def popCallerSavedArgs()(implicit
@@ -868,34 +869,34 @@ object CodeGenerator {
         def arraySLGenerate(literal: ArraySL): ListBuffer[Instruction] = {
             val ArraySL(expr, ArrayST(elemT)) = literal: @unchecked
 
-            val reg = (targetReg, regs) match {
-                case (`calcReg1`, _) => calcReg2
-                case (`calcReg2`, _) => calcReg1
-                case (_, r :: rs)    => r
-                case (_, Nil)        => calcReg1
+            val (reg, rs) = (targetReg, regs) match {
+                case (`calcReg1`, _) => (calcReg2, Nil)
+                case (`calcReg2`, _) => (calcReg1, Nil)
+                case (_, r :: rs)    => (r, rs)
+                case (_, Nil)        => (calcReg1, Nil)
             }
 
-            CallWithSaveArgs(
-              generateFromExpr(expr, argRegs(0), regs) ++
-                  ListBuffer(Push(argRegs(0))) ++ // Push the size to the stack
-                  Move.moveImmediate(elemT.size, reg) ++
-                  MulWithOverFlow(
-                    argRegs(0).toW,
-                    argRegs(0).toW,
-                    reg.toW
-                  ) ++
-                  AddWithOverFlow(
-                    argRegs(0).toW,
-                    argRegs(0).toW,
-                    Imm(IntST.size)
-                  ),
-              ListBuffer(Call(Malloc.label))
-            ) ++ ListBuffer(
-              Move(targetReg.toX, ip0.toX), // Store the array base pointer in targetReg
-              Pop(reg), // get the calculated size back
-              Store(reg.toW, Mem(targetReg)), // Store the length to the first 4 bytes
-              codegen.Add(targetReg.toX, targetReg.toX, Imm(IntST.size))
-            )
+            generateFromExpr(expr, reg, rs) ++
+                ListBuffer(Push(reg)) ++ // Store the size of the array
+                CallWithSaveArgs(
+                  ListBuffer(Move(argRegs(0).toW, reg.toW), Move(reg.toW, Imm(elemT.size))) ++
+                      MulWithOverFlow(
+                        argRegs(0).toW,
+                        argRegs(0).toW,
+                        reg.toW
+                      ) ++
+                      AddWithOverFlow(
+                        argRegs(0).toW,
+                        argRegs(0).toW,
+                        Imm(IntST.size)
+                      ),
+                  ListBuffer(Call(Malloc.label))
+                ) ++ ListBuffer(
+                  Move(targetReg.toX, ip0.toX), // Store the array base pointer in targetReg
+                  Pop(reg), // get the calculated size back
+                  Store(reg.toW, Mem(targetReg)), // Store the length to the first 4 bytes
+                  codegen.Add(targetReg.toX, targetReg.toX, Imm(IntST.size))
+                )
         }
 
         def pairLiteralGenerate(literal: PairL): ListBuffer[Instruction] = {

@@ -319,6 +319,7 @@ object TypeChecker {
                 case Is(semType) =>
                     val (_, res) = checkExpr(s, Is(IntST))
                     (Some(semType), ArraySL(res, semType)(rVal.pos))
+                case _ => throw new MatchError("Unmatched case in checkRVal")
             }
         case syntax.PairL(e1, e2) =>
             val (e1T, e1C) = checkExpr(e1, Unconstrained)
