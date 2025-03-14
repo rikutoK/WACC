@@ -404,9 +404,11 @@ object CodeGenerator {
             val assignInstrs = varStoredInReg(target) match {
                 case Some(reg) => ListBuffer(Move(reg, rvalueReg, target.semType))
                 case None =>
-                    (if (rvalueReg == calcReg1) ListBuffer(Push(rvalueReg)) else ListBuffer.empty) ++
-                    generateFromLValue(target, lvalueReg, regs) ++
-                    (if (rvalueReg == calcReg1) ListBuffer(Pop(rvalueReg)) else ListBuffer.empty) ++
+                    (if (rvalueReg == calcReg1) ListBuffer(Push(rvalueReg))
+                     else ListBuffer.empty) ++
+                        generateFromLValue(target, lvalueReg, regs) ++
+                        (if (rvalueReg == calcReg1) ListBuffer(Pop(rvalueReg))
+                         else ListBuffer.empty) ++
                         ListBuffer(Store(rvalueReg, Mem(lvalueReg), target.semType))
             }
 
