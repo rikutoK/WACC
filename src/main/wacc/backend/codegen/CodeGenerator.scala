@@ -2,7 +2,6 @@ package wacc.backend.codegen
 
 import scala.collection.{mutable}
 import scala.collection.mutable.ListBuffer
-import cats.data.NonEmptyList
 
 import wacc.frontend.{semantics}
 import wacc.frontend.semantics.*
@@ -61,11 +60,9 @@ object CodeGenerator {
 
         implicit val constExprMap: ConstExprMap = mutable.Map()
         genConstExprMap(ast)
-
         // println(constExprMap)
-
         val newAst = substituteConsts(ast)
-
+        // println(newAst)
         val funAsm = newAst.fs.flatMap(generateFromFun)
 
         implicit val regCtx: RegisterCtx = RegisterCtx()
@@ -148,8 +145,13 @@ object CodeGenerator {
             case VarDeclaration(_, Id(name, _), e: Expr) => {
                 constExprMap(name) = e
             }
-            // remove if redeclared, or 'x = x' case as this breaks const evaluation
-            case Assign(Id(name, _), e: Expr) => {
+            // remove if redeclared, read, or 'x = x' case as this breaks const evaluation
+            case Assign(Id(name, _), e) => {
+                if (constExprMap.contains(name)) {
+                    constExprMap.remove(name)
+                }
+            }
+            case Read(Id(name, _)) => {
                 if (constExprMap.contains(name)) {
                     constExprMap.remove(name)
                 }
@@ -158,8 +160,8 @@ object CodeGenerator {
                 constMapStmts(thenB)
                 constMapStmts(elseB)
             }
-            case wacc.frontend.semantics.While(_, body) => constMapStmts(body)
-            case wacc.frontend.semantics.Block(body)    => constMapStmts(body)
+            case While(_, body) => constMapStmts(body)
+            case Block(body)    => constMapStmts(body)
             case _                                      =>
         }
 
@@ -194,8 +196,23 @@ object CodeGenerator {
 
             case Assign(id, e: Expr) =>
                 maybeConstExpr(e) match {
-                    case Some(e2) => Assign(id, e: Expr)(stmt.pos)
+                    case Some(e2) => Assign(id, e2)(stmt.pos)
                     case None     => Assign(id, e)(stmt.pos)
+                }
+            case Return(e: Expr) =>
+                maybeConstExpr(e) match {
+                    case Some(e2) => Return(e2)(stmt.pos)
+                    case None     => Return(e)(stmt.pos)
+                }
+            case Exit(e: Expr) =>
+                maybeConstExpr(e) match {
+                    case Some(e2) => Exit(e2)(stmt.pos)
+                    case None     => Exit(e)(stmt.pos)
+                }
+            case Print(b: Boolean, e: Expr) =>
+                maybeConstExpr(e) match {
+                    case Some(e2) => Print(b, e2)(stmt.pos)
+                    case None     => Print(b, e)(stmt.pos)
                 }
 
             case wacc.frontend.semantics.If(t, thenB, elseB) =>
