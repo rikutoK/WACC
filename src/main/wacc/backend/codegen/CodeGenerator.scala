@@ -191,7 +191,7 @@ object CodeGenerator {
         implicit val branchCtx: BranchCtx = BranchCtx(GlobalLabel.main)
         given funIndexes: StrIndexes = StrIndexes()
         given debugCtx: Boolean = enableGDB
-
+        given funMemMap: mutable.Map[GeneralFun, VarMemMap] = mutable.Map()
         val funAsm = ast.fs.flatMap(generateFromFun)
 
         implicit val regCtx: RegisterCtx = RegisterCtx()
@@ -237,7 +237,7 @@ object CodeGenerator {
 
         val debugInfo =
             if (enableGDB) then
-                ListBuffer(Dbg_DefLabel(FileEnd(0))) ++ generateDebugInfo(
+                ListBuffer(Dbg_DefLabel(FileEnd(0))) ++ DebugInfoGenerator.generateDebugInfo(
                   ast.fs,
                   includeMain = isMain,
                   ast.main.head.pos
@@ -342,6 +342,7 @@ object CodeGenerator {
         predefinedFuns: PredefinedFuns,
         branchCtx: BranchCtx,
         funIndexes: StrIndexes,
+        funMemMap: mutable.Map[GeneralFun, VarMemMap],
         fileCtx: FileCtx,
         debugCtx: Boolean
     ): ListBuffer[Instruction] = {
@@ -373,6 +374,8 @@ object CodeGenerator {
         memParams.zip(mems).foreach { case (Parameter(_, id), mem) =>
             varToMem(id) = mem
         }
+
+        funMemMap(fun) = varToMem
 
         // Allocate memory to the local variables
         val spOffset = mapVarToMem(body)

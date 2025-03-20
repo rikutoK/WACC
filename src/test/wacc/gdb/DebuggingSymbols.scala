@@ -119,16 +119,16 @@ class GDBTest extends AnyFunSpec {
         assert(!output.contains("(gdb) No stack."))
     }
 
-    ignore("From assembly") {
-        val asmFileName = "src/test/wacc/gdb/examples/test.s"
+    it("From assembly") {
+        val asmFileName = "src/test/wacc/gdb/examples/temp.s"
         val cmds = List(
           "b main",
-          "b foo",
           "c",
-          "c",
-          "bt full"
+          "bt",
+          "info functions",
+          "info variables",
+          "info frame"
         )
-
         val (exeFile, output) = testGDB(asmFileName, cmds, tempFile = false)
         assert(!output.contains("Dwarf Error"))
         assert(!output.contains("(gdb) No stack."))

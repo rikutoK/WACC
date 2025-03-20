@@ -17,7 +17,7 @@
       },
       {
         "name": "keyword.control.wacc",
-        "match": "\\b(if|else|fi|while|done|return|begin|end|is|exit|skip)\\b"
+        "match": "\\b(if|then|else|fi|while|done|return|begin|end|is|exit|skip|import)\\b"
       },
       {
         "name": "keyword.type.wacc",
